@@ -104,6 +104,69 @@ func (r *pgRepository) ExcluirDelLote(ctx context.Context, empresaID, loteID, do
 	return tag.RowsAffected(), nil
 }
 
+// QuienesApruebanCortes devuelve a quién avisarle que hay un corte esperando (7-dic-2026).
+//
+// ── SALE DEL PERMISO, NO DE UNA LISTA DE CORREOS ─────────────────────────────────────────────
+//
+// Quien puede aprobar es quien tiene `cxp.aprobar_lote` en ESTA empresa, por su rol. Una lista de
+// destinatarios aparte se desactualiza el día que alguien cambia de puesto, y entonces el aviso le
+// sigue llegando a quien ya no decide — o deja de llegarle a quien sí.
+//
+// SOLO ACTIVOS y SOLO CON CORREO: a una cuenta dada de baja no se le avisa (ver el filtro de
+// validadores del 30-nov), y una fila sin correo haría fallar el envío de las demás.
+//
+// ── EL ADMIN SÍ ENTRA, Y ESTO SE CORRIGIÓ EL 8-DIC ───────────────────────────────────────────
+//
+// Esta consulta nació dejando afuera al ADMIN con el argumento de que avisarle de cada corte a
+// quien administra el sistema es ruido, y que «si tiene que aprobar, se le da el rol».
+// LAS DOS MITADES DE ESE ARGUMENTO ESTABAN MAL:
+//
+//  1. ESE CAMINO NO EXISTE. `rbac.SetPermisosDeRol` rechaza el rol ADMIN con
+//     `ErrRolBaseProtegido` —«ADMIN es superusuario; su matriz no se edita»—. No hay forma, ni por
+//     pantalla ni por API, de darle `cxp.aprobar_lote` explícito. La salida que el comentario
+//     ofrecía estaba cerrada con llave.
+//  2. ACÁ EL ADMIN NO ES UN INFORMÁTICO. El modelo es UNA INSTALACIÓN POR CLIENTE: el admin es la
+//     persona de finanzas del cliente. Dejarla afuera no le quita ruido, le quita el aviso.
+//
+// Y el defecto de fondo: quien PUEDE aprobar y a quien SE LE AVISA tienen que ser la misma lista.
+// `rbac.Tiene` devuelve true para ADMIN por bypass, así que el admin podía aprobar un corte y no
+// enterarse nunca de que lo había. Con cero usuarios con el rol, eso era TODO el flujo parado.
+//
+// Por eso la condición es un OR y no un join: «su rol trae el permiso» O «su rol es ADMIN». El
+// EXISTS evita el DISTINCT —un join contra `rol_permiso` podía repetir la fila—, y `uer` ya es
+// única por (empresa, usuario).
+func (r *pgRepository) QuienesApruebanCortes(ctx context.Context, empresaID string) ([]UsuarioRef, error) {
+	const q = `
+		SELECT u.id::text, u.nombre, u.email
+		  FROM usuario_empresa_rol uer
+		  JOIN rol r ON r.id = uer.rol_id
+		  JOIN usuario u ON u.id = uer.usuario_id
+		 WHERE uer.empresa_id = $1::uuid
+		   AND u.activo AND COALESCE(TRIM(u.email), '') <> ''
+		   AND (
+		         r.codigo = 'ADMIN'
+		         OR EXISTS (
+		              SELECT 1 FROM rol_permiso rp
+		                JOIN permiso p ON p.id = rp.permiso_id AND p.codigo = 'cxp.aprobar_lote'
+		               WHERE rp.rol_id = uer.rol_id AND rp.empresa_id = uer.empresa_id)
+		       )
+		 ORDER BY u.nombre`
+	rows, err := r.pool.Query(ctx, q, empresaID)
+	if err != nil {
+		return nil, fmt.Errorf("cxp: quiénes aprueban cortes: %w", err)
+	}
+	defer rows.Close()
+	out := make([]UsuarioRef, 0)
+	for rows.Next() {
+		var u UsuarioRef
+		if err := rows.Scan(&u.ID, &u.Nombre, &u.Email); err != nil {
+			return nil, fmt.Errorf("cxp: scan aprobador: %w", err)
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
 // ExcluidasDelLote lista lo que la gerencia sacó de un corte.
 //
 // Se busca por `excluido_lote_numero` y no por `lote_id` —que ya es NULL— porque la pregunta es

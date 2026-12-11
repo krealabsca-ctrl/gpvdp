@@ -36,7 +36,13 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { mensajeError } from "@/lib/apiError";
-import { etiquetaPeriodo, finDeMes, formatMoneda, formatMonto } from "@/lib/format";
+import {
+  etiquetaPeriodo,
+  finDeMes,
+  formatMoneda,
+  formatMonto,
+  MESES as NOMBRE_MES,
+} from "@/lib/format";
 import { usePeriodoActivo } from "@/app/PeriodoProvider";
 import { useTienePermiso } from "@/features/auth/permisos";
 import { PeriodoSelector } from "@/features/bancos/components/PeriodoSelector";
@@ -49,11 +55,6 @@ import {
   useReabrirPeriodo,
 } from "@/features/conta/hooks";
 import type { PrevisualizacionApertura } from "@/api/conta";
-
-const NOMBRE_MES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre",
-];
 
 export function CierrePage() {
   const toast = useToast();

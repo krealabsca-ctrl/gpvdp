@@ -28,6 +28,14 @@ import (
 // poolDeRendimiento abre el pool real. A diferencia de las otras pruebas de este paquete NO crea
 // un esquema temporal: `pg_stat_statements` es del MOTOR, no de un esquema, así que no hay nada
 // que aislar — y tampoco nada que ensuciar, porque solo se lee un contador en memoria.
+//
+// Lo que sí se fija es el `search_path`, y no por gusto: esta es la única prueba del repositorio
+// que necesita el `public` DE VERDAD (la vista `pg_stat_statements` y la tabla
+// `movimiento_bancario` viven ahí). Sin declararlo, la conexión se queda con el que herede del
+// motor, y eso lo puede mover cualquiera: un default del rol o de la base alcanza para que estas
+// dos pruebas fallen con «relation ... does not exist» por algo que pasó en otro paquete. Pasó
+// (25-nov-2026, ver internal/seed/rol_base_pg_test.go). Declararlo acá no tapa aquel defecto
+// —está arreglado en su origen— sino que vuelve a estas pruebas independientes de él.
 func poolDeRendimiento(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("GPVDP_TEST_DSN")
@@ -35,7 +43,12 @@ func poolDeRendimiento(t *testing.T) *pgxpool.Pool {
 		dsn = "postgres://gpvdp:localdev@127.0.0.1:5432/gpvdp?sslmode=disable"
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatalf("dsn: %v", err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = "public"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Skipf("sin base de datos (%v)", err)
 	}

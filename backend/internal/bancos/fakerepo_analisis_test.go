@@ -32,7 +32,10 @@ func (f *fakeRepo) SaludMeses(_ context.Context, _, desde, hasta string) ([]Salu
 	return f.saludMeses, nil
 }
 
-func (f *fakeRepo) SeriePorPartida(_ context.Context, _, desde, hasta string) ([]TendenciaPartida, error) {
+// Guarda la VENTANA por la misma razón que `PartidasDeDimension`: el recorte por días vive en el
+// SQL, y acá lo único comprobable es que llegue.
+func (f *fakeRepo) SeriePorPartida(_ context.Context, _, desde, hasta string, ventana VentanaDeDias) ([]TendenciaPartida, error) {
+	f.pidioVentana = ventana
 	if f.seriePorRango != nil {
 		return f.seriePorRango[desde+".."+hasta], nil
 	}

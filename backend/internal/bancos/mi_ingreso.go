@@ -38,7 +38,7 @@ import (
 )
 
 // ErrSinPartidasDeIngreso: la persona tiene el permiso pero no le asignaron ninguna partida.
-var ErrSinPartidasDeIngreso = errors.New("bancos: todavía no te asignaron ninguna partida de ingreso; pedíselo a quien administra el catálogo")
+var ErrSinPartidasDeIngreso = errors.New("bancos: todavía no tiene asignada ninguna partida de ingreso; solicítelo a quien administra el catálogo")
 
 // PartidaDelUsuario es una partida de ingreso asignada a la persona.
 type PartidaDelUsuario struct {

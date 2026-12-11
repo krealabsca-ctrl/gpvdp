@@ -33,6 +33,7 @@ package bancos
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -108,13 +109,54 @@ type OutlookAnual struct {
 	// MesesCerradosSinDatos: cerraron sin un solo movimiento. NO entran en el promedio del ritmo
 	// —un mes sin cargar no es un mes de cero— y se avisan, porque casi siempre son un estado de
 	// cuenta que falta importar.
-	MesesCerradosSinDatos int    `json:"meses_cerrados_sin_datos"`
-	MesesFuturos          int    `json:"meses_futuros"`
-	MesEnCurso            string `json:"mes_en_curso"`
+	MesesCerradosSinDatos int `json:"meses_cerrados_sin_datos"`
+	// MesesCerradosAMedias: cerraron CON movimiento pero por debajo del umbral de clasificación,
+	// así que su ingreso y su gasto están medidos POR DEBAJO —lo que no tiene concepto no tiene
+	// naturaleza, y sin naturaleza no es ni ingreso ni gasto—.
+	//
+	// SÍ entran en el ritmo, a diferencia de los meses vacíos. Sacarlos sería lo coherente con la
+	// regla del 90 %, pero en una empresa con tres meses cargados dejaría el promedio apoyado en
+	// uno solo, y con menos de tres el propio sistema dice que proyectar es una suposición: el
+	// outlook pasaría de dar un número bajo a no dar ninguno. Se avisan nombrados, que es lo que
+	// deja a la vista la decisión de fondo —clasificar esos meses— en vez de taparla.
+	MesesCerradosAMedias []string `json:"meses_cerrados_a_medias,omitempty"`
+	MesesFuturos         int      `json:"meses_futuros"`
+	MesEnCurso           string   `json:"mes_en_curso"`
 	// AvanceDelMes: qué proporción del mes en curso transcurrió, para explicar la proyección.
 	AvanceDelMes string `json:"avance_del_mes"`
 
 	Avisos []string `json:"avisos"`
+}
+
+// nombrarMeses pasa períodos «YYYY-MM» a algo que se pueda leer en una frase: «Julio», «Julio y
+// Setiembre», «Julio, Agosto y Setiembre». Sin el año: el outlook es de UN año y repetirlo cuatro
+// veces en la misma oración la vuelve ilegible.
+func nombrarMeses(periodos []string) string {
+	nombres := make([]string, 0, len(periodos))
+	for _, p := range periodos {
+		_, mes := partesDePeriodo(p)
+		if mes >= 1 && mes <= 12 {
+			nombres = append(nombres, mesesEnEspanol[mes])
+			continue
+		}
+		nombres = append(nombres, p)
+	}
+	return unirConY(nombres)
+}
+
+// unirConY enumera en castellano: «Julio», «Julio y Agosto», «Julio, Agosto y Setiembre».
+//
+// Está extraída porque la usa también `nombrarMesesDelRango`, que nombra los mismos meses con el
+// año pegado cuando la lista cruza de un año a otro.
+func unirConY(nombres []string) string {
+	switch len(nombres) {
+	case 0:
+		return ""
+	case 1:
+		return nombres[0]
+	default:
+		return strings.Join(nombres[:len(nombres)-1], ", ") + " y " + nombres[len(nombres)-1]
+	}
 }
 
 // diasDelMes devuelve cuántos días tiene el mes de esa fecha.
@@ -143,7 +185,12 @@ func aParidadDeMes(parcial decimal.Decimal, diaDeHoy, diasMes int) decimal.Decim
 //
 // `reales` y `metas` van por período YYYY-MM. `hoy` fija qué meses son cerrados, cuál está en
 // curso y cuáles faltan.
-func ConstruirOutlook(hoy time.Time, anio int, reales, metas map[string][2]decimal.Decimal) OutlookAnual {
+//
+// `salud` dice qué tan clasificado está cada mes, y entra ACÁ y no en el servicio porque es
+// criterio: qué mes se puede creer es la misma clase de decisión que qué mes entra al ritmo, y
+// tiene que poder falsificarse sin base de datos. Un período AUSENTE del mapa significa «no se
+// midió», no «está mal»: con `salud` en nil el outlook se comporta exactamente como antes.
+func ConstruirOutlook(hoy time.Time, anio int, reales, metas map[string][2]decimal.Decimal, salud map[string]SaludMes) OutlookAnual {
 	o := OutlookAnual{Anio: anio}
 
 	mesActual := 0
@@ -196,6 +243,11 @@ func ConstruirOutlook(hoy time.Time, anio int, reales, metas map[string][2]decim
 				o.MesesCerradosSinDatos++
 			} else {
 				mesesConActividad++
+				// El mes vacío se ve; el mes a medio clasificar no. Hunde el ritmo igual —por la
+				// parte que falta— y hasta acá no lo decía nadie. Solo se juzga lo que se midió.
+				if sm, ok := salud[periodo]; ok && !esComparable(sm) {
+					o.MesesCerradosAMedias = append(o.MesesCerradosAMedias, periodo)
+				}
 			}
 		case m == mesActual:
 			fila.Estado = MesEnCurso
@@ -290,6 +342,26 @@ func avisosDelOutlook(o OutlookAnual) []string {
 			"%d mes(es) ya cerrados no tienen ningún movimiento cargado. No entran en el ritmo —si entraran lo hundirían—, "+
 				"pero mientras falten, lo que va del año y el cierre proyectado están cortos.",
 			o.MesesCerradosSinDatos))
+	}
+	// EL HERMANO SILENCIOSO DEL AVISO DE ARRIBA. Un mes cargado pero a medio clasificar entra al
+	// promedio con su ingreso y su gasto medidos por debajo, y a diferencia del mes vacío no se ve
+	// que falte nada: el ritmo sale bajo y el número se ve perfectamente plausible. Se nombran los
+	// meses porque el aviso tiene que poder convertirse en trabajo —ir a clasificar ESE mes—, no
+	// quedarse en una advertencia general.
+	//
+	// La frase se concuerda en vez de escribirse con «está(n) cargado(s)»: acá el número de meses
+	// SE SABE, y los paréntesis del resto del archivo están donde no se sabe. Un aviso que el
+	// director lee en voz alta en una junta no puede sonar a formulario.
+	if n := len(o.MesesCerradosAMedias); n > 0 {
+		estan, cargados, entran, esosMeses, medidos := "está", "cargado", "entra", "ese mes está", "medido"
+		if n > 1 {
+			estan, cargados, entran, esosMeses, medidos = "están", "cargados", "entran", "esos meses están", "medidos"
+		}
+		av = append(av, fmt.Sprintf(
+			"%s %s %s pero sin clasificar del todo, y sí %s en el ritmo. "+
+				"Lo que no tiene partida no cuenta como ingreso ni como gasto, así que %s %s "+
+				"por debajo y el ritmo —y con él el cierre proyectado— sale corto.",
+			nombrarMeses(o.MesesCerradosAMedias), estan, cargados, entran, esosMeses, medidos))
 	}
 	if o.Plan.Aviso != "" {
 		av = append(av, "Plan: "+o.Plan.Aviso)

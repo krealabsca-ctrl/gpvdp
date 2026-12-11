@@ -57,8 +57,12 @@ func (r *pgRepository) SaludMeses(ctx context.Context, empresaID, desde, hasta s
 // El monto sale de la MISMA definición de ingreso/gasto que usa el EBITDA (la naturaleza declarada
 // en el concepto, no el signo del movimiento) y excluye los traslados emparejados. Si esta consulta
 // midiera distinto que el tablero, las dos pantallas discreparían sobre el mismo gasto.
-func (r *pgRepository) SeriePorPartida(ctx context.Context, empresaID, desde, hasta string) ([]TendenciaPartida, error) {
-	const q = `
+func (r *pgRepository) SeriePorPartida(ctx context.Context, empresaID, desde, hasta string, ventana VentanaDeDias) ([]TendenciaPartida, error) {
+	// La ventana de días recorta DENTRO de cada mes (ver `ventana_dias.go`). Va en las dos CTE y no
+	// solo en `datos`: si `partidas` siguiera mirando el mes entero, aparecerían filas de partidas
+	// que no tuvieron nada en la ventana, todas en cero.
+	dias, argsDias := ventana.SQL(4, "m.fecha")
+	q := `
 		WITH meses AS (
 			SELECT to_char(gs, 'YYYY-MM') AS periodo
 			FROM generate_series(
@@ -72,7 +76,7 @@ func (r *pgRepository) SeriePorPartida(ctx context.Context, empresaID, desde, ha
 			WHERE m.empresa_id = $1::uuid AND m.incluido
 			  AND NOT m.es_traslado
 			  AND m.clasificacion_id IS NOT NULL
-			  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3
+			  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3` + dias + `
 		),
 		datos AS (
 			SELECT m.concepto_id, m.clasificacion_id,
@@ -87,7 +91,7 @@ func (r *pgRepository) SeriePorPartida(ctx context.Context, empresaID, desde, ha
 			WHERE m.empresa_id = $1::uuid AND m.incluido
 			  AND NOT m.es_traslado
 			  AND m.clasificacion_id IS NOT NULL
-			  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3
+			  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3` + dias + `
 			GROUP BY 1, 2, 3
 		)
 		SELECT p.concepto_id::text, co.nombre, p.clasificacion_id::text, cl.nombre,
@@ -104,7 +108,7 @@ func (r *pgRepository) SeriePorPartida(ctx context.Context, empresaID, desde, ha
 		      AND d.clasificacion_id = p.clasificacion_id
 		      AND d.periodo = ms.periodo
 		ORDER BY co.nombre, cl.nombre, ms.periodo`
-	rows, err := r.pool.Query(ctx, q, empresaID, desde, hasta)
+	rows, err := r.pool.Query(ctx, q, append([]any{empresaID, desde, hasta}, argsDias...)...)
 	if err != nil {
 		return nil, fmt.Errorf("bancos: serie por partida: %w", err)
 	}

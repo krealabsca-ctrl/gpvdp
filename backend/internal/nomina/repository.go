@@ -101,6 +101,12 @@ type Repository interface {
 	AvisosNominaMes(ctx context.Context, empresaID string, anio, mes int) (AvisosNomina, error)
 	RegistrarArchivoPago(ctx context.Context, empresaID, corridaID string, registros int, total decimal.Decimal, usuarioID string) (int, error)
 
+	// Estudio de costo de planilla: el mismo costo del dashboard, pero por PERSONA y sobre un
+	// rango de meses. Ver costo_planilla.go.
+	CostoPorPersona(ctx context.Context, empresaID, desde, hasta string, prefijosPension, prefijosFCL []string) ([]CostoPersonaFila, error)
+	CargasDelRango(ctx context.Context, empresaID, desde, hasta string) ([]CargaFila, error)
+	MesesConCorrida(ctx context.Context, empresaID, desde, hasta string) (int, error)
+
 	// Incapacidades y vacaciones (Etapa 4)
 	ListarIncapacidades(ctx context.Context, empresaID string, anio, mes int) ([]Incapacidad, error)
 	IncapacidadPorID(ctx context.Context, empresaID, id string) (Incapacidad, error)

@@ -79,18 +79,31 @@ func (r *pgRepository) SendasIngresosRango(ctx context.Context, empresaID string
 	return out, nil
 }
 
+// IngresosPorClasificacion desglosa el ingreso del mes por partida.
+//
+// USA LA MISMA DEFINICIÓN DE INGRESO QUE EL CIERRE Y LA META (`sqlIngresoNeto`). Antes era
+// «todo crédito que no sea traslado», que es la definición vieja que esta misma página de
+// naturaleza.go dice que no se puede usar, y el resultado era que la tabla no sumaba su propio
+// total: el servicio reparte el cierre y la meta con `monto / real_acumulado`, y con el numerador
+// en una definición y el denominador en otra las participaciones no daban 1. Medido en Valle de
+// Paz: en agosto 2026 la tabla sumaba ₡347,6 M contra un cierre de ₡342,1 M, y en julio 2026
+// sumaba ₡687,8 M contra ₡109,8 M —6,3 veces—, con «Traslado de Fondos» (₡213,1 M) y «Overnight»
+// (₡95,4 M) encabezando el desglose DE INGRESO.
+//
+// Lo que ya no entra acá no se pierde: sale por `CreditoNoContadoDelMes` como aviso.
 func (r *pgRepository) IngresosPorClasificacion(ctx context.Context, empresaID, periodo string) ([]LineaIngreso, error) {
-	const q = `
+	q := `
 		SELECT COALESCE(cl.id::text, ''),
 		       CASE WHEN cl.id IS NULL THEN '(sin clasificar)'
-		            ELSE co.nombre || ' › ' || cl.nombre END,
-		       SUM(m.monto_crc)
+		            ELSE cco.nombre || ' › ' || cl.nombre END,
+		       ` + sqlIngresoNeto + `
 		FROM movimiento_bancario m
+		` + joinConcepto + `
 		LEFT JOIN clasificacion cl ON cl.id = m.clasificacion_id
-		LEFT JOIN concepto co ON co.id = cl.concepto_id
+		LEFT JOIN concepto cco ON cco.id = cl.concepto_id
 		WHERE m.empresa_id = $1::uuid AND m.incluido = true AND to_char(m.fecha, 'YYYY-MM') = $2
-		  AND m.credito > 0 AND NOT m.es_traslado
 		GROUP BY 1, 2
+		HAVING ` + sqlIngresoNeto + ` <> 0
 		ORDER BY 3 DESC`
 	rows, err := r.pool.Query(ctx, q, empresaID, periodo)
 	if err != nil {
@@ -108,6 +121,38 @@ func (r *pgRepository) IngresosPorClasificacion(ctx context.Context, empresaID, 
 		out = append(out, l)
 	}
 	return out, rows.Err()
+}
+
+// CreditoNoContadoDelMes es la plata que ENTRÓ en el mes y no está en el desglose de ingreso.
+//
+// Va como AVISO y no como corrección, igual que `sqlFueraDelEbitda`: el ingreso tiene que ser el
+// que el usuario declaró, y a la vez tiene que verse qué quedó afuera para que un mes a medio
+// clasificar no pase por un mes flojo. Se parten en dos porque piden cosas distintas: lo que nadie
+// clasificó es trabajo pendiente, y lo clasificado fuera de ingreso (traslados, overnight, ahorro)
+// es una decisión ya tomada.
+func (r *pgRepository) CreditoNoContadoDelMes(ctx context.Context, empresaID, periodo string) (CreditoNoContado, error) {
+	const q = `
+		SELECT COALESCE(SUM(m.monto_crc) FILTER (WHERE m.concepto_id IS NULL), 0),
+		       COUNT(*)                  FILTER (WHERE m.concepto_id IS NULL),
+		       COALESCE(SUM(m.monto_crc) FILTER (WHERE m.concepto_id IS NOT NULL
+		                                           AND COALESCE(co.naturaleza, 'NEUTRO') <> 'INGRESO'), 0),
+		       COUNT(*)                  FILTER (WHERE m.concepto_id IS NOT NULL
+		                                           AND COALESCE(co.naturaleza, 'NEUTRO') <> 'INGRESO')
+		FROM movimiento_bancario m
+		` + joinConcepto + `
+		WHERE m.empresa_id = $1::uuid AND m.incluido = true
+		  AND to_char(m.fecha, 'YYYY-MM') = $2
+		  AND m.credito > 0 AND NOT m.es_traslado`
+	var out CreditoNoContado
+	var sinClasif, noIngreso decimal.Decimal
+	err := r.pool.QueryRow(ctx, q, empresaID, periodo).
+		Scan(&sinClasif, &out.SinClasificarMovs, &noIngreso, &out.NoIngresoMovs)
+	if err != nil {
+		return CreditoNoContado{}, fmt.Errorf("bancos: crédito no contado: %w", err)
+	}
+	out.SinClasificarMonto = sinClasif.StringFixed(2)
+	out.NoIngresoMonto = noIngreso.StringFixed(2)
+	return out, nil
 }
 
 func (r *pgRepository) GuardarEscenario(ctx context.Context, empresaID string, e EscenarioNuevo) (string, error) {
@@ -129,6 +174,10 @@ func (r *pgRepository) GuardarEscenario(ctx context.Context, empresaID string, e
 func (r *pgRepository) ListarEscenarios(ctx context.Context, empresaID, periodo string) ([]EscenarioGuardado, error) {
 	// real_cierre: los ingresos reales del período proyectado (para medir precisión
 	// cuando el mes ya cerró; el frontend decide cuándo mostrarla).
+	//
+	// Con la MISMA definición de ingreso que el cierre que se guardó. Con la vieja («todo crédito
+	// que no sea traslado») la precisión medía el pronóstico contra otra cosa, y un escenario
+	// clavado salía fallado: en julio 2026 la hubiera medido contra ₡687,8 M en vez de ₡109,8 M.
 	conds := "e.empresa_id = $1::uuid"
 	args := []any{empresaID}
 	if periodo != "" {
@@ -139,10 +188,11 @@ func (r *pgRepository) ListarEscenarios(ctx context.Context, empresaID, periodo 
 		SELECT e.id::text, e.periodo, e.metodo, e.metodo_efectivo, e.meta_crecimiento_pct,
 		       e.dia_calculo, e.real_acumulado, e.cierre_proyectado, e.meta_monto,
 		       to_char(e.creado_en, 'YYYY-MM-DD'),
-		       COALESCE((SELECT SUM(CASE WHEN m.credito > 0 AND NOT m.es_traslado THEN m.monto_crc ELSE 0 END)
-		                 FROM movimiento_bancario m
-		                 WHERE m.empresa_id = e.empresa_id AND m.incluido = true
-		                   AND to_char(m.fecha, 'YYYY-MM') = e.periodo), 0)
+		       (SELECT ` + sqlIngresoNeto + `
+		          FROM movimiento_bancario m
+		          ` + joinConcepto + `
+		          WHERE m.empresa_id = e.empresa_id AND m.incluido = true
+		            AND to_char(m.fecha, 'YYYY-MM') = e.periodo)
 		FROM proyeccion_escenario e
 		WHERE ` + conds + `
 		ORDER BY e.creado_en DESC

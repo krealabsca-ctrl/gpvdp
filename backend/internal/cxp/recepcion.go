@@ -98,11 +98,25 @@ type Recepcion struct {
 	// TotalImpuesto es el IVA del documento, para la columna «Total impuesto» de la parrilla.
 	// Texto, igual que todo el dinero del proyecto.
 	TotalImpuesto string `json:"total_impuesto,omitempty"`
-	Intentos      int    `json:"intentos"`
-	TieneXML      bool   `json:"tiene_xml"`
-	TienePDF      bool   `json:"tiene_pdf"`
-	CreadoEn      string `json:"creado_en"`
-	ProcesadoEn   string `json:"procesado_en,omitempty"`
+
+	// ── En qué terminó la factura (19-nov-2026) ──
+	//
+	// `Pago` es lo que la parrilla muestra; los cinco campos de abajo son de dónde salió, y
+	// viajan para que la ficha del documento pueda explicarlo sin pedir otra consulta.
+	Pago            ResumenDePago `json:"pago"`
+	EstadoDocumento string        `json:"estado_documento,omitempty"`
+	// FechaPagoLote: el día en que el banco debitó. Solo existe si el corte se cerró (mig 0128).
+	FechaPagoLote  string `json:"fecha_pago_lote,omitempty"`
+	FechaCorteLote string `json:"fecha_corte_lote,omitempty"`
+	NumeroLote     string `json:"numero_lote,omitempty"`
+	MedioPago      string `json:"medio_pago,omitempty"`
+	MedioPagoEn    string `json:"medio_pago_en,omitempty"`
+
+	Intentos    int    `json:"intentos"`
+	TieneXML    bool   `json:"tiene_xml"`
+	TienePDF    bool   `json:"tiene_pdf"`
+	CreadoEn    string `json:"creado_en"`
+	ProcesadoEn string `json:"procesado_en,omitempty"`
 }
 
 // RecepcionInput es un comprobante que llega del buzón.

@@ -26,21 +26,30 @@ func (s *Service) auditarConNota(ctx context.Context, empresaID, entidad, id, ac
 	s.audit.Registrar(ctx, ev)
 }
 
-// MandarLoteAAprobar manda el corte a la gerencia financiera.
+// MandarLoteAAprobar manda el corte a la gerencia financiera, y le AVISA.
 //
 // Lo que la gerencia va a mirar es el CRONOGRAMA, que ya existe (mig 0122): la lista por
 // proveedor, de qué banco sale cada pago y la cascada con el número que se comunica. No se
 // construye un documento nuevo para esto.
-func (s *Service) MandarLoteAAprobar(ctx context.Context, empresaID, loteID, usuarioID string) (LotePago, error) {
+//
+// Devuelve a cuántos se les avisó. El aviso corre DESPUÉS de la transición y no puede tumbarla
+// —el corte ya está mandado—, pero el número sube a la pantalla: ver `aviso_corte_a_aprobar.go`.
+func (s *Service) MandarLoteAAprobar(ctx context.Context, empresaID, loteID, usuarioID string) (LotePago, int, error) {
 	n, err := s.repo.MandarAAprobar(ctx, empresaID, loteID, usuarioID)
 	if err != nil {
-		return LotePago{}, err
+		return LotePago{}, 0, err
 	}
 	if n == 0 {
-		return LotePago{}, s.porQueNoSeMovio(ctx, empresaID, loteID, LoteAbierto, ErrLoteNoEstaAbierto)
+		return LotePago{}, 0, s.porQueNoSeMovio(ctx, empresaID, loteID, LoteAbierto, ErrLoteNoEstaAbierto)
 	}
 	s.auditarLote(ctx, empresaID, loteID, "MANDAR_LOTE_A_APROBAR", usuarioID, "")
-	return s.lotePorID(ctx, empresaID, loteID)
+	lote, err := s.lotePorID(ctx, empresaID, loteID)
+	if err != nil {
+		return LotePago{}, 0, err
+	}
+	// `EnviadoAprobacionPor` ya viene con el NOMBRE de quien acaba de mandarlo —lo resuelve
+	// `lotePorID`—, así que el aviso dice quién lo pide sin una consulta más.
+	return lote, s.avisarCorteAAprobar(ctx, empresaID, lote, lote.EnviadoAprobacionPor), nil
 }
 
 // AprobarLote es la firma de la gerencia: a partir de acá se puede bajar el archivo del banco.

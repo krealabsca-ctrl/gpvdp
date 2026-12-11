@@ -47,7 +47,9 @@ import {
   useBandeja,
   useClasificarDocumento,
   useClasificarMasivo,
+  useAgregarAlLote,
   useCrearLote,
+  useDescartarLote,
   useDepartamentos,
   useCerrarPorOtroMedio,
   useDevolverDoc,
@@ -68,6 +70,7 @@ import { useClasificaciones } from "@/features/bancos/hooks";
 import { GastoCombobox, type GastoElegido } from "@/features/cxp/components/GastoCombobox";
 import { VisorComprobante } from "@/features/cxp/components/VisorComprobante";
 import { ReporteLotePanel } from "@/features/cxp/components/ReporteLotePanel";
+import { CortesEnBorradorPanel } from "@/features/cxp/components/CortesEnBorradorPanel";
 import {
   cxpApi,
   etiquetaOrigenContabilidad,
@@ -320,6 +323,10 @@ export function BandejaPage() {
   const [viendoComprobante, setViendoComprobante] = useState<string | null>(null);
   /** El lote cuyo detalle de pago se está mirando (null = ninguno). */
   const [viendoReporte, setViendoReporte] = useState<{ loteId: string; numero: string } | null>(null);
+  // El corte que se está por botar (mig 0129). Guarda el lote entero y no solo el id: el diálogo
+  // nombra el número, y pedir «¿seguro?» sin decir de cuál de los cortes se habla es cómo se bota
+  // el equivocado.
+  const [descartando, setDescartando] = useState<LotePago | null>(null);
   // Paginado. Antes la Bandeja pedía 200 fijas y no ofrecía pasar de página: con 4.471 facturas
   // abiertas eso mostraba el 4,5 % y el resto era inalcanzable.
   const [pagina, setPagina] = useState(1);
@@ -492,6 +499,33 @@ export function BandejaPage() {
   // El catálogo de prioridades (mig 0121): alimenta el filtro de arriba y el ciclo del chip.
   const prioridadesQ = usePrioridades();
   const crearLote = useCrearLote();
+  const descartarLote = useDescartarLote();
+  const agregarAlLote = useAgregarAlLote();
+
+  /**
+   * Suma lo marcado a un borrador que ya existe (7-dic-2026).
+   *
+   * DICE CUÁNTAS ENTRARON, no «listo». De 12 marcadas pueden entrar 9 —las otras ya están en otro
+   * corte o no están programadas— y un total que cambió menos de lo que se pidió, sin explicación,
+   * se lee como un error del sistema.
+   */
+  function agregarLoMarcadoAlCorte(lote: LotePago) {
+    const ids = [...sel];
+    agregarAlLote.mutate(
+      { loteId: lote.id, ids },
+      {
+        onSuccess: (r) => {
+          setSel(new Set());
+          toast.success(
+            r.agregadas === r.pedidas
+              ? `${r.agregadas} factura(s) agregadas al lote #${lote.numero}`
+              : `${r.agregadas} de ${r.pedidas} entraron al lote #${lote.numero}; las otras ya están en otro corte o no están programadas`,
+          );
+        },
+        onError: (err) => toast.error(mensajeError(err)),
+      },
+    );
+  }
   const adjuntar = useAdjuntarComprobante();
   const enviar = useEnviarComprobante();
   // QUÉ fila está trabajando, no «hay algo en curso»: con un solo booleano, adjuntar un
@@ -922,6 +956,29 @@ export function BandejaPage() {
         />
       )}
 
+      {/* Botar un corte que todavía no salió de tesorería (mig 0129). Pide motivo como devolver y
+          reabrir: el número del corte queda en la secuencia y alguien va a preguntar por el hueco. */}
+      {descartando && (
+        <MotivoDialog
+          titulo={`Descartar el lote #${descartando.numero} (${descartando.cantidad} factura(s)) — vuelven a Por pagar`}
+          ejemplo="Motivo… (ej. «se armó con la fecha de corte equivocada»)"
+          pendiente={descartarLote.isPending}
+          onCancelar={() => setDescartando(null)}
+          onConfirmar={(nota) =>
+            descartarLote.mutate(
+              { loteId: descartando.id, motivo: nota },
+              {
+                onSuccess: () => {
+                  setDescartando(null);
+                  toast.success("Corte descartado — sus facturas volvieron a Por pagar");
+                },
+                onError: (err) => toast.error(mensajeError(err)),
+              },
+            )
+          }
+        />
+      )}
+
       {/* «Ya se pagó por otro medio»: la salida honesta que antes no existía (mig 0102) */}
       {medioPago && (
         <MedioPagoDialog
@@ -1017,6 +1074,11 @@ export function BandejaPage() {
           fase,
           items: items.length,
           lotes: lotesQ.data?.length ?? 0,
+          // Los cortes que todavía están en tesorería o con la gerencia retienen «Por pagar»: es
+          // la única puerta al borrador, y la lista queda vacía justo al terminar de armarlo.
+          borradores: (lotesQ.data ?? []).filter(
+            (l) => l.estado === "ABIERTO" || l.estado === "EN_APROBACION",
+          ).length,
           hayFiltros,
         }) ? (
         <EmptyState message={hayFiltros ? "Sin resultados con estos filtros." : fase === "rec" ? "Nada pendiente. Importá facturación para empezar." : "Nada pendiente en esta fase ✓"} />
@@ -1189,52 +1251,27 @@ export function BandejaPage() {
                         (fuera.length > 3 ? ` y ${fuera.length - 3} más` : ""),
                     );
                   }
-                  let bajada = false;
-                  try {
-                    const blob = await cxpApi.descargarMacroLote(lote.id);
-                    descargar(blob, `macro-lote-${lote.numero}.txt`);
-                    bajada = true;
-                  } catch (err) {
-                    // Lote mixto: son DOS archivos, uno por moneda. Se bajan los dos y se avisa,
-                    // en vez de tratarlo como un fallo: el corte salió bien, lo que cambia es que
-                    // cada moneda se sube desde la cuenta de su moneda.
-                    const monedas = monedasDelError(err);
-                    if (monedas.length > 0) {
-                      try {
-                        for (const m of monedas) {
-                          const blob = await cxpApi.descargarMacroLote(lote.id, m);
-                          descargar(blob, `macro-lote-${lote.numero}-${m}.txt`);
-                        }
-                        toast.success(
-                          `Lote #${lote.numero}: ${monedas.length} archivos (${monedas.join(", ")}), ` +
-                            `uno por moneda. Cada uno se sube desde la cuenta de SU moneda.`,
-                        );
-                        bajada = true;
-                      } catch (err2) {
-                        toast.error(
-                          `Lote #${lote.numero} creado, pero la macro no se pudo generar: ${mensajeError(err2)}` +
-                            detalleIBAN(err2),
-                        );
-                      }
-                    } else {
-                      // Antes esto se tragaba en silencio y el toast decía «macro descargada» igual.
-                      // Decir que se bajó un archivo que no se bajó es peor que no bajarlo.
-                      toast.error(
-                        `Lote #${lote.numero} creado, pero la macro no se pudo generar: ${mensajeError(err)}` +
-                          detalleIBAN(err),
-                      );
-                    }
-                  }
-                  if (bajada) {
-                    // `cantidad` son FACTURAS. En el modo agrupado no son lo mismo que los pagos, y
-                    // decir «3 pagos» cuando sale una sola transferencia haría cuadrar mal el banco.
-                    toast.success(
-                      `Lote #${lote.numero} creado (${lote.cantidad} factura(s)` +
-                        (lote.modo_pago === "PROVEEDOR" ? ", agrupadas por proveedor" : "") +
-                        `) · macro descargada — subila al banco`,
-                    );
-                  }
-                  setFase("bco");
+                  // EL CORTE NACE EN BORRADOR Y NO BAJA NINGÚN ARCHIVO (8-dic-2026).
+                  //
+                  // Hasta acá esto creaba el lote y en el mismo gesto pedía la macro. Desde la mig
+                  // 0123 la macro está trancada hasta que la gerencia apruebe, así que esa bajada
+                  // FALLABA SIEMPRE: el corte quedaba bien hecho y el usuario se llevaba un
+                  // «la macro no se pudo generar». Un botón que promete un archivo que no puede
+                  // salir enseña a ignorar los errores.
+                  //
+                  // Ahora el borrador es el producto del botón: se revisa, se le agrega o se le
+                  // saca, y recién después se manda a la gerencia. La macro sale del corte
+                  // aprobado, en «En banco».
+                  //
+                  // `cantidad` son FACTURAS. En el modo agrupado no son lo mismo que las
+                  // transferencias, y decir «3 pagos» cuando sale una sola haría cuadrar mal el banco.
+                  toast.success(
+                    `Lote #${lote.numero} en borrador: ${lote.cantidad} factura(s)` +
+                      (lote.modo_pago === "PROVEEDOR" ? ", agrupadas por proveedor" : "") +
+                      `. Revisalo acá arriba y mandalo a la gerencia; la macro sale cuando lo aprueben.`,
+                  );
+                  // Se QUEDA en «Por pagar»: es donde está la franja del borrador, y donde se
+                  // marcan las facturas que todavía falten por meterle.
                 },
                 // El 422 LOTE_VACIO trae la lista factura por factura en `fuera`, y hasta ahora el
                 // cliente la tiraba: el toast decía «ninguna de las 3 se puede cortar» y nadie sabía
@@ -1262,6 +1299,11 @@ export function BandejaPage() {
           onCerrarOtroMedio={setMedioPago}
           onVer={(id) => navigate(`/cxp/documentos/${id}`)}
           onVerComprobante={setViendoComprobante}
+          lotes={lotesQ.data ?? []}
+          onVerCorte={(loteId, numero) => setViendoReporte({ loteId, numero })}
+          onDescartarCorte={setDescartando}
+          onAgregarAlCorte={agregarLoMarcadoAlCorte}
+          agregandoAlCorte={agregarAlLote.isPending}
           puedePagar={puedePagar}
           puedeRevision={puedeRevision}
           creando={crearLote.isPending}
@@ -1353,11 +1395,18 @@ function MotivoDialog({
   pendiente,
   onConfirmar,
   onCancelar,
+  ejemplo,
 }: {
   titulo: string;
   pendiente: boolean;
   onConfirmar: (nota: string) => void;
   onCancelar: () => void;
+  /**
+   * El ejemplo del recuadro. Por defecto habla de caja chica, que es el caso que lo estrenó; con
+   * otras acciones ese ejemplo desorienta —al descartar un corte no viene a cuento un almuerzo—,
+   * y un ejemplo fuera de lugar enseña a ignorar el campo.
+   */
+  ejemplo?: string;
 }) {
   const [nota, setNota] = useState("");
   return createPortal(
@@ -1371,7 +1420,7 @@ function MotivoDialog({
           value={nota}
           onChange={(e) => setNota(e.target.value)}
           autoFocus
-          placeholder="Motivo / detalle… (ej. «almuerzo atención familia Rojas, pagado con caja chica»)"
+          placeholder={ejemplo ?? "Motivo / detalle… (ej. «almuerzo atención familia Rojas, pagado con caja chica»)"}
           className="mb-3 min-h-24 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-content placeholder:text-content-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
         <div className="flex justify-end gap-2">
@@ -2657,6 +2706,13 @@ function TabPagar(props: {
   /** «Ya se pagó por otro medio» (mig 0102): abre el diálogo para esta factura. */
   onCerrarOtroMedio?: (d: Documento) => void;
   onVerComprobante: (recepcionId: string) => void;
+  /** Los cortes ya armados que todavía no salieron al banco (mig 0129). */
+  lotes: LotePago[];
+  onVerCorte: (loteId: string, numero: string) => void;
+  onDescartarCorte: (lote: LotePago) => void;
+  /** Suma lo marcado a un borrador que ya existe, en vez de generar otro corte (7-dic-2026). */
+  onAgregarAlCorte: (lote: LotePago) => void;
+  agregandoAlCorte: boolean;
   puedePagar: boolean;
   puedeRevision: boolean;
   creando: boolean;
@@ -2702,6 +2758,19 @@ function TabPagar(props: {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* LO PRIMERO: el corte que ya está armado. Va arriba de todo porque es lo que hay que
+          atender antes de armar otro — y porque el papel que la gerencia revisa se abre desde
+          acá, sin pasar por «En banco» ni cerca del archivo del banco (mig 0129). */}
+      <CortesEnBorradorPanel
+        lotes={props.lotes}
+        onVer={props.onVerCorte}
+        onDescartar={props.onDescartarCorte}
+        puedeDescartar={props.puedePagar}
+        seleccionadas={sel.size}
+        onAgregar={props.onAgregarAlCorte}
+        agregando={props.agregandoAlCorte}
+      />
+
       <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-content-muted">
         {/* Este texto decía «Para un anticipo o pago a solicitud…», y confundía: en el resto del
             módulo ANTICIPO es un TIPO de factura (con su propio circuito y su neteo), no «pagar
@@ -2893,10 +2962,16 @@ function TabPagar(props: {
               ? `${sel.size} factura(s) → ${proveedoresMarcados} transferencia(s)`
               : `${sel.size} transferencia(s)`}
         </p>
+        {/* EL BOTÓN ARMA UN BORRADOR, NO EL ARCHIVO DEL BANCO (8-dic-2026).
+            Antes decía «Generar lote + macro (.txt)» y la macro no salía nunca: está trancada
+            hasta que la gerencia apruebe el corte. Decía lo que no podía cumplir. */}
         {props.puedePagar ? (
-          <Button className="ml-auto" onClick={() => props.crearLote(corte, modo)} loading={props.creando} disabled={sel.size === 0 || !corte}>
-            Generar lote + macro (.txt) →
-          </Button>
+          <div className="ml-auto flex flex-col items-end gap-1">
+            <Button onClick={() => props.crearLote(corte, modo)} loading={props.creando} disabled={sel.size === 0 || !corte}>
+              Borrador de lote →
+            </Button>
+            <span className="text-[11px] text-content-muted">Se revisa, se manda a la gerencia, y ahí sale la macro.</span>
+          </div>
         ) : (
           <span className="ml-auto self-center text-xs text-content-muted">El corte lo genera Tesorería/Dirección.</span>
         )}

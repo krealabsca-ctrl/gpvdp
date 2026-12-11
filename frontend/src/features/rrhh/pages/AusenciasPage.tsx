@@ -31,7 +31,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { formatFecha, toNumber } from "@/lib/format";
+import { formatFecha, MESES, toNumber } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { useTienePermiso } from "@/features/auth/permisos";
 import {
@@ -46,11 +46,6 @@ import {
   useVacaciones,
 } from "@/features/rrhh/hooks";
 import type { EntidadIncapacidad, IncapacidadInput, VacacionInput } from "@/api/rrhh";
-
-const MESES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-];
 
 export function AusenciasPage() {
   const tiene = useTienePermiso();

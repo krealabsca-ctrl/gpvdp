@@ -38,8 +38,8 @@ func TestVisorLeeLaFacturaReal(t *testing.T) {
 		{"tipo legible", c.TipoNombre, "Factura electrónica"},
 		{"clave", c.Clave, "50614092600310163508700200001010000215398101008166"},
 		{"consecutivo", c.Consecutivo, "00200001010000215398"},
-		{"emisor", c.Emisor.Nombre, "ENGRANES SOFT S.A"},
-		{"cédula del emisor", c.Emisor.Identificacion, "3101635087"},
+		{"emisor", c.Emisor.Nombre, "SUMINISTROS EJEMPLO S.A"},
+		{"cédula del emisor", c.Emisor.Identificacion, "3101000111"},
 		{"receptor", c.Receptor.Nombre, "Memorial Pets"},
 		{"cédula del receptor", c.Receptor.Identificacion, "3101794025"},
 		{"moneda", c.Moneda, "CRC"},
@@ -171,9 +171,9 @@ func TestVisorConVariasTarifas(t *testing.T) {
   <NumeroConsecutivo>00100001010000063274</NumeroConsecutivo>
   <FechaEmision>2026-09-07T11:00:44-06:00</FechaEmision>
   <Emisor><Nombre>MAYCSOLUCIONESCR SOCIEDAD ANONIMA</Nombre>
-    <Identificacion><Tipo>02</Tipo><Numero>3101749605</Numero></Identificacion></Emisor>
+    <Identificacion><Tipo>02</Tipo><Numero>3101000222</Numero></Identificacion></Emisor>
   <Receptor><Nombre>VALLE DE PAZ SERVICIOS FUNERARIOS S.A.</Nombre>
-    <Identificacion><Tipo>02</Tipo><Numero>3101318985</Numero></Identificacion></Receptor>
+    <Identificacion><Tipo>02</Tipo><Numero>3101000333</Numero></Identificacion></Receptor>
   <CondicionVenta>02</CondicionVenta>
   <DetalleServicio>
     <LineaDetalle><NumeroLinea>1</NumeroLinea><Detalle>DESODORANTE AMBIENTAL GLADE</Detalle>
@@ -289,7 +289,7 @@ func TestVisorConArchivoIlegible(t *testing.T) {
 func TestVisorNoPintaUnAcuseComoFactura(t *testing.T) {
 	acuse := `<MensajeHacienda xmlns="https://cdn.comprobanteselectronicos.go.cr/xml-schemas/v4.4/mensajeHacienda">
 	  <Clave>50614092600310163508700200001010000215398101008166</Clave>
-	  <NombreEmisor>ENGRANES SOFT S.A</NombreEmisor>
+	  <NombreEmisor>SUMINISTROS EJEMPLO S.A</NombreEmisor>
 	  <Mensaje>1</Mensaje><DetalleMensaje>Comprobante aceptado</DetalleMensaje>
 	  <MontoTotalImpuesto>16135.08</MontoTotalImpuesto><TotalFactura>140251.08</TotalFactura>
 	</MensajeHacienda>`

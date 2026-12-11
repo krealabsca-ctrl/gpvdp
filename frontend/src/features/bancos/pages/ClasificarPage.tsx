@@ -41,6 +41,7 @@ import {
   type FiltrosMovimientos,
   type MovimientoRow,
   type Regla,
+  type ReporteSegmentacion,
   type SugerenciaRegla,
   type Tipo,
 } from "@/api/bancos";
@@ -307,17 +308,31 @@ export function ClasificarPage() {
  * La cola de avisos. Cada fila trae el movimiento con la partida que tiene HOY —no la que tenía
  * cuando alguien avisó—, porque eso es lo que hay que juzgar.
  *
- * Se cierra de dos maneras y las dos dejan rastro: «Ya lo corregí» después de reclasificar, o
- * «Está bien» con una explicación que el equipo ve en su pantalla. La explicación es obligatoria
- * en ese caso: cerrar sin decir por qué deja la misma duda y el mismo movimiento vuelve a
- * reportarse el mes siguiente.
+ * LA PARTIDA SE CAMBIA ACÁ MISMO (26-nov-2026). Antes la celda era texto y había que irse a «Por
+ * clasificar», buscar el movimiento entre miles, reclasificarlo y volver a cerrar el aviso. Cuatro
+ * pasos para un cambio de partida, y el aviso quedaba abierto si alguien se perdía en el camino.
+ * Ahora la celda ES el clasificador: elegir la partida la aplica y CIERRA el aviso como
+ * RECLASIFICADO en el mismo gesto, porque clasificar es exactamente lo que el botón «Ya lo
+ * corregí» venía a declarar.
+ *
+ * Se cierra de tres maneras y las tres dejan rastro: clasificando acá, «Ya lo corregí» cuando se
+ * arregló por otro lado, o «Está bien» con una explicación que el equipo ve en su pantalla. La
+ * explicación es obligatoria en ese caso: cerrar sin decir por qué deja la misma duda y el mismo
+ * movimiento vuelve a reportarse el mes siguiente.
  */
-function ReportadosTab() {
+// Se exporta SOLO para poder probarla sola. Montar la pantalla entera obligaría a falsear las
+// dieciocho consultas de las otras pestañas, y lo que hay que proteger acá es el orden de dos
+// llamadas (ver `corregir`), no el resto de la bandeja.
+export function ReportadosTab() {
   const toast = useToast();
   const q = useReportesSegmentacion(true);
   const resolver = useResolverReporte();
+  const clasificar = useClasificarMovimiento();
   const [explicando, setExplicando] = useState<string | null>(null);
   const [respuesta, setRespuesta] = useState("");
+  // Qué fila se está guardando: sin esto, el combo de TODAS las filas se bloquearía mientras una
+  // guarda, y la cola tiene treinta.
+  const [guardando, setGuardando] = useState<string | null>(null);
 
   if (q.isPending) return <LoadingState label="Cargando los avisos" />;
   if (q.isError) return <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />;
@@ -329,16 +344,51 @@ function ReportadosTab() {
     );
   }
 
-  function cerrar(id: string, resolucion: "RECLASIFICADO" | "SIN_CAMBIO", texto = "") {
+  function cerrar(
+    id: string,
+    resolucion: "RECLASIFICADO" | "SIN_CAMBIO",
+    texto = "",
+    mensaje = "Aviso cerrado. El equipo ve la respuesta en su pantalla.",
+  ) {
     resolver.mutate(
       { reporteId: id, resolucion, respuesta: texto },
       {
         onSuccess: () => {
-          toast.success("Aviso cerrado. El equipo ve la respuesta en su pantalla.");
+          toast.success(mensaje);
           setExplicando(null);
           setRespuesta("");
+          setGuardando(null);
         },
-        onError: (err) => toast.error(mensajeError(err)),
+        onError: (err) => {
+          setGuardando(null);
+          toast.error(mensajeError(err));
+        },
+      },
+    );
+  }
+
+  /**
+   * Clasificar desde la fila: aplica la partida y cierra el aviso.
+   *
+   * El orden importa y no es intercambiable. Primero se clasifica y SOLO si eso sale bien se
+   * cierra: al revés, un fallo al clasificar dejaría el aviso cerrado como «corregido» sin que
+   * nada se hubiera corregido, y el equipo que reportó vería una respuesta falsa.
+   */
+  function corregir(rep: ReporteSegmentacion, c: ClasifElegida) {
+    setGuardando(rep.id);
+    clasificar.mutate(
+      {
+        movimientoId: rep.movimiento_id,
+        conceptoId: c.conceptoId,
+        clasificacionId: c.clasificacionId,
+      },
+      {
+        onSuccess: () =>
+          cerrar(rep.id, "RECLASIFICADO", "", `Quedó en ${c.ruta} y el aviso se cerró.`),
+        onError: (err) => {
+          setGuardando(null);
+          toast.error(mensajeError(err));
+        },
       },
     );
   }
@@ -346,8 +396,9 @@ function ReportadosTab() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-content-muted">
-        Los equipos que consultan su partida avisaron de estos movimientos. Corregilos donde
-        corresponda —con «Por clasificar» o reclasificando— y cerrá el aviso. Los marcados{" "}
+        Los equipos que consultan su partida avisaron de estos movimientos. Cambiá la partida en la
+        misma fila: al elegirla se aplica y el aviso se cierra solo. Si lo arreglaste por otro lado
+        —con una regla, dividiéndolo o excluyéndolo— cerralo con «Ya lo corregí». Los marcados{" "}
         <b className="text-content">«No aparece en el banco»</b> son plata que el equipo esperaba y
         no encontró: si existe, hay que clasificarla; si no entró, cerralo explicando eso.
       </p>
@@ -393,15 +444,25 @@ function ReportadosTab() {
                 <TD className="text-right tabular-nums whitespace-nowrap">
                   {formatMoneda(rep.es_faltante && !rep.movimiento_id ? rep.monto_esperado : rep.monto_crc)}
                 </TD>
+                {/* La celda ES el clasificador. En un aviso de FALTANTE sin movimiento no hay nada
+                    que clasificar —la plata no entró—, así que ahí sigue siendo texto: ofrecer un
+                    combo que no puede guardar nada sería mentir sobre lo que se puede hacer.
+
+                    `esDebito` no se pasa porque el aviso no trae el signo del movimiento. Solo
+                    afecta qué concepto propone el combo al CREAR una clasificación nueva de un
+                    nivel; elegir una existente —que es lo que pasa acá— no lo usa. */}
                 <TD className="text-sm">
                   {rep.es_faltante && !rep.movimiento_id ? (
                     <span className="text-content-muted">— sin identificar</span>
-                  ) : rep.clasificacion ? (
-                    <span>
-                      {rep.concepto} › {rep.clasificacion}
-                    </span>
                   ) : (
-                    <Badge tone="negativo">Sin clasificar</Badge>
+                    <ClasifCombobox
+                      actual={
+                        rep.clasificacion ? `${rep.concepto} › ${rep.clasificacion}` : ""
+                      }
+                      placeholder="Sin clasificar — elegí la partida"
+                      disabled={guardando === rep.id}
+                      onElegir={(c) => corregir(rep, c)}
+                    />
                   )}
                 </TD>
                 <TD className="text-sm">

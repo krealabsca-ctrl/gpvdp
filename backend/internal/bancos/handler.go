@@ -14,10 +14,6 @@ import (
 	"github.com/gpvdp/erp/internal/httpx"
 )
 
-// maxEstadoCuenta es el tope del archivo de estado de cuenta que se lee en memoria (24 MiB,
-// igual al límite del borde en Caddy).
-const maxEstadoCuenta = 24 << 20
-
 // Handler expone los endpoints del importador (bajo RequireEmpresa).
 type Handler struct {
 	svc *Service
@@ -47,6 +43,10 @@ func (h *Handler) Cuentas(c *gin.Context) {
 	c.JSON(http.StatusOK, list)
 }
 
+// maxEstadoCuenta es el tope del archivo de estado de cuenta que se lee en memoria (24 MiB,
+// igual al límite del borde en Caddy).
+const maxEstadoCuenta = 24 << 20
+
 // Subir POST /v1/bancos/importaciones — multipart (cuenta_bancaria_id + archivo). Parsea y previsualiza.
 func (h *Handler) Subir(c *gin.Context) {
 	claims, ok := auth.ClaimsFromContext(c)
@@ -64,8 +64,6 @@ func (h *Handler) Subir(c *gin.Context) {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "archivo requerido")
 		return
 	}
-	// Tope de tamaño: el estado de cuenta se lee entero en memoria. Caddy ya corta a 24 MB en el
-	// borde; este es el mismo límite como defensa en profundidad si se llega al backend directo.
 	if fh.Size > maxEstadoCuenta {
 		httpx.Abort(c, http.StatusRequestEntityTooLarge, httpx.CodeValidacion, "el archivo excede 24 MB")
 		return
@@ -202,12 +200,17 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoPaquete(err))
 	// Dimensiones y presupuesto.
 	case errors.Is(err, ErrSedeNoEncontrada), errors.Is(err, ErrPresupuestoNoEncontrado),
-		errors.Is(err, ErrDepartamentoNoEncontrado):
+		errors.Is(err, ErrDepartamentoNoEncontrado), errors.Is(err, ErrGerenciaNoEncontrada):
 		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, sinPrefijoPaquete(err))
+	// Los umbrales son una REGLA, no un dato mal escrito: «aviso 100, crítico 80» está bien
+	// formado y lo que no se cumple es que el aviso tiene que llegar antes que el crítico.
+	case errors.Is(err, ErrUmbralesInvalidos):
+		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoPaquete(err))
 	// Presupuesto de INGRESO (mig 0116). Van con su texto completo porque cada uno dice QUÉ
 	// corregir: un período mal escrito, un monto negativo o una partida que no es de ingreso se
 	// arreglan de formas distintas, y «datos inválidos» obliga a adivinar cuál de las tres es.
-	case errors.Is(err, ErrPeriodoMetaInvalido), errors.Is(err, ErrMetaIngresoInvalida):
+	case errors.Is(err, ErrPeriodoMetaInvalido), errors.Is(err, ErrMetaIngresoInvalida),
+		errors.Is(err, ErrBaseDeMetaInvalida):
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, sinPrefijoPaquete(err))
 	// Esta es de NEGOCIO y no de forma: el pedido está bien escrito y lo que no se cumple es que
 	// una meta de ingreso solo va sobre una partida de ingreso.
@@ -252,9 +255,23 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 	// partida nombrada arriba con la tabla vacía debajo, sin explicación.
 	case errors.Is(err, ErrPartidaNoEsDeIngreso):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoPaquete(err))
-	case errors.Is(err, ErrDimensionInvalida), errors.Is(err, ErrPresupuestoNegativo),
-		errors.Is(err, ErrNombreRequerido):
+	// Marca por empresa (mig 0126). Cada mensaje dice QUÉ corregir —el formato del color, el peso
+	// o la extensión— porque se arreglan de formas distintas y «datos inválidos» obliga a adivinar.
+	case errors.Is(err, ErrColorMarcaInvalido), errors.Is(err, ErrLogoVacio),
+		errors.Is(err, ErrLogoMuyGrande), errors.Is(err, ErrLogoTipoInvalido):
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, sinPrefijoPaquete(err))
+	// «Esta empresa no tiene logotipo» es 404 y no un error: la pantalla cae a la insignia del
+	// grupo, que es el estado normal de cualquier empresa recién instalada.
+	case errors.Is(err, ErrSinLogo):
+		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, sinPrefijoPaquete(err))
+	case errors.Is(err, ErrDimensionInvalida), errors.Is(err, ErrPresupuestoNegativo),
+		errors.Is(err, ErrNombreRequerido), errors.Is(err, ErrRangoDePresupuestoInvalido):
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, sinPrefijoPaquete(err))
+	// El tope de meses es una REGLA, no un dato mal escrito: «2026-01 a 2030-12» está bien formado
+	// y aun así no se declara de una vez. El mensaje ya dice qué hacer («partí la carga por año»),
+	// así que va entero.
+	case errors.Is(err, ErrRangoDePresupuestoLargo):
+		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoPaquete(err))
 	// Rechazos del archivo de clasificación en bloque. El mensaje ya viene redactado con qué hacer
 	// («partilo por cuenta o por año», «se esperan al menos las columnas Fecha y Clasificación») y sin
 	// este caso salía como 500 «error interno»: el usuario no podía distinguir un archivo rechazado de

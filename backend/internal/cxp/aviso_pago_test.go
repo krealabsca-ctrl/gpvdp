@@ -170,11 +170,21 @@ func TestElProveedorSinCuentaQuedaMarcado(t *testing.T) {
 	}
 }
 
-// UN CORTE SIN NADA NO DEVUELVE UN CUADRO VACÍO. «No hay nada que pagar» y «hay un cuadro sin
-// líneas» son cosas distintas, y la segunda es la que se manda por correo sin que nadie lo note.
+// UN CORTE SIN NADA NO DEVUELVE UN CUADRO. «No hay nada que pagar» y «hay un cuadro sin líneas»
+// son cosas distintas, y la segunda es la que se manda por correo sin que nadie lo note.
+//
+// LO QUE SE EXIGE ES QUE NO HAYA MONEDAS, no que la lista sea nil (7-dic-2026). Antes esta prueba
+// pedía `nil`, y un nil de Go se serializa como `null`: el panel del aviso hace
+// `av.monedas.length` y la pantalla del corte entera se caía con «Cannot read properties of null»
+// al abrir un corte sin filas. La protección es la misma —quien consume mira `len(...) == 0`,
+// como hace `handler_aviso.go`— y la lista vacía no rompe la pantalla.
 func TestUnCorteSinFilasNoDevuelveCuadro(t *testing.T) {
-	if m := ConstruirAviso(nil, nil, nil); m != nil {
+	m := ConstruirAviso(nil, nil, nil)
+	if len(m) != 0 {
 		t.Errorf("devolvió %+v para un corte vacío", m)
+	}
+	if m == nil {
+		t.Error("devolvió nil: sale como `null` por JSON y tumba el panel del aviso")
 	}
 }
 

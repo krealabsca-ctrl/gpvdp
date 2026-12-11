@@ -887,10 +887,33 @@ export interface FacturaExcluida {
   lote_numero: number;
 }
 
+/**
+ * Lo que devuelve agregar facturas a un corte: el lote ya actualizado y cuántas de las pedidas
+ * entraron de verdad. Las dos cifras viajan juntas porque la diferencia ES el dato.
+ */
+export interface AgregadasAlLote {
+  lote: LotePago;
+  agregadas: number;
+  pedidas: number;
+}
+
+/**
+ * El corte mandado a la gerencia, y a cuántos se les avisó por correo (7-dic-2026).
+ *
+ * `avisados` puede ser 0 con el corte bien mandado: sale del permiso `cxp.aprobar_lote`, y si
+ * ninguna cuenta activa lo tiene, no hay a quién escribirle.
+ */
+export interface RespuestaMandarAAprobar {
+  lote: LotePago;
+  avisados: number;
+}
+
 export interface LotePago {
   id: string;
   numero: number;
   fecha_corte: string;
+  /** El día en que el banco DEBITÓ el corte, confirmado al cerrarlo (mig 0128). Vacía si sigue abierto. */
+  fecha_pago?: string;
   estado: string;
   cantidad: number;
   total_crc: string;
@@ -967,6 +990,12 @@ export interface Remesa {
 
 /** Una factura dentro del aviso de pago. */
 export interface LineaDeAviso {
+  /**
+   * NO se le muestra al proveedor: existe para que la pantalla del corte pueda sacar esta factura
+   * del borrador (quitar) o excluirla (7-dic-2026). Los papeles que salen de acá eligen sus
+   * columnas una por una, así que el campo no se publica.
+   */
+  documento_id: string;
   consecutivo: string;
   gasto: string;
   fecha_emision: string;
@@ -1370,6 +1399,29 @@ export interface ResumenImportacion {
  */
 export type EstadoRecepcion = "PENDIENTE" | "PROCESADA" | "DUPLICADA" | "PARQUEADA" | "DESCARTADA";
 
+/**
+ * En qué terminó la factura que entró por el correo (19-nov-2026).
+ *
+ * `SIN_DOCUMENTO` no es «pendiente»: esa recepción nunca fue una cuenta por pagar (nota de
+ * crédito, recibo, repetida). Contarlas juntas mostraría 156 deudas que no existen.
+ */
+export interface ResumenDePago {
+  estado: "SIN_DOCUMENTO" | "PENDIENTE" | "PROGRAMADO" | "PAGADO" | "ANULADO";
+  /** «YYYY-MM-DD». Vacía si no hay ninguna que mostrar. */
+  fecha?: string;
+  /**
+   * true = la fecha es la del CORTE (para cuándo se programó el pago), no la del débito del
+   * banco. Hoy es el único dato que hay: los lotes quedan abiertos y ningún documento llegó a
+   * conciliarse contra el movimiento bancario. La etiqueta de la pantalla cambia según esto,
+   * para no hacer pasar una fecha por la otra.
+   */
+  fecha_es_del_corte?: boolean;
+  /** El número del corte, para poder ir a buscarlo. */
+  lote?: string;
+  /** Solo cuando se pagó FUERA de un lote: ahí la fecha sí es la del pago. */
+  medio?: string;
+}
+
 export interface Recepcion {
   id: string;
   fuente_id?: string;
@@ -1392,6 +1444,9 @@ export interface Recepcion {
   moneda?: string;
   /** El IVA del documento. Texto, como todo el dinero. */
   total_impuesto?: string;
+  /** En qué terminó la factura: si ya se pagó y cuándo (19-nov-2026). */
+  pago: ResumenDePago;
+  estado_documento?: string;
   intentos: number;
   tiene_xml: boolean;
   tiene_pdf: boolean;
@@ -2089,8 +2144,15 @@ export const cxpApi = {
     return apiFetch<RespaldoDelLote>(`/cxp/lotes/${loteId}/respaldo`, { method: "GET" });
   },
   /** Da el corte: congela el contenido del lote y devuelve qué le falta ver en el banco. */
-  cerrarLote(loteId: string): Promise<{ lote: LotePago; respaldo: RespaldoDelLote }> {
-    return apiFetch(`/cxp/lotes/${loteId}/cerrar`, { method: "POST" });
+  cerrarLote(
+    loteId: string,
+    /** El día en que el banco debitó, «AAAA-MM-DD». Vacío = hoy (mig 0128). */
+    fechaPago = "",
+  ): Promise<{ lote: LotePago; respaldo: RespaldoDelLote }> {
+    return apiFetch(`/cxp/lotes/${loteId}/cerrar`, {
+      method: "POST",
+      json: { fecha_pago: fechaPago },
+    });
   },
   /** Reabre un corte cerrado. El motivo es obligatorio: es la única huella de que se volvió a mover. */
   reabrirLote(loteId: string, motivo: string): Promise<LotePago> {
@@ -2102,9 +2164,15 @@ export const cxpApi = {
   // El paso que faltaba entre armar el listado y pagar. Hasta acá la macro se bajaba de un corte
   // ABIERTO, sin que nadie lo aprobara: el archivo que mueve el dinero no tenía puerta.
 
-  /** Tesorería dice que el corte está listo para que lo miren. */
-  mandarLoteAAprobar(loteId: string): Promise<LotePago> {
-    return apiFetch<LotePago>(`/cxp/lotes/${loteId}/mandar-a-aprobar`, { method: "POST" });
+  /**
+   * Tesorería dice que el corte está listo para que lo miren, y el sistema le avisa a la gerencia.
+   *
+   * Devuelve a CUÁNTOS se les avisó, aparte del corte: «mandado» y «avisado» son dos cosas
+   * distintas y pueden diferir —si nadie activo tiene `cxp.aprobar_lote`, no hay a quién
+   * escribirle—. Ver `avisoDeCorteMandado` en el dominio.
+   */
+  mandarLoteAAprobar(loteId: string): Promise<RespuestaMandarAAprobar> {
+    return apiFetch<RespuestaMandarAAprobar>(`/cxp/lotes/${loteId}/mandar-a-aprobar`, { method: "POST" });
   },
   /** La firma de la gerencia. A partir de acá se puede bajar el archivo del banco. */
   aprobarLote(loteId: string): Promise<LotePago> {
@@ -2113,6 +2181,37 @@ export const cxpApi = {
   /** Rechaza el corte ENTERO y lo manda de vuelta a tesorería, con qué hay que corregir. */
   devolverLote(loteId: string, motivo: string): Promise<LotePago> {
     return apiFetch<LotePago>(`/cxp/lotes/${loteId}/devolver`, { method: "POST", json: { motivo } });
+  },
+  /**
+   * Bota un corte que todavía no salió de tesorería (mig 0129).
+   *
+   * Es el verbo de QUIEN ARMA el corte, al revés de devolver y excluir, que son la respuesta de la
+   * gerencia. Las facturas vuelven a «Por pagar» enteras —siguen en PROGRAMADO— y el corte conserva
+   * su número con el motivo: la secuencia no queda con un hueco sin explicar.
+   */
+  descartarLote(loteId: string, motivo: string): Promise<LotePago> {
+    return apiFetch<LotePago>(`/cxp/lotes/${loteId}/descartar`, { method: "POST", json: { motivo } });
+  },
+  /**
+   * Suma facturas a un corte ABIERTO (7-dic-2026).
+   *
+   * Devuelve CUÁNTAS entraron, que no siempre son todas: una factura que ya está en otro corte, o
+   * que no está programada, no califica. La pantalla lo dice — un total que cambió menos de lo que
+   * se pidió, sin explicación, se lee como un error del sistema.
+   */
+  agregarAlLote(loteId: string, ids: string[]): Promise<AgregadasAlLote> {
+    return apiFetch<AgregadasAlLote>(`/cxp/lotes/${loteId}/agregar`, { method: "POST", json: { ids } });
+  },
+  /** Saca una factura del borrador. NO es excluir: no deja la huella del informe de la gerencia. */
+  quitarDelLote(loteId: string, documentoId: string): Promise<LotePago> {
+    return apiFetch<LotePago>(`/cxp/lotes/${loteId}/facturas/${documentoId}`, { method: "DELETE" });
+  },
+  /** Mueve la fecha del corte y REPROGRAMA sus facturas, para que no haya dos fechas del mismo pago. */
+  cambiarFechaDeCorte(loteId: string, fechaCorte: string): Promise<LotePago> {
+    return apiFetch<LotePago>(`/cxp/lotes/${loteId}/fecha-corte`, {
+      method: "PUT",
+      json: { fecha_corte: fechaCorte },
+    });
   },
   /**
    * Saca UNA factura del corte. No la deniega: vuelve a la bandeja en PROGRAMADO, con su

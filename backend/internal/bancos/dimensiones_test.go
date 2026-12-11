@@ -30,7 +30,7 @@ func TestControlNoRepartteElGastoSinDueno(t *testing.T) {
 			{DepartamentoID: "d1", Departamento: "Logística", Periodo: "2026-08", Monto: "500000.00"},
 		},
 	}
-	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
+	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestControlSinPresupuestoNoPintaSemaforo(t *testing.T) {
 		saludMeses: []SaludMes{{Periodo: "2026-08", Movs: 100, PctClasificado: "100.0"}},
 		gastoDim:   []GastoDimension{{ID: "d9", Nombre: "Mercadeo", Movs: 3, Gasto: "80000.00"}},
 	}
-	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
+	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -73,52 +73,6 @@ func TestControlSinPresupuestoNoPintaSemaforo(t *testing.T) {
 	}
 	if f.Presupuesto != "" || f.Disponible != "" || f.ConsumidoPct != "" {
 		t.Errorf("sin presupuesto no se inventan números: %+v", f)
-	}
-}
-
-func TestControlMarcaAlertaYExcedidoConElUmbralDelUsuario(t *testing.T) {
-	t.Parallel()
-	repo := func() *fakeRepo {
-		return &fakeRepo{
-			saludMeses: []SaludMes{{Periodo: "2026-08", Movs: 100, PctClasificado: "100.0"}},
-			gastoDim: []GastoDimension{
-				{ID: "d1", Nombre: "Casi", Movs: 1, Gasto: "800000.00"},    // 80 %
-				{ID: "d2", Nombre: "Pasado", Movs: 1, Gasto: "1100000.00"}, // 110 %
-			},
-			presupuesto: []PresupuestoLinea{
-				{DepartamentoID: "d1", Departamento: "Casi", Periodo: "2026-08", Monto: "1000000.00"},
-				{DepartamentoID: "d2", Departamento: "Pasado", Periodo: "2026-08", Monto: "1000000.00"},
-			},
-		}
-	}
-	// Con el default (90 %), el de 80 % está en rango.
-	got, err := servicioControl(repo()).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
-	if err != nil {
-		t.Fatalf("ControlPresupuestario: %v", err)
-	}
-	porNombre := map[string]FilaControl{}
-	for _, f := range got.Filas {
-		porNombre[f.Departamento] = f
-	}
-	if porNombre["Casi"].Estado != CtrlEnRango {
-		t.Errorf("con umbral 90, el 80 %% debe estar EN_RANGO; quedó %s", porNombre["Casi"].Estado)
-	}
-	if porNombre["Pasado"].Estado != CtrlExcedido || porNombre["Pasado"].Disponible != "-100000.00" {
-		t.Errorf("el que se pasó debe quedar EXCEDIDO con disponible negativo: %+v", porNombre["Pasado"])
-	}
-
-	// Bajando el umbral a 75, el mismo 80 % pasa a ALERTA. El criterio es del usuario.
-	got2, err := servicioControl(repo()).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "75")
-	if err != nil {
-		t.Fatalf("ControlPresupuestario con umbral 75: %v", err)
-	}
-	for _, f := range got2.Filas {
-		if f.Departamento == "Casi" && f.Estado != CtrlAlerta {
-			t.Errorf("con umbral 75 el 80 %% debe ser ALERTA; quedó %s", f.Estado)
-		}
-	}
-	if got2.UmbralAlertaPct != "75" {
-		t.Errorf("el umbral aplicado debe volver en la respuesta para poder mostrarlo; volvió %q", got2.UmbralAlertaPct)
 	}
 }
 
@@ -133,11 +87,11 @@ func TestControlAvisaCuandoElMesEstaAMedioClasificar(t *testing.T) {
 			{DepartamentoID: "d1", Departamento: "Logística", Periodo: "2026-07", Monto: "1000000.00"},
 		},
 	}
-	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-07", "2026-07", AgruparPorDepartamento, "")
+	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-07", "2026-07", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
-	if !strings.Contains(got.Aviso, "medio clasificar") || !strings.Contains(got.Aviso, "subestimado") {
+	if !strings.Contains(got.Aviso, "parcialmente clasificados") || !strings.Contains(got.Aviso, "subestimado") {
 		t.Fatalf("el aviso debe decir que el consumo está subestimado; dijo %q", got.Aviso)
 	}
 	// Y el número igual se muestra: el usuario pidió el análisis, con aviso, no en vez del análisis.
@@ -157,7 +111,7 @@ func TestControlMuestraElPresupuestoSinUsar(t *testing.T) {
 			{DepartamentoID: "d7", Departamento: "Mantenimiento", Periodo: "2026-08", Monto: "400000.00"},
 		},
 	}
-	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
+	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -184,7 +138,7 @@ func TestControlPorSedeNoInventaPresupuesto(t *testing.T) {
 			{DepartamentoID: "d1", Departamento: "Logística", Periodo: "2026-08", Monto: "999999.00"},
 		},
 	}
-	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorSede, "")
+	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorSede)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario por sede: %v", err)
 	}
@@ -210,10 +164,10 @@ func TestDimensionInvalidaNoLlegaAlSQL(t *testing.T) {
 	repo := &fakeRepo{}
 	svc := servicioControl(repo)
 	for _, malo := range []string{"", "departamento; DROP TABLE movimiento_bancario", "cuenta", "DEPARTAMENTO"} {
-		if _, err := svc.ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", malo, ""); err != ErrDimensionInvalida {
+		if _, err := svc.ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", malo); err != ErrDimensionInvalida {
 			t.Errorf("agrupar_por %q devolvió %v, se esperaba ErrDimensionInvalida", malo, err)
 		}
-		if _, err := svc.PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", malo, "", ""); err != ErrDimensionInvalida {
+		if _, err := svc.PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", malo, "", VentanaDeDias{}); err != ErrDimensionInvalida {
 			t.Errorf("partidas con agrupar_por %q devolvió %v", malo, err)
 		}
 	}
@@ -270,7 +224,7 @@ func TestPartidasDeDimensionExplicaDeDondeSalioLaAtribucion(t *testing.T) {
 		{Concepto: "Gastos", Clasificacion: "Viaticos", Movs: 1, Gasto: "500.00", Origen: OrigenDimMovimiento},
 		{Concepto: "Gastos", Clasificacion: "Flores", Movs: 2, Gasto: "200.00", Origen: OrigenDimFactura},
 	}}
-	filas, err := servicioControl(repo).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "d1", "")
+	filas, err := servicioControl(repo).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "d1", VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("PartidasDeDimension: %v", err)
 	}
@@ -285,7 +239,7 @@ func TestPartidasDeDimensionExplicaDeDondeSalioLaAtribucion(t *testing.T) {
 	}
 
 	// Y el id vacío pide justamente el gasto SIN atribuir, que es donde arranca el trabajo.
-	if _, err := servicioControl(repo).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "", ""); err != nil {
+	if _, err := servicioControl(repo).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "", VentanaDeDias{}); err != nil {
 		t.Fatalf("PartidasDeDimension sin id: %v", err)
 	}
 	if repo.pidioDimID != "" {
@@ -299,7 +253,7 @@ func TestControlDevuelveFilasVaciasYNoNull(t *testing.T) {
 	// completa. Pasó de verdad al abrir el control con cero departamentos atribuidos, que es el
 	// estado inicial de cualquier empresa: el caso más común, no el raro.
 	repo := &fakeRepo{saludMeses: []SaludMes{{Periodo: "2026-08", Movs: 10, PctClasificado: "100.0"}}}
-	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
+	got, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}

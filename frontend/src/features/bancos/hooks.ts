@@ -8,26 +8,31 @@
  *    propuestas, tipo de cambio, período — según lo que cambie).
  */
 
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/api/queryKeys";
 import { formatosBancoApi, type FormatoBanco } from "@/api/formatosBanco";
 import {
   bancosApi,
+  type RangoDias,
   type AmbitoCatalogo,
   type AreaAsignada,
   type CambioDeCuenta,
+  type MarcaDeEmpresa,
   type ClasificacionInput,
   type ConceptoInput,
   type NaturalezaConcepto,
   type CotizacionInput,
   type CuentaInput,
   type AgruparResumen,
+  type AgruparControlPor,
   type FiltrosImportaciones,
   type FiltrosMovimientos,
   type MetodoProyeccion,
   type ReglaClasificacionInput,
   type ReglaUpdateInput,
 } from "@/api/bancos";
+import { useAuth } from "@/features/auth/AuthContext";
 import { useEmpresaId } from "@/features/bancos/useEmpresaId";
 import { partesPeriodo } from "@/lib/format";
 
@@ -848,11 +853,11 @@ export function useAsignarDimensionesMovimiento() {
  * La clave NO incluye el usuario: el alcance sale del token, y el token cambia al cambiar de
  * sesión, así que no hay forma de que la caché de una persona le llegue a otra.
  */
-export function useMiPresupuesto(desde: string, hasta: string, umbral = "") {
+export function useMiPresupuesto(desde: string, hasta: string) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: [...queryKeys.bancos.raiz(empresaId), "mi-presupuesto", desde, hasta, umbral],
-    queryFn: () => bancosApi.miPresupuesto(desde, hasta, umbral),
+    queryKey: [...queryKeys.bancos.raiz(empresaId), "mi-presupuesto", desde, hasta],
+    queryFn: () => bancosApi.miPresupuesto(desde, hasta),
     enabled: desde !== "" && hasta !== "",
   });
 }
@@ -896,7 +901,7 @@ export function useMisPartidasDeArea(
   desde: string,
   hasta: string,
   departamentoId: string,
-  umbral = "",
+  dia?: RangoDias,
 ) {
   const empresaId = useEmpresaId();
   return useQuery({
@@ -906,19 +911,167 @@ export function useMisPartidasDeArea(
       desde,
       hasta,
       departamentoId,
-      umbral,
+      dia?.desde ?? "",
+      dia?.hasta ?? "",
     ],
-    queryFn: () => bancosApi.misPartidasDeArea(desde, hasta, departamentoId, umbral),
+    queryFn: () => bancosApi.misPartidasDeArea(desde, hasta, departamentoId, dia),
     enabled: departamentoId !== "" && desde !== "" && hasta !== "",
   });
 }
 
-/** El mes a mes de MIS partidas de ingreso. */
-export function useMiSerieDeIngreso(desde: string, hasta: string, habilitado = true) {
+/**
+ * La marca de la empresa activa: su color y si tiene logotipo.
+ *
+ * La pide el shell en cada carga para pintarse, así que conviene que cambie poco: la marca se
+ * edita una vez cada mucho. Si la llamada falla, la aplicación usa el verde del grupo.
+ */
+export function useMarcaDeEmpresa() {
+  // NO usa `useEmpresaId`: esa función LANZA cuando no hay empresa activa, y este hook lo llama
+  // el logotipo, que también se dibuja en el LOGIN y en el selector de empresa —donde todavía no
+  // hay ninguna—. Con `useEmpresaId` la pantalla de login se caía entera.
+  const { empresaActiva } = useAuth();
+  const empresaId = empresaActiva?.id ?? "";
+  return useQuery({
+    queryKey: [...queryKeys.bancos.raiz(empresaId), "marca"],
+    queryFn: () => bancosApi.marca(),
+    // Sin empresa no hay marca que pedir, y la llamada saldría sin token.
+    enabled: empresaId !== "",
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+/**
+ * El logotipo de la empresa, listo para un `<img src>`.
+ *
+ * ── POR QUÉ NO SE PONE LA URL DIRECTA ────────────────────────────────────────────────────────
+ *
+ * El endpoint exige el token y un `<img>` no manda encabezados: la URL cruda devuelve 401 y el
+ * logotipo no aparece nunca. (Pasó: la primera versión usaba `src="/api/v1/..."` y además tenía
+ * mal el prefijo —es `/v1`—, así que servía el HTML de la aplicación y el `onError` caía siempre
+ * a la insignia. Se vio en pantalla, no en los tests.)
+ *
+ * Se baja con el cliente autenticado y se expone como object URL, que se LIBERA al cambiar o al
+ * desmontar: sin eso, cada cambio de empresa deja un blob colgado en memoria.
+ */
+export function useLogoDeEmpresa() {
+  const { empresaActiva } = useAuth();
+  const { data: marca } = useMarcaDeEmpresa();
+  const [url, setUrl] = useState("");
+
+  const tiene = marca?.tiene_logo ?? false;
+  // La marca de tiempo entra en la dependencia para que al reemplazar el logotipo se vuelva a
+  // bajar: el contenido cambió aunque la empresa sea la misma.
+  const version = marca?.actualizada_en ?? "";
+
+  useEffect(() => {
+    if (!tiene || !empresaActiva) {
+      setUrl("");
+      return;
+    }
+    let vivo = true;
+    let creada = "";
+    void bancosApi
+      .logoMarca()
+      .then((blob) => {
+        if (!vivo) return;
+        creada = URL.createObjectURL(blob);
+        setUrl(creada);
+      })
+      .catch(() => {
+        // Un logotipo que no se pudo bajar NO puede dejar la barra sin marca: se cae a la
+        // insignia del grupo, igual que si no hubiera logotipo.
+        if (vivo) setUrl("");
+      });
+    return () => {
+      vivo = false;
+      if (creada) URL.revokeObjectURL(creada);
+    };
+  }, [tiene, version, empresaActiva?.id]);
+
+  return url;
+}
+
+/** Guarda el color o el logotipo. Las tres mutaciones devuelven la marca ya actualizada. */
+export function useGuardarMarca() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  const clave = [...queryKeys.bancos.raiz(empresaId), "marca"];
+  const alGuardar = (res: MarcaDeEmpresa) => qc.setQueryData(clave, res);
+
+  return {
+    color: useMutation({
+      mutationFn: (v: string) => bancosApi.guardarColorMarca(v),
+      onSuccess: alGuardar,
+    }),
+    subirLogo: useMutation({
+      mutationFn: (f: File) => bancosApi.subirLogoMarca(f),
+      onSuccess: alGuardar,
+    }),
+    quitarLogo: useMutation({
+      mutationFn: () => bancosApi.quitarLogoMarca(),
+      onSuccess: alGuardar,
+    }),
+  };
+}
+
+/** Mi área mes a mes: cada mes contra SU propio presupuesto. */
+export function useMiPresupuestoMeses(
+  desde: string,
+  hasta: string,
+  departamentoId: string,
+  dia?: RangoDias,
+) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: [...queryKeys.bancos.raiz(empresaId), "mi-ingreso-serie", desde, hasta],
-    queryFn: () => bancosApi.miSerieDeIngreso(desde, hasta),
+    queryKey: [
+      ...queryKeys.bancos.raiz(empresaId),
+      "mi-presupuesto-meses",
+      desde,
+      hasta,
+      departamentoId,
+      dia?.desde ?? "",
+      dia?.hasta ?? "",
+    ],
+    queryFn: () => bancosApi.miPresupuestoMeses(desde, hasta, departamentoId, dia),
+    enabled: departamentoId !== "" && desde !== "" && hasta !== "",
+  });
+}
+
+/** Mis partidas de ingreso mes a mes: cada mes contra SU propia meta. */
+export function useMiIngresoMeses(desde: string, hasta: string, dia?: RangoDias) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: [
+      ...queryKeys.bancos.raiz(empresaId),
+      "mi-ingreso-meses",
+      desde,
+      hasta,
+      dia?.desde ?? "",
+      dia?.hasta ?? "",
+    ],
+    queryFn: () => bancosApi.miIngresoMeses(desde, hasta, dia),
+    enabled: desde !== "" && hasta !== "",
+  });
+}
+
+/** El mes a mes de MIS partidas de ingreso. */
+export function useMiSerieDeIngreso(
+  desde: string,
+  hasta: string,
+  habilitado = true,
+  dia?: RangoDias,
+) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: [
+      ...queryKeys.bancos.raiz(empresaId),
+      "mi-ingreso-serie",
+      desde,
+      hasta,
+      dia?.desde ?? "",
+      dia?.hasta ?? "",
+    ],
+    queryFn: () => bancosApi.miSerieDeIngreso(desde, hasta, dia),
     enabled: habilitado && desde !== "" && hasta !== "",
   });
 }
@@ -958,13 +1111,12 @@ export function useGuardarAlcanceDeUsuario(usuarioId: string) {
 export function useControl(
   desde: string,
   hasta: string,
-  agruparPor: "departamento" | "sede",
-  umbral: string,
+  agruparPor: AgruparControlPor,
 ) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: queryKeys.bancos.control(empresaId, desde, hasta, agruparPor, umbral),
-    queryFn: () => bancosApi.control(desde, hasta, agruparPor, umbral),
+    queryKey: queryKeys.bancos.control(empresaId, desde, hasta, agruparPor),
+    queryFn: () => bancosApi.control(desde, hasta, agruparPor),
   });
 }
 
@@ -975,17 +1127,11 @@ export function usePartidasDeDimension(
   agruparPor: "departamento" | "sede",
   id: string,
   habilitado: boolean,
-  umbral = "",
 ) {
   const empresaId = useEmpresaId();
   return useQuery({
-    // El umbral entra en la clave: es lo que decide el semáforo de cada partida, y sin él dos
-    // umbrales distintos compartirían caché y la pantalla mostraría el estado del anterior.
-    queryKey: [
-      ...queryKeys.bancos.partidasDimension(empresaId, desde, hasta, agruparPor, id),
-      umbral,
-    ],
-    queryFn: () => bancosApi.partidasDeDimension(desde, hasta, agruparPor, id, umbral),
+    queryKey: queryKeys.bancos.partidasDimension(empresaId, desde, hasta, agruparPor, id),
+    queryFn: () => bancosApi.partidasDeDimension(desde, hasta, agruparPor, id),
     enabled: habilitado,
   });
 }
@@ -1009,6 +1155,26 @@ export function useGuardarPresupuesto() {
       nota?: string;
       clasificacion_id?: string;
     }) => bancosApi.guardarPresupuesto(v),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.bancos.presupuestoRaiz(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+    },
+  });
+}
+
+/** Declarar el mismo monto mensual en todo un rango (el año, normalmente). */
+export function useGuardarPresupuestoEnRango() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return useMutation({
+    mutationFn: (v: {
+      departamento_id: string;
+      desde: string;
+      hasta: string;
+      monto: string;
+      nota?: string;
+      clasificacion_id?: string;
+    }) => bancosApi.guardarPresupuestoEnRango(v),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.presupuestoRaiz(empresaId) });
       void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
@@ -1313,6 +1479,12 @@ function invalidarClasificacion(qc: QueryClient, empresaId: string): void {
   void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.resumenClasifRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.reglas(empresaId) }); // aciertos
+  // Los avisos muestran la partida que el movimiento tiene HOY. Sin esta línea, clasificar desde
+  // la fila de Reportados dejaba la celda con la partida VIEJA hasta recargar la página: el
+  // cambio se había guardado, pero la pantalla decía que no. Va acá y no en el llamador porque
+  // cualquier camino que reclasifique —la grilla, una regla, el Excel— puede tocar un movimiento
+  // que alguien reportó.
+  void qc.invalidateQueries({ queryKey: queryKeys.bancos.reportesSegmentacionRaiz(empresaId) });
 }
 
 /** Emparejar/desemparejar afecta propuestas, movimientos y dashboard (EBITDA). */
@@ -1452,5 +1624,110 @@ export function useProbarFormatoBanco() {
   return useMutation({
     mutationFn: (v: { formato: Partial<FormatoBanco>; archivo: File }) =>
       formatosBancoApi.probar(v.formato, v.archivo),
+  });
+}
+
+// ── Gerencias y umbrales del presupuesto (mig 0130) ──────────────────────────
+
+/**
+ * El catálogo de gerencias de la empresa.
+ *
+ * `soloActivas` entra en la clave de caché: la pantalla que las administra pide todas y el
+ * selector pide solo las vigentes. Sin ese eje, abrir una después de la otra mostraría la lista
+ * de la primera.
+ */
+export function useGerencias(soloActivas = false) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.bancos.gerencias(empresaId, soloActivas),
+    queryFn: () => bancosApi.gerencias(soloActivas),
+  });
+}
+
+/**
+ * Invalida todo lo que cambia al tocar una gerencia.
+ *
+ * No alcanza con la lista: atribuir un departamento cambia el CONTROL —de qué gerencia cuelga su
+ * gasto—, así que el tablero del GG quedaría mostrando el reparto anterior hasta recargar.
+ */
+function useInvalidarGerencias() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["bancos", "gerencias", empresaId] });
+    void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+    // Por prefijo: la clave de departamentos lleva además `soloActivos`, y hay que alcanzar
+    // las dos variantes.
+    void qc.invalidateQueries({ queryKey: ["bancos", "departamentos", empresaId] });
+  };
+}
+
+export function useCrearGerencia() {
+  const invalidar = useInvalidarGerencias();
+  return useMutation({
+    mutationFn: (v: { nombre: string; codigo?: string }) =>
+      bancosApi.crearGerencia(v.nombre, v.codigo ?? ""),
+    onSuccess: invalidar,
+  });
+}
+
+export function useRenombrarGerencia() {
+  const invalidar = useInvalidarGerencias();
+  return useMutation({
+    mutationFn: (v: { id: string; nombre: string; codigo?: string; orden?: number }) =>
+      bancosApi.actualizarGerencia(v.id, v.nombre, v.codigo ?? "", v.orden ?? 0),
+    onSuccess: invalidar,
+  });
+}
+
+export function useCambiarActivoGerencia() {
+  const invalidar = useInvalidarGerencias();
+  return useMutation({
+    mutationFn: (v: { id: string; activo: boolean }) =>
+      bancosApi.cambiarActivoGerencia(v.id, v.activo),
+    onSuccess: invalidar,
+  });
+}
+
+export function useEliminarGerencia() {
+  const invalidar = useInvalidarGerencias();
+  return useMutation({
+    mutationFn: (id: string) => bancosApi.eliminarGerencia(id),
+    onSuccess: invalidar,
+  });
+}
+
+/** Decide a qué gerencia sube un departamento. Gerencia vacía lo deja sin atribuir. */
+export function useAtribuirDepartamento() {
+  const invalidar = useInvalidarGerencias();
+  return useMutation({
+    mutationFn: (v: { departamentoId: string; gerenciaId: string }) =>
+      bancosApi.atribuirDepartamento(v.departamentoId, v.gerenciaId),
+    onSuccess: invalidar,
+  });
+}
+
+/** Los umbrales vigentes. Los lee cualquiera que vea el control: es contra qué se lo juzga. */
+export function usePoliticaPresupuesto() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.bancos.politicaPresupuesto(empresaId),
+    queryFn: () => bancosApi.politicaPresupuesto(),
+  });
+}
+
+export function useGuardarPoliticaPresupuesto() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return useMutation({
+    mutationFn: (v: { aviso: string; critico: string; nota: string }) =>
+      bancosApi.guardarPoliticaPresupuesto(v.aviso, v.critico, v.nota),
+    onSuccess: (res) => {
+      qc.setQueryData(queryKeys.bancos.politicaPresupuesto(empresaId), res);
+      // Cambiar los umbrales repinta TODOS los semáforos: el control, «Mi presupuesto» y el mes
+      // a mes. Sin esto, la pantalla seguiría mostrando los colores del criterio anterior.
+      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: [...queryKeys.bancos.raiz(empresaId)] });
+    },
   });
 }

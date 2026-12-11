@@ -26,7 +26,7 @@ func TestNoSeVeElDesgloseDeUnAreaAjena(t *testing.T) {
 
 	// ...y pide el desglose de Gerencia.
 	_, err := svc.MisPartidasDeArea(context.Background(), "e1", "u1", "2026-01", "2026-10",
-		"d-gerencia", "")
+		"d-gerencia", VentanaDeDias{})
 	if err != ErrAreaFueraDeMiAlcance {
 		t.Fatalf("err = %v; se esperaba ErrAreaFueraDeMiAlcance. Con la guarda rota, cualquier jefe "+
 			"lee el gasto de cualquier área cambiando un parámetro", err)
@@ -44,7 +44,7 @@ func TestElAreaVaciaNoAbreElDesgloseDeTodo(t *testing.T) {
 	svc := NewService(repo, nil, zap.NewNop(), false)
 
 	if _, err := svc.MisPartidasDeArea(context.Background(), "e1", "u1", "2026-01", "2026-10",
-		"", ""); err != ErrAreaFueraDeMiAlcance {
+		"", VentanaDeDias{}); err != ErrAreaFueraDeMiAlcance {
 		t.Fatalf("err = %v; un área vacía tiene que cerrar, no abrir", err)
 	}
 }
@@ -54,7 +54,7 @@ func TestSinAreasNoHayDesglose(t *testing.T) {
 	svc := NewService(&fakeRepo{}, nil, zap.NewNop(), false)
 
 	if _, err := svc.MisPartidasDeArea(context.Background(), "e1", "u1", "2026-01", "2026-10",
-		"d-cualquiera", ""); err != ErrSinAlcanceDePresupuesto {
+		"d-cualquiera", VentanaDeDias{}); err != ErrSinAlcanceDePresupuesto {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestLaSerieSinPartidasNoDevuelveNada(t *testing.T) {
 	}
 	svc := NewService(repo, nil, zap.NewNop(), false)
 
-	res, err := svc.MiSerieDeIngreso(context.Background(), "e1", "u-sin-partidas", "2026-01", "2026-10")
+	res, err := svc.MiSerieDeIngreso(context.Background(), "e1", "u-sin-partidas", "2026-01", "2026-10", VentanaDeDias{})
 	if err != ErrSinPartidasDeIngreso {
 		t.Fatalf("err = %v; se esperaba ErrSinPartidasDeIngreso. Con la guarda rota, esta llamada "+
 			"devuelve la serie de TODA la empresa", err)

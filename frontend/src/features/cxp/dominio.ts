@@ -286,13 +286,52 @@ export function totalesPorMoneda(
  *
  * Con FILTROS puestos gana «sin resultados»: ahí la causa del vacío es el filtro, y mostrar el
  * histórico haría creer que no se aplicó.
+ *
+ * ── EL MISMO DEFECTO, OTRA PESTAÑA (7-dic-2026) ───────────────────────────────────────────────
+ *
+ * «Por pagar» también tiene contenido propio desde que el corte en borrador se ve y se trabaja
+ * desde ahí. Y el vacío llega CON CERTEZA: al agregar la última factura marcada al borrador, la
+ * lista queda en cero —las facturas pasaron al corte— y la pestaña se reemplazaba justo cuando
+ * acababa de armarse el corte. El borrador se quedaba sin ninguna puerta: ni para verlo, ni para
+ * mandarlo a aprobar, ni para descartarlo.
+ *
+ * Por eso `borradores` va aparte de `lotes`: en «Por pagar» solo retienen la pestaña los cortes
+ * que todavía están en tesorería o en la gerencia, no los 40 ya pagados.
  */
 export function seVaciaLaPestanaDeBanco(p: {
   fase: string;
   items: number;
   lotes: number;
   hayFiltros: boolean;
+  borradores?: number;
 }): boolean {
   if (p.items > 0) return false;
-  return !(p.fase === "bco" && !p.hayFiltros && p.lotes > 0);
+  if (p.hayFiltros) return true;
+  if (p.fase === "bco" && p.lotes > 0) return false;
+  if (p.fase === "pag" && (p.borradores ?? 0) > 0) return false;
+  return true;
+}
+
+/**
+ * Qué se le dice a tesorería después de mandar el corte a la gerencia (7-dic-2026).
+ *
+ * «Mandado» y «avisado» son DOS COSAS DISTINTAS, y hoy difieren casi siempre: el aviso le llega a
+ * quien tenga el permiso `cxp.aprobar_lote`, y en la base de producción no hay NI UNA cuenta
+ * activa que lo tenga —solo el admin, por bypass, que no cuenta—. Un «listo» mudo dejaría a
+ * tesorería creyendo que la gerencia ya sabe, esperando una respuesta que nadie pidió.
+ *
+ * Por eso el caso de cero no es un error —el corte sí quedó mandado— pero tampoco un éxito a
+ * secas: dice qué falta y dónde se arregla, que es en Usuarios, no acá.
+ */
+export function avisoDeCorteMandado(avisados: number): { texto: string; tono: "success" | "info" } {
+  if (avisados <= 0) {
+    return {
+      tono: "info",
+      texto:
+        "El corte quedó esperando a la gerencia, pero no se le avisó a nadie: ninguna cuenta " +
+        "activa tiene el permiso para aprobar cortes. Se asigna en Configuración › Usuarios.",
+    };
+  }
+  const personas = avisados === 1 ? "1 persona" : `${avisados} personas`;
+  return { tono: "success", texto: `El corte quedó esperando a la gerencia. Se le avisó por correo a ${personas}.` };
 }

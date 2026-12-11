@@ -15,7 +15,7 @@ import "context"
 // La segunda sola bastaría hoy, pero la primera es la que sobrevive a que alguien reordene esto
 // dentro de seis meses: un corte temprano es difícil de borrar por accidente, un filtro en medio
 // de una función larga no.
-func (s *Service) MiPresupuestoDeArea(ctx context.Context, empresaID, usuarioID, desde, hasta, umbral string) (MiPresupuesto, error) {
+func (s *Service) MiPresupuestoDeArea(ctx context.Context, empresaID, usuarioID, desde, hasta string) (MiPresupuesto, error) {
 	areas, err := s.repo.AreasDelUsuario(ctx, empresaID, usuarioID)
 	if err != nil {
 		return MiPresupuesto{}, err
@@ -26,7 +26,7 @@ func (s *Service) MiPresupuestoDeArea(ctx context.Context, empresaID, usuarioID,
 
 	// EL MISMO cálculo que ve Finanzas, no uno paralelo: dos cálculos para la misma pregunta
 	// terminan dando dos números distintos, y ahí la pantalla deja de usarse.
-	ctrl, err := s.ControlPresupuestario(ctx, empresaID, desde, hasta, AgruparPorDepartamento, umbral)
+	ctrl, err := s.ControlPresupuestario(ctx, empresaID, desde, hasta, AgruparPorDepartamento)
 	if err != nil {
 		return MiPresupuesto{}, err
 	}

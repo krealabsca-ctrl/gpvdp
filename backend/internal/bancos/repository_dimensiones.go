@@ -176,18 +176,73 @@ func (r *pgRepository) GastoPorDimension(ctx context.Context, empresaID, desde, 
 	return out, rows.Err()
 }
 
+// GastoPorDimensionYMes es lo mismo que `GastoPorDimension`, abierto por mes.
+//
+// ── PARA QUÉ HACE FALTA ──────────────────────────────────────────────────────────────────────
+//
+// El semáforo del control dividía el gasto de TODO el rango entre el presupuesto de los meses que
+// lo tenían cargado. Con Logística —₡1.000.000 mensual cargado en 3 de los 11 meses pedidos— eso
+// daba «658 %, se pasó», que no es un exceso sino una división entre períodos distintos. Para
+// comparar lo comparable hay que saber cuánto se gastó EN LOS MESES PRESUPUESTADOS, y para eso el
+// gasto tiene que venir abierto por mes.
+//
+// MISMA DEFINICIÓN DE GASTO que `GastoPorDimension`, hasta el signo del débito: si difirieran, la
+// fila y su propio desglose mensual dirían cosas distintas sobre el mismo dinero.
+func (r *pgRepository) GastoPorDimensionYMes(ctx context.Context, empresaID, desde, hasta, agruparPor string) ([]GastoDimensionMes, error) {
+	idExpr := sqlDepartamentoEfectivoID
+	if agruparPor == AgruparPorSede {
+		idExpr = sqlSedeEfectivaID
+	}
+
+	q := `
+		SELECT COALESCE(` + idExpr + `::text, ''),
+		       to_char(m.fecha, 'YYYY-MM'),
+		       count(*)::int,
+		       COALESCE(SUM(CASE WHEN m.debito > 0 THEN m.monto_crc ELSE -m.monto_crc END), 0)::text
+		FROM movimiento_bancario m
+		` + joinClasifParaDimensiones + `
+		LEFT JOIN concepto co ON co.id = m.concepto_id
+		` + joinDimensiones + `
+		WHERE m.empresa_id = $1::uuid AND m.incluido
+		  AND NOT m.es_traslado
+		  AND co.naturaleza = 'GASTO'
+		  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3
+		GROUP BY 1, 2
+		ORDER BY 1, 2`
+	rows, err := r.pool.Query(ctx, q, empresaID, desde, hasta)
+	if err != nil {
+		return nil, fmt.Errorf("bancos: gasto por dimensión y mes: %w", err)
+	}
+	defer rows.Close()
+	out := []GastoDimensionMes{}
+	for rows.Next() {
+		var g GastoDimensionMes
+		if err := rows.Scan(&g.ID, &g.Periodo, &g.Movs, &g.Gasto); err != nil {
+			return nil, fmt.Errorf("bancos: scan gasto por dimensión y mes: %w", err)
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
 // PartidasDeDimension devuelve, para UN departamento (o sede), en qué partidas gastó. Es el paso
 // siguiente obligado: saber que Logística se pasó no sirve si no se puede ver en qué.
-func (r *pgRepository) PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID string) ([]GastoPartidaDimension, error) {
+func (r *pgRepository) PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID string, ventana VentanaDeDias) ([]GastoPartidaDimension, error) {
 	idExpr := sqlDepartamentoEfectivoID
 	if agruparPor == AgruparPorSede {
 		idExpr = sqlSedeEfectivaID
 	}
 	// El id vacío pide justamente lo que NO tiene dimensión asignada.
-	condicion := idExpr + ` = $4::uuid`
-	if dimID == "" {
-		condicion = idExpr + ` IS NULL`
+	args := []any{empresaID, desde, hasta}
+	condicion := idExpr + ` IS NULL`
+	if dimID != "" {
+		args = append(args, dimID)
+		condicion = idExpr + ` = $4::uuid`
 	}
+	// La ventana de días recorta DENTRO de cada mes (ver `ventana_dias.go`). Su posición se calcula
+	// porque la consulta llega acá con tres argumentos o con cuatro, según filtre por dimensión.
+	dias, argsDias := ventana.SQL(len(args)+1, "m.fecha")
+	args = append(args, argsDias...)
 
 	// El id de la partida viaja en la respuesta: la pantalla necesita saber A QUÉ clasificación le
 	// está poniendo el departamento, y resolverlo por nombre desde el cliente obliga a cargar el
@@ -225,7 +280,7 @@ func (r *pgRepository) PartidasDeDimension(ctx context.Context, empresaID, desde
 			WHERE m.empresa_id = $1::uuid AND m.incluido
 			  AND NOT m.es_traslado
 			  AND co.naturaleza = 'GASTO'
-			  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3
+			  AND to_char(m.fecha, 'YYYY-MM') BETWEEN $2 AND $3` + dias + `
 			  AND ` + condicion + `
 			-- Por POSICIÓN y no por nombre: clasificacion_id y departamento_id existen también como
 			-- columnas de m, y agrupar por el nombre da «column reference is ambiguous».
@@ -256,10 +311,6 @@ func (r *pgRepository) PartidasDeDimension(ctx context.Context, empresaID, desde
 		FROM gasto g
 		ORDER BY g.gasto DESC`
 
-	args := []any{empresaID, desde, hasta}
-	if dimID != "" {
-		args = append(args, dimID)
-	}
 	rows, err := r.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("bancos: partidas de la dimensión: %w", err)
@@ -339,6 +390,61 @@ func (r *pgRepository) GuardarPresupuesto(ctx context.Context, empresaID, deptoI
 	return nil
 }
 
+// GuardarPresupuestoEnMeses escribe el MISMO monto en varios meses, en una sola ida a la base.
+//
+// VA EN UN SOLO STATEMENT, y por lo tanto en una sola transacción implícita: declarar el año no
+// puede quedar a medias con seis meses escritos y seis no. Un bucle de Exec desde Go sí podría.
+//
+// `RETURNING (xmax = 0)` distingue lo insertado de lo reemplazado: en una fila recién insertada
+// xmax vale cero, y en una que el ON CONFLICT actualizó trae la transacción que la tocó. Es la
+// única forma de contar qué se pisó sin una segunda consulta —que además leería un estado ya
+// cambiado y podría contar de menos—.
+//
+// Los dos ON CONFLICT son los mismos de GuardarPresupuesto y por la misma razón: la unicidad son
+// dos índices PARCIALES y uno solo no calza con ninguno de los dos.
+func (r *pgRepository) GuardarPresupuestoEnMeses(ctx context.Context, empresaID, deptoID, clasifID string, periodos []string, monto, nota, usuarioID string) (int, int, error) {
+	const total = `
+		INSERT INTO presupuesto_departamento (empresa_id, departamento_id, periodo, monto_crc, nota, creado_por)
+		SELECT $1::uuid, $2::uuid, p, $4::numeric, NULLIF($5, ''), NULLIF($6, '')::uuid
+		FROM unnest($3::text[]) AS p
+		ON CONFLICT (empresa_id, departamento_id, periodo) WHERE clasificacion_id IS NULL
+		DO UPDATE SET monto_crc = EXCLUDED.monto_crc, nota = EXCLUDED.nota, actualizado_en = now()
+		RETURNING (xmax = 0)`
+	const porPartida = `
+		INSERT INTO presupuesto_departamento (empresa_id, departamento_id, clasificacion_id, periodo, monto_crc, nota, creado_por)
+		SELECT $1::uuid, $2::uuid, $7::uuid, p, $4::numeric, NULLIF($5, ''), NULLIF($6, '')::uuid
+		FROM unnest($3::text[]) AS p
+		ON CONFLICT (empresa_id, departamento_id, periodo, clasificacion_id) WHERE clasificacion_id IS NOT NULL
+		DO UPDATE SET monto_crc = EXCLUDED.monto_crc, nota = EXCLUDED.nota, actualizado_en = now()
+		RETURNING (xmax = 0)`
+
+	q, args := total, []any{empresaID, deptoID, periodos, monto, nota, usuarioID}
+	if clasifID != "" {
+		q, args = porPartida, append(args, clasifID)
+	}
+	rows, err := r.pool.Query(ctx, q, args...)
+	if err != nil {
+		return 0, 0, fmt.Errorf("bancos: guardar presupuesto en meses: %w", err)
+	}
+	defer rows.Close()
+	creados, reemplazados := 0, 0
+	for rows.Next() {
+		var insertado bool
+		if err := rows.Scan(&insertado); err != nil {
+			return 0, 0, fmt.Errorf("bancos: scan de guardar presupuesto en meses: %w", err)
+		}
+		if insertado {
+			creados++
+		} else {
+			reemplazados++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, 0, fmt.Errorf("bancos: guardar presupuesto en meses: %w", err)
+	}
+	return creados, reemplazados, nil
+}
+
 // BorrarPresupuesto quita la línea de un departamento en un mes (vuelve a «no definido»).
 func (r *pgRepository) BorrarPresupuesto(ctx context.Context, empresaID, deptoID, clasifID, periodo string) error {
 	// `clasificacion_id IS NOT DISTINCT FROM` y no `=`: con NULL, `=` nunca es verdadero y el borrado
@@ -359,9 +465,12 @@ func (r *pgRepository) BorrarPresupuesto(ctx context.Context, empresaID, deptoID
 // DepartamentosActivos devuelve el catálogo de departamentos de la empresa. Vive en el paquete de
 // CxP (migración 0026) pero es de toda la empresa: Bancos lo LEE, no lo administra.
 func (r *pgRepository) DepartamentosActivos(ctx context.Context, empresaID string) ([]Departamento, error) {
-	const q = `SELECT id::text, nombre, COALESCE(codigo, ''), activo
-	           FROM departamento WHERE empresa_id = $1::uuid AND activo
-	           ORDER BY orden, nombre`
+	const q = `SELECT d.id::text, d.nombre, COALESCE(d.codigo, ''), d.activo,
+	                  COALESCE(g.id::text, ''), COALESCE(g.nombre, '')
+	           FROM departamento d
+	           LEFT JOIN gerencia g ON g.id = d.gerencia_id
+	           WHERE d.empresa_id = $1::uuid AND d.activo
+	           ORDER BY d.orden, d.nombre`
 	rows, err := r.pool.Query(ctx, q, empresaID)
 	if err != nil {
 		return nil, fmt.Errorf("bancos: departamentos: %w", err)
@@ -370,7 +479,7 @@ func (r *pgRepository) DepartamentosActivos(ctx context.Context, empresaID strin
 	out := []Departamento{}
 	for rows.Next() {
 		var d Departamento
-		if err := rows.Scan(&d.ID, &d.Nombre, &d.Codigo, &d.Activo); err != nil {
+		if err := rows.Scan(&d.ID, &d.Nombre, &d.Codigo, &d.Activo, &d.GerenciaID, &d.Gerencia); err != nil {
 			return nil, fmt.Errorf("bancos: scan departamento: %w", err)
 		}
 		out = append(out, d)

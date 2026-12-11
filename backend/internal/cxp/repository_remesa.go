@@ -161,14 +161,29 @@ func (r *pgRepository) AvisoDeRemesa(ctx context.Context, empresaID, remesaID st
 	if err != nil {
 		return AvisoDePago{}, fmt.Errorf("cxp: aviso de remesa: %w", err)
 	}
-	av.Referencia = ReferenciaRemesa(av.LoteNumero, numero)
-
 	lineas, err := r.lineasDeAviso(ctx, empresaID, "d.remesa_id = $2::uuid", remesaID)
 	if err != nil {
 		return AvisoDePago{}, err
 	}
 	av.Lineas = lineas
+	// La MISMA referencia que viaja al banco, armada por la misma función. Hasta el 7-dic acá
+	// decía solo «REM 0043-07»; desde que el detalle nombra las facturas (ver `detalle_banco.go`),
+	// ese número ya no aparece en el estado de cuenta del proveedor y el aviso lo mandaba a buscar
+	// algo que no iba a encontrar. «REM …» sigue de respaldo para las facturas internas, que no
+	// tienen consecutivo.
+	av.Referencia = DetalleSinHuella("", consecutivosDeAviso(lineas),
+		ReferenciaRemesa(av.LoteNumero, numero), av.Huella)
 	return av, nil
+}
+
+// consecutivosDeAviso saca los consecutivos de las facturas que cubre un pago, para armar con
+// ellos la misma referencia que lleva la transferencia.
+func consecutivosDeAviso(lineas []LineaDeAviso) []string {
+	out := make([]string, 0, len(lineas))
+	for _, l := range lineas {
+		out = append(out, l.Consecutivo)
+	}
+	return out
 }
 
 // AvisoDeFactura arma el aviso de un pago suelto. Misma forma que el de la remesa —una sola línea—
@@ -194,7 +209,7 @@ func (r *pgRepository) AvisoDeFactura(ctx context.Context, empresaID, documentoI
 	}
 	// La MISMA referencia que viaja al banco, armada por la misma función: si acá se escribiera a
 	// mano, el aviso y el estado de cuenta podrían no coincidir y el proveedor no cruzaría nada.
-	av.Referencia = macroDescripcion(consecutivo, "")
+	av.Referencia = DetalleSinHuella("", []string{consecutivo}, "", av.Huella)
 
 	lineas, err := r.lineasDeAviso(ctx, empresaID, "d.id = $2::uuid", documentoID)
 	if err != nil {
@@ -208,7 +223,8 @@ func (r *pgRepository) AvisoDeFactura(ctx context.Context, empresaID, documentoI
 // literal del propio paquete (nunca del cliente): acá se concatena SQL.
 func (r *pgRepository) lineasDeAviso(ctx context.Context, empresaID, cond, id string) ([]LineaDeAviso, error) {
 	q := `
-		SELECT COALESCE(d.consecutivo, ''),
+		SELECT d.id::text,
+		       COALESCE(d.consecutivo, ''),
 		       TRIM(BOTH ' · ' FROM COALESCE(c.nombre, '') || ' · ' || COALESCE(cl.nombre, '')),
 		       to_char(d.fecha_emision, 'YYYY-MM-DD'),
 		       COALESCE(to_char(d.fecha_vencimiento, 'YYYY-MM-DD'), ''),
@@ -229,7 +245,7 @@ func (r *pgRepository) lineasDeAviso(ctx context.Context, empresaID, cond, id st
 	out := make([]LineaDeAviso, 0)
 	for rows.Next() {
 		var l LineaDeAviso
-		if err := rows.Scan(&l.Consecutivo, &l.Gasto, &l.FechaEmision, &l.FechaVencimiento,
+		if err := rows.Scan(&l.DocumentoID, &l.Consecutivo, &l.Gasto, &l.FechaEmision, &l.FechaVencimiento,
 			&l.TotalCRC, &l.AnticiposCRC, &l.NetoCRC); err != nil {
 			return nil, fmt.Errorf("cxp: scan línea del aviso: %w", err)
 		}

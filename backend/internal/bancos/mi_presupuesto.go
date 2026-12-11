@@ -31,9 +31,19 @@ package bancos
 //
 // La SALUD DE CLASIFICACIÓN sí viaja: dice qué porcentaje del mes está clasificado, no revela
 // ningún movimiento, y sin ella un mes a medio clasificar se lee como un mes de bajo gasto.
+//
+// ── LA PROSA NO SE HEREDA, AUNQUE EL CÁLCULO SÍ (27-nov-2026) ────────────────────────────────
+//
+// Hasta acá el `Aviso` se copiaba tal cual del control de Finanzas, y eso contradecía la regla que
+// esta misma familia de pantallas ya había aprendido en «Mi ingreso»: reusar el cálculo NO
+// autoriza a reusar la frase. Visto en pantalla, el jefe de área leía «651 movimiento(s) de gasto
+// no tienen departamento asignado» —plata de toda la empresa, que no puede ver ni arreglar— y
+// «2 mes(es) del rango están a medio clasificar», que el mes a mes ya dice NOMBRANDO los meses.
+// Ahora el aviso se arma con las cifras de sus áreas y solo con lo que no tiene otro lugar.
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/shopspring/decimal"
 )
@@ -43,7 +53,7 @@ import (
 // Es un error y no una respuesta vacía: con una lista vacía, quien abre la pantalla no sabe si su
 // área no gastó nada este mes o si nadie lo declaró responsable, y son dos problemas con dueños
 // distintos —el primero es suyo, el segundo es de quien administra las áreas—.
-var ErrSinAlcanceDePresupuesto = errors.New("bancos: todavía no estás declarado como responsable de ninguna área; pedíselo a quien administra los departamentos")
+var ErrSinAlcanceDePresupuesto = errors.New("bancos: todavía no está declarado como responsable de ninguna área; solicítelo a quien administra los departamentos")
 
 // AreaDelUsuario es un área de la que la persona es responsable.
 type AreaDelUsuario struct {
@@ -65,9 +75,10 @@ type MiPresupuesto struct {
 	// Totales de SUS áreas, no de la empresa.
 	TotalPresupuesto string `json:"total_presupuesto"`
 	TotalGasto       string `json:"total_gasto"`
-	// Meses y Aviso se heredan del control: son sobre la calidad del dato, no sobre plata ajena.
+	// Meses se hereda del control: son porcentajes de clasificación, no plata ajena.
 	Meses []SaludMes `json:"meses"`
-	Aviso string     `json:"aviso"`
+	// Aviso NO se hereda: se arma acá con las cifras de sus áreas. Ver el encabezado del archivo.
+	Aviso string `json:"aviso"`
 	// SinPresupuesto cuenta cuántas de sus áreas no tienen monto definido. Va aparte porque es lo
 	// primero que va a ver casi todo el mundo: medido el 16-nov-2026, de 9 áreas con gasto solo 2
 	// tienen presupuesto cargado, y una pantalla sin semáforo necesita explicar por qué.
@@ -88,7 +99,7 @@ func RecortarAMisAreas(ctrl ControlPresupuestario, areas []AreaDelUsuario) MiPre
 		Desde: ctrl.Desde, Hasta: ctrl.Hasta,
 		Areas: areas,
 		Filas: make([]FilaControl, 0, len(areas)),
-		Meses: ctrl.Meses, Aviso: ctrl.Aviso,
+		Meses: ctrl.Meses,
 	}
 	presu, gasto := decimal.Zero, decimal.Zero
 	for _, f := range ctrl.Filas {
@@ -113,5 +124,44 @@ func RecortarAMisAreas(ctrl ControlPresupuestario, areas []AreaDelUsuario) MiPre
 	if mp.Meses == nil {
 		mp.Meses = []SaludMes{}
 	}
+	mp.Aviso = avisoDeMiPresupuesto(mp)
 	return mp
+}
+
+// avisoDeMiPresupuesto arma el aviso de ESTA pantalla, con las cifras de SUS áreas.
+//
+// Las cuatro frases del aviso de Finanzas se fueron por un motivo cada una:
+//
+//   - los MESES A MEDIO CLASIFICAR los dice el mes a mes, y mejor: los NOMBRA. Acá salían como
+//     «2 mes(es)», que es un dato sobre el que nadie puede trabajar;
+//   - los MOVIMIENTOS SIN DEPARTAMENTO (651 el 27-nov-2026) son de toda la empresa: ni los ve ni
+//     los puede arreglar. Es el mismo error del «17 línea(s)» que ya mordió en «Mi ingreso»;
+//   - el AGRUPADO POR SEDE no aplica: esta pantalla siempre pide el control por departamento;
+//   - el PRESUPUESTO QUE NO CUBRE EL RANGO lo explica el mes a mes del área elegida, con su tabla
+//     al lado.
+//
+// Queda lo único que no tiene otro lugar donde verse: un desglose por partida que reparte MÁS de
+// lo autorizado al área. Es un problema del PRESUPUESTO y no del gasto, así que el semáforo del
+// consumo puede estar en verde mientras pasa, y mirando el consumo no se descubre nunca.
+func avisoDeMiPresupuesto(mp MiPresupuesto) string {
+	sobregiradas := 0
+	for _, f := range mp.Filas {
+		if f.SinRepartir == "" {
+			continue
+		}
+		// NEGATIVO es el error: lo repartido por partida supera el total del departamento.
+		if sr, err := decimal.NewFromString(f.SinRepartir); err == nil && sr.IsNegative() {
+			sobregiradas++
+		}
+	}
+	switch sobregiradas {
+	case 0:
+		return ""
+	case 1:
+		return "En una de tus áreas los subpresupuestos por partida reparten MÁS de lo autorizado " +
+			"al área: el desglose promete plata que el total no tiene."
+	default:
+		return fmt.Sprintf("En %d de tus áreas los subpresupuestos por partida reparten MÁS de lo "+
+			"autorizado al área: el desglose promete plata que el total no tiene.", sobregiradas)
+	}
 }

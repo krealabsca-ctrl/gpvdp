@@ -31,7 +31,7 @@ func TestElMesEnCursoNoEntraEnElRitmo(t *testing.T) {
 		"2026-04": par("100", "40"),
 	}
 	hoy := time.Date(2026, 4, 3, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 
 	if o.MesesCerrados != 3 {
 		t.Fatalf("meses cerrados %d, se esperaban 3", o.MesesCerrados)
@@ -53,7 +53,7 @@ func TestElMesEnCursoNoEntraEnElRitmo(t *testing.T) {
 func TestElMesEnCursoVaAParidadDeDia(t *testing.T) {
 	reales := map[string][2]decimal.Decimal{"2026-04": par("100", "40")}
 	hoy := time.Date(2026, 4, 3, 0, 0, 0, 0, time.UTC) // día 3 de 30
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 
 	var abril MesDelAnio
 	for _, m := range o.Meses {
@@ -81,7 +81,7 @@ func TestElMesEnCursoVaAParidadDeDia(t *testing.T) {
 func TestElUltimoDiaDelMesNoSeEscala(t *testing.T) {
 	reales := map[string][2]decimal.Decimal{"2026-04": par("900", "300")}
 	hoy := time.Date(2026, 4, 30, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 	for _, m := range o.Meses {
 		if m.Periodo == "2026-04" && m.IngresoProyectado != "900.00" {
 			t.Errorf("el último día del mes se escaló a %q", m.IngresoProyectado)
@@ -104,7 +104,7 @@ func TestLosDosEscenariosSoloDifierenEnLoQueFalta(t *testing.T) {
 	}
 	hoy := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC) // marzo, día 1 de 31
 
-	o := ConstruirOutlook(hoy, 2026, reales, metas)
+	o := ConstruirOutlook(hoy, 2026, reales, metas, nil)
 
 	// Hecho: 2.000 de los cerrados + 0 de marzo (no hay movimiento) = 2.000.
 	// PLAN:  + 2.000 × 9 meses futuros = 20.000
@@ -131,7 +131,7 @@ func TestLosDosEscenariosSoloDifierenEnLoQueFalta(t *testing.T) {
 func TestSinMetaElPlanNoSeCalcula(t *testing.T) {
 	reales := map[string][2]decimal.Decimal{"2026-01": par("1000", "400")}
 	hoy := time.Date(2026, 2, 15, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 
 	if o.Plan.Calculable {
 		t.Error("el plan se declaró calculable sin ninguna meta")
@@ -150,7 +150,7 @@ func TestSinMetaElPlanNoSeCalcula(t *testing.T) {
 func TestSinMesesCerradosNoHayRitmo(t *testing.T) {
 	reales := map[string][2]decimal.Decimal{"2026-01": par("100", "40")}
 	hoy := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 
 	if o.MesesCerrados != 0 {
 		t.Fatalf("meses cerrados %d", o.MesesCerrados)
@@ -168,7 +168,7 @@ func TestSinMesesCerradosNoHayRitmo(t *testing.T) {
 func TestUnAnioCasiEnteroPorDelanteSeDeclara(t *testing.T) {
 	hoy := time.Date(2026, 2, 10, 0, 0, 0, 0, time.UTC)
 	o := ConstruirOutlook(hoy, 2026, map[string][2]decimal.Decimal{"2026-01": par("1000", "400")},
-		map[string][2]decimal.Decimal{})
+		map[string][2]decimal.Decimal{}, nil)
 	var hallado bool
 	for _, a := range o.Avisos {
 		if strings.Contains(a, "sobre todo proyección") {
@@ -187,7 +187,7 @@ func TestUnAnioPasadoEsTodoMedicion(t *testing.T) {
 		reales[periodoDe(2025, m)] = par("1000", "400")
 	}
 	hoy := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2025, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2025, reales, map[string][2]decimal.Decimal{}, nil)
 
 	if o.MesesCerrados != 12 || o.MesesFuturos != 0 || o.MesEnCurso != "" {
 		t.Errorf("año pasado: cerrados=%d futuros=%d enCurso=%q",
@@ -211,7 +211,7 @@ func TestElPresupuestoDelAnioEsElDeLosDoceMeses(t *testing.T) {
 		metas[periodoDe(2026, m)] = par("1000", "600")
 	}
 	hoy := time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, map[string][2]decimal.Decimal{}, metas)
+	o := ConstruirOutlook(hoy, 2026, map[string][2]decimal.Decimal{}, metas, nil)
 
 	if o.IngresoPresupuesto != "12000.00" || o.GastoPresupuesto != "7200.00" {
 		t.Errorf("presupuesto del año: ingreso %q, gasto %q",
@@ -235,7 +235,7 @@ func TestUnMesCerradoSinDatosNoEntraEnElRitmo(t *testing.T) {
 		"2026-03": par("0", "0"), // cerrado y en blanco: no se cargó
 	}
 	hoy := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 
 	if o.MesesCerrados != 3 {
 		t.Fatalf("meses cerrados %d, se esperaban 3", o.MesesCerrados)
@@ -267,11 +267,131 @@ func TestSinNingunMesConMovimientoNoHayRitmo(t *testing.T) {
 		"2026-02": par("0", "0"),
 	}
 	hoy := time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC)
-	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{})
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
 	if o.Ritmo.Calculable {
 		t.Error("se calculó un ritmo con todos los meses en blanco")
 	}
 	if !strings.Contains(o.Ritmo.Aviso, "CON MOVIMIENTO") {
 		t.Errorf("el aviso no distingue «cerrado» de «cerrado con movimiento»: %q", o.Ritmo.Aviso)
+	}
+}
+
+// salud arma el mapa de clasificación por mes: `pct` es el porcentaje con partida asignada.
+func salud(pares ...any) map[string]SaludMes {
+	out := map[string]SaludMes{}
+	for i := 0; i+1 < len(pares); i += 2 {
+		p := pares[i].(string)
+		out[p] = SaludMes{Periodo: p, Movs: 100, PctClasificado: pares[i+1].(string)}
+	}
+	return out
+}
+
+// EL MES A MEDIO CLASIFICAR ES EL HERMANO SILENCIOSO DEL MES VACÍO.
+//
+// El vacío ya se avisaba: no entra al ritmo y se dice. El cargado-pero-sin-clasificar entra, con
+// su ingreso medido por debajo —lo que no tiene partida no es ingreso—, y hunde el promedio
+// exactamente igual, solo que sin que nada se vea raro. Pasó en Valle de Paz: julio 2026 al
+// 31,9 % clasificado promediando como si fuera un mes completo.
+func TestElMesAMedioClasificarEntraAlRitmoPeroSeAvisa(t *testing.T) {
+	reales := map[string][2]decimal.Decimal{
+		"2026-01": par("1000", "400"),
+		"2026-02": par("300", "100"), // cargado a medias: por eso se ve chico
+		"2026-03": par("1000", "400"),
+	}
+	hoy := time.Date(2026, 4, 10, 0, 0, 0, 0, time.UTC)
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{},
+		salud("2026-01", "100", "2026-02", "31.9", "2026-03", "95"))
+
+	if len(o.MesesCerradosAMedias) != 1 || o.MesesCerradosAMedias[0] != "2026-02" {
+		t.Fatalf("meses a medias = %v, quiere [2026-02]", o.MesesCerradosAMedias)
+	}
+	// SIGUE ENTRANDO AL RITMO: tres meses cerrados con movimiento, no dos. Sacarlo dejaría el
+	// promedio en dos meses y el outlook sin base; la decisión fue avisar, no excluir.
+	if o.MesesCerrados != 3 || o.MesesCerradosSinDatos != 0 {
+		t.Errorf("cerrados=%d sin datos=%d, quiere 3 y 0", o.MesesCerrados, o.MesesCerradosSinDatos)
+	}
+	var hallado string
+	for _, a := range o.Avisos {
+		if strings.Contains(a, "sin clasificar del todo") {
+			hallado = a
+		}
+	}
+	if hallado == "" {
+		t.Fatalf("no se avisó del mes a medio clasificar; avisos: %v", o.Avisos)
+	}
+	// El aviso NOMBRA el mes: tiene que poder convertirse en trabajo, no quedarse en advertencia.
+	if !strings.Contains(hallado, "Febrero") {
+		t.Errorf("el aviso no nombra el mes: %q", hallado)
+	}
+	// Y dice para qué lado tuerce la cifra. «Está incompleto» sin dirección no sirve para leer.
+	if !strings.Contains(hallado, "corto") {
+		t.Errorf("el aviso no dice que el ritmo sale CORTO: %q", hallado)
+	}
+}
+
+// La falsificación: con los meses bien clasificados NO puede aparecer el aviso. Sin esto, marcar
+// todos los meses pasaría la prueba de arriba.
+func TestSinMesesAMediasNoHayAviso(t *testing.T) {
+	reales := map[string][2]decimal.Decimal{
+		"2026-01": par("1000", "400"),
+		"2026-02": par("1000", "400"),
+	}
+	hoy := time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC)
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{},
+		salud("2026-01", "100", "2026-02", "90"))
+
+	if len(o.MesesCerradosAMedias) != 0 {
+		t.Errorf("meses a medias = %v con todo clasificado (90 es el umbral, no está por debajo)", o.MesesCerradosAMedias)
+	}
+	for _, a := range o.Avisos {
+		if strings.Contains(a, "sin clasificar del todo") {
+			t.Errorf("se avisó sin motivo: %q", a)
+		}
+	}
+}
+
+// Un mes del que NO se midió la salud no se juzga. Sin esto, cualquier empresa sin la consulta de
+// salud vería todos sus meses acusados de estar a medias.
+func TestSinSaludMedidaNoSeAcusaANadie(t *testing.T) {
+	reales := map[string][2]decimal.Decimal{"2026-01": par("1000", "400")}
+	hoy := time.Date(2026, 2, 10, 0, 0, 0, 0, time.UTC)
+	o := ConstruirOutlook(hoy, 2026, reales, map[string][2]decimal.Decimal{}, nil)
+	if len(o.MesesCerradosAMedias) != 0 {
+		t.Errorf("meses a medias = %v sin salud medida", o.MesesCerradosAMedias)
+	}
+}
+
+// El aviso se concuerda. Con un mes dice «está cargado», con dos «están cargados»: el número de
+// meses se sabe, así que no hay excusa para los paréntesis de formulario.
+func TestElAvisoDeMesesAMediasConcuerda(t *testing.T) {
+	buscar := func(avisos []string) string {
+		for _, a := range avisos {
+			if strings.Contains(a, "sin clasificar del todo") {
+				return a
+			}
+		}
+		return ""
+	}
+	hoy := time.Date(2026, 4, 10, 0, 0, 0, 0, time.UTC)
+	vacio := map[string][2]decimal.Decimal{}
+
+	uno := ConstruirOutlook(hoy, 2026, map[string][2]decimal.Decimal{"2026-02": par("300", "100")},
+		vacio, salud("2026-02", "31.9"))
+	a := buscar(uno.Avisos)
+	if !strings.Contains(a, "Febrero está cargado") || !strings.Contains(a, "sí entra en el ritmo") ||
+		!strings.Contains(a, "ese mes está medido") {
+		t.Errorf("con un mes el aviso no va en singular: %q", a)
+	}
+
+	dos := ConstruirOutlook(hoy, 2026,
+		map[string][2]decimal.Decimal{"2026-01": par("300", "100"), "2026-02": par("300", "100")},
+		vacio, salud("2026-01", "40", "2026-02", "31.9"))
+	b := buscar(dos.Avisos)
+	if !strings.Contains(b, "Enero y Febrero están cargados") || !strings.Contains(b, "sí entran en el ritmo") ||
+		!strings.Contains(b, "esos meses están medidos") {
+		t.Errorf("con dos meses el aviso no va en plural: %q", b)
+	}
+	if strings.Contains(a, "(") || strings.Contains(b, "(") {
+		t.Errorf("quedaron paréntesis de formulario:\n uno: %q\n dos: %q", a, b)
 	}
 }

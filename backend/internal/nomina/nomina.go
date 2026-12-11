@@ -282,6 +282,25 @@ var ConceptosBase = []conceptoBase{
 	{"Bonificación habitual", ConceptoIngreso, true, true, true, "Jurisprudencia Sala Segunda — el bono habitual es salario", true},
 	{"Vacaciones disfrutadas", ConceptoIngreso, true, true, true, "Código de Trabajo, art. 153 y ss. — las vacaciones son salario", true},
 	{"Aguinaldo", ConceptoIngreso, false, false, false, "Ley 2412 — exento de cargas y de renta hasta la doceava parte", true},
+	// ── LO QUE RESTITUYE UN GASTO NO REMUNERA UN TRABAJO ─────────────────────────────────────
+	//
+	// Estos dos SÍ quedan fuera de la base, y es la única forma legítima de que algo no entre:
+	// un viático o un reembolso no paga el trabajo de la persona, le devuelve plata que puso
+	// ella. Por eso van con `DeSistema = false`: la empresa puede ajustarlos o desactivarlos
+	// según cómo los maneje, al revés de las comisiones y los bonos habituales, que están
+	// bloqueados porque la ley dice que son salario.
+	//
+	// ── EL LÍMITE, QUE NO ES OPINABLE ────────────────────────────────────────────────────────
+	//
+	// Esto cubre el REEMBOLSO DE UN GASTO REAL Y RESPALDADO. Un «viático» fijo que se paga todos
+	// los meses, haya gira o no, y sin comprobantes, no es un reembolso: es salario con otro
+	// nombre, y meterlo acá sería sacar de la base CCSS algo que la ley sí exige. La distinción
+	// la hace el respaldo documental, y conviene que el asesor laboral confirme cómo se están
+	// manejando antes de usarlos.
+	{"Viáticos", ConceptoIngreso, false, false, false,
+		"Reembolso de gastos de gira (transporte, alimentación, hospedaje) contra comprobantes. No remunera el trabajo, restituye un gasto, así que no es salario (Código de Trabajo, art. 162). Un monto fijo sin comprobantes SÍ es salario.", false},
+	{"Reembolso de gastos", ConceptoIngreso, false, false, false,
+		"Devolución de dinero que el colaborador adelantó por cuenta de la empresa, contra comprobantes. No es salario por la misma razón que los viáticos.", false},
 	// Deducciones con prelación legal (de sistema: no se tocan).
 	{"Pensión alimentaria", ConceptoDeduccion, false, false, false, "Código de Familia — orden judicial, prelación máxima", true},
 	{"Embargo judicial", ConceptoDeduccion, false, false, false, "Código de Trabajo, art. 172 — sobre el salario embargable", true},

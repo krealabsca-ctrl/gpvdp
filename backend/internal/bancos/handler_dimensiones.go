@@ -332,7 +332,7 @@ func (h *Handler) ControlPresupuestario(c *gin.Context) {
 		return
 	}
 	agruparPor := c.DefaultQuery("agrupar_por", AgruparPorDepartamento)
-	res, err := h.svc.ControlPresupuestario(c.Request.Context(), claims.EmpresaID, desde, hasta, agruparPor, c.Query("umbral"))
+	res, err := h.svc.ControlPresupuestario(c.Request.Context(), claims.EmpresaID, desde, hasta, agruparPor)
 	if err != nil {
 		h.responderError(c, err, "control-presupuestario")
 		return
@@ -353,8 +353,11 @@ func (h *Handler) PartidasDeDimension(c *gin.Context) {
 		return
 	}
 	agruparPor := c.DefaultQuery("agrupar_por", AgruparPorDepartamento)
+	// Sin ventana de días: esta es la pantalla de Finanzas, que compara contra el subpresupuesto
+	// del mes. El recorte por días existe solo en «Mi presupuesto» y «Mi ingreso», donde la columna
+	// del presupuesto se esconde (ver `ventana_dias.go`).
 	filas, err := h.svc.PartidasDeDimension(c.Request.Context(), claims.EmpresaID, desde, hasta,
-		agruparPor, c.Query("id"), c.Query("umbral"))
+		agruparPor, c.Query("id"), VentanaDeDias{})
 	if err != nil {
 		h.responderError(c, err, "partidas-de-dimension")
 		return
@@ -415,6 +418,44 @@ func (h *Handler) GuardarPresupuesto(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+type presupuestoRangoRequest struct {
+	DepartamentoID string `json:"departamento_id" binding:"required,uuid"`
+	Desde          string `json:"desde" binding:"required"`
+	Hasta          string `json:"hasta" binding:"required"`
+	Monto          string `json:"monto" binding:"required"`
+	Nota           string `json:"nota"`
+	// ClasificacionID vacío = el total del departamento, igual que en la de un mes.
+	ClasificacionID string `json:"clasificacion_id" binding:"omitempty,uuid"`
+}
+
+// GuardarPresupuestoEnRango PUT /v1/bancos/presupuesto/rango (bancos.ajustes)
+//
+// Declara el MISMO monto mensual en todos los meses del rango. Mismo permiso que la de un mes:
+// es la misma decisión de dirección, dicha de una vez en vez de doce.
+//
+// Devuelve 200 con el resumen —y no 204 como la de un mes— porque la pantalla tiene que poder
+// decir cuántos meses se escribieron y cuántos se pisaron. Ver presupuesto_rango.go.
+func (h *Handler) GuardarPresupuestoEnRango(c *gin.Context) {
+	claims, ok := claimsDe(c)
+	if !ok {
+		return
+	}
+	var req presupuestoRangoRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
+			"hacen falta departamento_id (uuid), desde y hasta (AAAA-MM) y monto")
+		return
+	}
+	res, err := h.svc.GuardarPresupuestoEnRango(c.Request.Context(), claims.EmpresaID,
+		req.DepartamentoID, req.ClasificacionID, req.Desde, req.Hasta, req.Monto, req.Nota,
+		claims.UsuarioID())
+	if err != nil {
+		h.responderError(c, err, "guardar-presupuesto-rango")
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }
 
 // BorrarPresupuesto DELETE /v1/bancos/presupuesto (bancos.ajustes)

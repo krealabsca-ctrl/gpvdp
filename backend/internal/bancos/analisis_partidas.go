@@ -320,7 +320,7 @@ func (s *Service) AnalisisPartidas(ctx context.Context, empresaID, desde, hasta 
 		}
 	}
 
-	crudas, err := s.repo.SeriePorPartida(ctx, empresaID, desde, hasta)
+	crudas, err := s.repo.SeriePorPartida(ctx, empresaID, desde, hasta, VentanaDeDias{})
 	if err != nil {
 		return AnalisisPartidas{}, err
 	}

@@ -27,7 +27,7 @@ func TestElTotalYLosSubpresupuestosNoSeSuman(t *testing.T) {
 				ClasificacionID: "cl-mant", Clasificacion: "Mantenimiento"},
 		},
 	}
-	res, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
+	res, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestUnaMismaPartidaEnVariosMesesEsUnSoloSubpresupuesto(t *testing.T) {
 			{DepartamentoID: "d1", Periodo: "2026-08", Monto: "400.00", ClasificacionID: "cl-1", Clasificacion: "Combustible"},
 		},
 	}
-	res, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-06", "2026-08", AgruparPorDepartamento, "")
+	res, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-06", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestElDesgloseQueRepartemMasDeLoAutorizadoSeAvisa(t *testing.T) {
 			{DepartamentoID: "d1", Periodo: "2026-08", Monto: "700000.00", ClasificacionID: "cl-2"},
 		},
 	}
-	res, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "")
+	res, err := servicioControl(repo).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestElDesgloseQueRepartemMasDeLoAutorizadoSeAvisa(t *testing.T) {
 	if res.Filas[0].SinRepartir != "-500000.00" {
 		t.Errorf("sin repartir = %q, se esperaba -500000.00", res.Filas[0].SinRepartir)
 	}
-	if !strings.Contains(res.Aviso, "reparten MÁS de lo autorizado") {
+	if !strings.Contains(res.Aviso, "superan el monto autorizado") {
 		t.Errorf("el aviso no menciona el sobregiro del desglose: %q", res.Aviso)
 	}
 }
@@ -129,7 +129,7 @@ func TestSemaforoPorPartidaUsaSuPropioSubpresupuesto(t *testing.T) {
 		// Sin subpresupuesto definido: NO es «en rango», es que no hay con qué comparar.
 		{ClasificacionID: "cl-4", Clasificacion: "Peajes", Gasto: "40000.00", Subpresupuesto: "0.00"},
 	}}
-	filas, err := servicioControl(repo).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "d1", "")
+	filas, err := servicioControl(repo).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "d1", VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("PartidasDeDimension: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestElUmbralEsElMismoEnElDepartamentoYEnLaPartida(t *testing.T) {
 		gastoDim:    []GastoDimension{{ID: "d1", Nombre: "Logística", Movs: 1, Gasto: "850.00"}},
 		presupuesto: []PresupuestoLinea{{DepartamentoID: "d1", Departamento: "Logística", Periodo: "2026-08", Monto: "1000.00"}},
 	}
-	res, err := servicioControl(repoDep).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "80")
+	res, err := servicioControl(repoDep).ControlPresupuestario(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento)
 	if err != nil {
 		t.Fatalf("ControlPresupuestario: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestElUmbralEsElMismoEnElDepartamentoYEnLaPartida(t *testing.T) {
 	repoPar := &fakeRepo{partidasDim: []GastoPartidaDimension{
 		{ClasificacionID: "cl-1", Clasificacion: "Combustible", Gasto: "850.00", Subpresupuesto: "1000.00"},
 	}}
-	filas, err := servicioControl(repoPar).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "d1", "80")
+	filas, err := servicioControl(repoPar).PartidasDeDimension(context.Background(), "emp", "2026-08", "2026-08", AgruparPorDepartamento, "d1", VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("PartidasDeDimension: %v", err)
 	}

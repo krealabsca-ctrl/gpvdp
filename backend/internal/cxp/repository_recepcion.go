@@ -213,21 +213,46 @@ const recepcionCols = `rc.id::text, COALESCE(rc.fuente_id::text,''), COALESCE(f.
 	COALESCE(d.iva::text,''), rc.intentos,
 	(rc.xml_crudo IS NOT NULL), (rc.pdf IS NOT NULL),
 	to_char(rc.creado_en, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
-	COALESCE(to_char(rc.procesado_en, 'YYYY-MM-DD"T"HH24:MI:SSOF'), '')`
+	COALESCE(to_char(rc.procesado_en, 'YYYY-MM-DD"T"HH24:MI:SSOF'), ''),
+	-- ── EN QUÉ TERMINÓ LA FACTURA ────────────────────────────────────────────────────────────
+	--
+	-- La recepción contaba si el XML entró o no, y ahí se cortaba: para saber si esa factura ya
+	-- se pagó había que buscarla a mano en la Bandeja. Sale del MISMO JOIN que ya estaba, más uno
+	-- al lote; no agrega una consulta por fila.
+	COALESCE(d.estado,''),
+	-- La fecha de pago es el día en que el banco DEBITÓ, y la confirma quien cierra el corte
+	-- (mig 0128). Mientras el lote siga abierto está en NULL y se cae a la fecha de corte, que
+	-- es para cuándo se PROGRAMÓ pagar: la pantalla rotula distinto según cuál de las dos salió,
+	-- para no hacer pasar una por la otra.
+	COALESCE(to_char(l.fecha_pago, 'YYYY-MM-DD'), ''),
+	COALESCE(to_char(l.fecha_corte, 'YYYY-MM-DD'), ''),
+	COALESCE(l.numero::text, ''),
+	-- Pagada por fuera del lote (mig 0102): transferencia suelta, caja chica. Hoy no hay ninguna,
+	-- pero el camino existe y una factura pagada así saldría como no pagada si no se mira.
+	COALESCE(d.medio_pago,''),
+	COALESCE(to_char(d.medio_pago_en, 'YYYY-MM-DD'), '')`
 
 const recepcionFrom = `
 	FROM cxp_recepcion rc
 	LEFT JOIN cxp_fuente_recepcion f ON f.id = rc.fuente_id
 	LEFT JOIN documento_cxp d ON d.id = rc.documento_id
-	LEFT JOIN proveedor p ON p.id = d.proveedor_id`
+	LEFT JOIN proveedor p ON p.id = d.proveedor_id
+	LEFT JOIN lote_pago l ON l.id = d.lote_id`
 
 func escanearRecepcion(row pgx.Row) (Recepcion, error) {
 	var r Recepcion
 	err := row.Scan(&r.ID, &r.FuenteID, &r.FuenteNombre, &r.Clave, &r.TipoDocumento,
 		&r.VersionSchema, &r.Receptor, &r.MessageID, &r.Asunto, &r.Remitente, &r.Buzon,
 		&r.Estado, &r.Motivo, &r.DocumentoID, &r.Consecutivo, &r.Proveedor, &r.Total,
-		&r.Moneda, &r.TotalImpuesto, &r.Intentos, &r.TieneXML, &r.TienePDF, &r.CreadoEn, &r.ProcesadoEn)
-	return r, err
+		&r.Moneda, &r.TotalImpuesto, &r.Intentos, &r.TieneXML, &r.TienePDF, &r.CreadoEn, &r.ProcesadoEn,
+		&r.EstadoDocumento, &r.FechaPagoLote, &r.FechaCorteLote, &r.NumeroLote,
+		&r.MedioPago, &r.MedioPagoEn)
+	if err != nil {
+		return r, err
+	}
+	r.Pago = ResumirPago(r.EstadoDocumento, r.FechaPagoLote, r.FechaCorteLote, r.NumeroLote,
+		r.MedioPago, r.MedioPagoEn)
+	return r, nil
 }
 
 // RecepcionPorLlave busca por la llave de idempotencia. `pgx.ErrNoRows` se traduce acá.

@@ -797,6 +797,47 @@ export function useDevolverLote() {
   });
 }
 
+export function useDescartarLote() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { loteId: string; motivo: string }) => cxpApi.descartarLote(v.loteId, v.motivo),
+    // Invalida la raíz de CxP y no solo los lotes: las facturas del corte vuelven a «Por pagar»,
+    // así que la bandeja cambia tanto como el listado de cortes.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) }),
+  });
+}
+
+/** Trabajar el borrador (7-dic-2026): los tres invalidan la raíz, porque mueven lote Y facturas. */
+export function useAgregarAlLote() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { loteId: string; ids: string[] }) => cxpApi.agregarAlLote(v.loteId, v.ids),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) }),
+  });
+}
+
+export function useQuitarDelLote() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { loteId: string; documentoId: string }) =>
+      cxpApi.quitarDelLote(v.loteId, v.documentoId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) }),
+  });
+}
+
+export function useCambiarFechaDeCorte() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { loteId: string; fechaCorte: string }) =>
+      cxpApi.cambiarFechaDeCorte(v.loteId, v.fechaCorte),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) }),
+  });
+}
+
 export function useExcluirDelLote() {
   const empresaId = useEmpresaId();
   const qc = useQueryClient();

@@ -41,8 +41,19 @@ func (f *fakeRepo) GastoPorDimension(_ context.Context, _, _, _, agruparPor stri
 	return f.gastoDim, nil
 }
 
-func (f *fakeRepo) PartidasDeDimension(_ context.Context, _, _, _, _, dimID string) ([]GastoPartidaDimension, error) {
+// El mismo gasto abierto por mes. Nil por defecto: con eso `partirGastoPorCobertura` conserva el
+// total, que es el comportamiento anterior, y las pruebas viejas de control siguen midiendo lo
+// que medían. Las que prueban la cobertura parcial siembran este campo a propósito.
+func (f *fakeRepo) GastoPorDimensionYMes(context.Context, string, string, string, string) ([]GastoDimensionMes, error) {
+	return f.gastoDimMes, nil
+}
+
+// Guarda la VENTANA pedida además del id: el recorte por días del mes se aplica en el SQL, así que
+// lo único que se puede probar sin base es que el service se la pase al repositorio —y que la
+// apague cuando no corresponde—.
+func (f *fakeRepo) PartidasDeDimension(_ context.Context, _, _, _, _, dimID string, ventana VentanaDeDias) ([]GastoPartidaDimension, error) {
 	f.pidioDimID = dimID
+	f.pidioVentana = ventana
 	return f.partidasDim, nil
 }
 
@@ -54,6 +65,17 @@ func (f *fakeRepo) GuardarPresupuesto(_ context.Context, _, deptoID, clasifID, p
 	f.presuGuardado = [3]string{deptoID, periodo, monto}
 	f.presuClasifID = clasifID
 	return nil
+}
+
+func (f *fakeRepo) GuardarPresupuestoEnMeses(_ context.Context, _, deptoID, clasifID string, periodos []string, monto, _, _ string) (int, int, error) {
+	f.presuMeses = periodos
+	f.presuClasifID = clasifID
+	// Se guarda también en presuGuardado, con el PRIMER mes, para que una prueba pueda comprobar
+	// que el monto y el departamento llegaron bien sin tener que mirar dos campos.
+	if len(periodos) > 0 {
+		f.presuGuardado = [3]string{deptoID, periodos[0], monto}
+	}
+	return f.presuCreados, f.presuReemplazados, nil
 }
 
 func (f *fakeRepo) BorrarPresupuesto(_ context.Context, _, _, clasifID, _ string) error {
@@ -192,4 +214,39 @@ func (f *fakeRepo) GuardarPartidasDeIngresoDelUsuario(_ context.Context, _, _ st
 
 func (f *fakeRepo) NaturalezasDeClasificaciones(context.Context, string, []string) (map[string]string, error) {
 	return f.naturalezas, nil
+}
+
+// ── La marca por empresa (mig 0126) ──────────────────────────────────────────────────────────
+
+func (f *fakeRepo) MarcaDeLaEmpresa(context.Context, string) (MarcaDeEmpresa, error) {
+	return f.marca, nil
+}
+
+// Sin logotipo por defecto: es el estado de cualquier empresa recién instalada, y el que la
+// pantalla tiene que resolver cayendo a la insignia del grupo.
+func (f *fakeRepo) LogoDeLaEmpresa(context.Context, string) (LogoDeEmpresa, error) {
+	if f.logo.Contenido == nil {
+		return LogoDeEmpresa{}, ErrSinLogo
+	}
+	return f.logo, nil
+}
+
+func (f *fakeRepo) GuardarColorMarca(_ context.Context, _, color string) error {
+	f.colorGuardado = color
+	f.marca.ColorMarca = color
+	return nil
+}
+
+func (f *fakeRepo) GuardarLogo(_ context.Context, _, tipo, nombre string, contenido []byte) error {
+	f.logo = LogoDeEmpresa{Contenido: contenido, Tipo: tipo, Nombre: nombre}
+	f.marca.TieneLogo = true
+	f.marca.LogoTipo = tipo
+	return nil
+}
+
+func (f *fakeRepo) BorrarLogo(context.Context, string) error {
+	f.logo = LogoDeEmpresa{}
+	f.marca.TieneLogo = false
+	f.marca.LogoTipo = ""
+	return nil
 }

@@ -271,7 +271,7 @@ describe("MiSegmentoPage", () => {
     expect(screen.queryByText(/El último movimiento de/)).toBeNull();
     expect(screen.queryByText(/BN Privado de Cartago es del/)).toBeNull();
     expect(screen.queryByText(/puede no estar importado todavía/)).toBeNull();
-    expect(screen.queryByText(/^Mostrando Septiembre 2026/)).toBeNull();
+    expect(screen.queryByText(/^Mostrando Setiembre 2026/)).toBeNull();
     expect(screen.queryByText(/Los créditos que ya están en tu partida/)).toBeNull();
     // El total en colones tampoco por otro lado: 3.900,00 son los créditos de PARTIDA.
     expect(screen.queryByText(/3\s?900,00/)).toBeNull();
@@ -293,7 +293,7 @@ describe("MiSegmentoPage", () => {
     expect(
       await screen.findByText(/Mostrando el rango de fechas que pediste, no el mes activo/),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Volver a Septiembre 2026/ }));
+    await user.click(screen.getByRole("button", { name: /Volver a Setiembre 2026/ }));
     expect(screen.queryByText(/Mostrando el rango de fechas/)).toBeNull();
   });
 
@@ -537,7 +537,7 @@ describe("MiSegmentoPage", () => {
       },
     });
     expect(
-      screen.getByText("Todavía no entró nada de tu partida en Septiembre 2026."),
+      screen.getByText("Todavía no entró nada de tu partida en Setiembre 2026."),
     ).toBeInTheDocument();
   });
 });

@@ -210,13 +210,13 @@ export function AvisoDeCortePanel({ loteId }: { loteId: string }) {
         {q.isPending && <LoadingState label="Armando el respaldo" />}
         {q.isError && <ErrorState message={mensajeError(q.error)} />}
 
-        {av && av.monedas.length === 0 && (
+        {av && (av.monedas?.length ?? 0) === 0 && (
           <p className="py-6 text-center text-sm text-content-muted">
             Este corte no tiene nada que pagar todavía.
           </p>
         )}
 
-        {av && av.monedas.length > 0 && (
+        {av && (av.monedas?.length ?? 0) > 0 && (
           <>
             {/* LAS FIRMAS VAN ARRIBA, como en el papel que se firma: es lo primero que mira quien
                 lo recibe para saber por cuántas manos pasó este pago. */}

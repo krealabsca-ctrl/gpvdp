@@ -243,7 +243,11 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		// mismo corte y una lo mueve mientras la otra decide, que es el caso normal un viernes.
 		errors.Is(err, ErrLoteNoEstaAbierto), errors.Is(err, ErrLoteNoEstaEnAprobacion),
 		errors.Is(err, ErrLoteSinAprobar), errors.Is(err, ErrLoteNoSeTocaAprobado),
-		errors.Is(err, ErrFacturaNoEstaEnElLote):
+		errors.Is(err, ErrFacturaNoEstaEnElLote),
+		// Descartar (mig 0129) y trabajar el borrador (7-dic): misma clase. El corte existe y el
+		// permiso está; lo que no calza es que ya salió de tesorería.
+		errors.Is(err, ErrLoteNoSeDescartaAprobado), errors.Is(err, ErrLoteNoEsBorrador),
+		errors.Is(err, ErrFacturaNoEstaEnElBorrador):
 		httpx.Abort(c, http.StatusConflict, httpx.CodeConflicto, sinPrefijoCxP(err))
 	// El pago parcial (mig 0105). CONFLICTO los dos que son de estado —el movimiento ya está
 	// aplicado, la factura no está en el punto del flujo donde un débito tiene sentido— y REGLA DE
@@ -270,7 +274,19 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		errors.Is(err, ErrMotivoCobroRequerido),
 		// Los dos de la mig 0123: van con los otros motivos porque son la misma regla —una huella
 		// que alguien va a leer meses después no se llena con «ok»—.
-		errors.Is(err, ErrMotivoDevolucionRequerido), errors.Is(err, ErrMotivoExclusionRequerido):
+		errors.Is(err, ErrMotivoDevolucionRequerido), errors.Is(err, ErrMotivoExclusionRequerido),
+		errors.Is(err, ErrMotivoDescarteRequerido):
+		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
+	// La fecha con que se cierra el corte (mig 0128). Son 400 y no 422: lo que está mal es la
+	// FORMA del dato —no es una fecha, o es de mañana—, no una regla de negocio incumplida. Cada
+	// mensaje dice cuál de las dos cosas pasó, que se arreglan distinto.
+	case errors.Is(err, ErrFechaDePagoFutura), errors.Is(err, ErrFechaDePagoInvalida),
+		// La fecha del corte (7-dic) va acá por lo mismo: lo que está mal es la FORMA del dato.
+		errors.Is(err, ErrFechaDeCorteInvalida):
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, sinPrefijoCxP(err))
+	// Agregar sin que entre ninguna: el corte está bien y el permiso también; lo que no califica
+	// son las facturas pedidas. Es regla de negocio, y la frase dice qué condición les falta.
+	case errors.Is(err, ErrSinFacturasQueAgregar):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
 	case errors.Is(err, ErrRecepcionNoReintentable):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))

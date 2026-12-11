@@ -272,8 +272,21 @@ export function periodosDelSelector(primero: string, ultimo: string, mesActual: 
   return out.reverse();
 }
 
-/** Etiqueta legible de un período: "2026-07" -> "Julio 2026". */
-const MESES = [
+/**
+ * LOS NOMBRES DE LOS MESES DEL SISTEMA. Índice 0 = enero, así que se lee `MESES[mes - 1]`.
+ *
+ * **«Setiembre» y no «Septiembre»**: es la forma corriente en Costa Rica y la que el backend ya
+ * usaba en los avisos y en los encabezados de los reportes. Hasta el 27-nov-2026 acá decía
+ * «Septiembre», y un aviso del servidor —«Julio y Setiembre están cargados pero sin clasificar del
+ * todo»— quedaba a dos centímetros de la fila «Septiembre 2026» de la misma tabla.
+ *
+ * **ESTÁ EXPORTADO PORQUE HABÍA SEIS COPIAS.** Análisis, Cierre contable, Responsabilidades,
+ * Ausencias, Corridas y el Dashboard de RRHH tenían cada uno la suya, y para el 27-nov-2026 TRES
+ * decían «Setiembre» y TRES «Septiembre»: la misma app mostraba las dos formas según la pantalla
+ * que se abriera. Una lista repetida no se mantiene; se separa. Si hace falta el nombre de un mes,
+ * se importa de acá.
+ */
+export const MESES = [
   "Enero",
   "Febrero",
   "Marzo",
@@ -282,14 +295,24 @@ const MESES = [
   "Junio",
   "Julio",
   "Agosto",
-  "Septiembre",
+  "Setiembre",
   "Octubre",
   "Noviembre",
   "Diciembre",
 ];
+/**
+ * «2026-09» → «Setiembre 2026». Es LA etiqueta de período del sistema.
+ *
+ * Hasta el 30-nov-2026 había una segunda en `cxp/dominioResponsabilidad`, y la de allá manejaba
+ * mejor la basura: con un período ilegible devolvía el texto tal cual, mientras que esta lo
+ * repetía con el año pegado —«2026-ZZ» salía **«2026-ZZ 2026»**— o, sin guión, con un NaN
+ * —«basura» salía **«basura NaN»**—. Al quedarse una sola se absorbió la buena: unificar no
+ * puede costar una regresión.
+ */
 export function etiquetaPeriodo(periodo: string): string {
   const { anio, mes } = partesPeriodo(periodo);
-  const nombre = MESES[mes - 1] ?? periodo;
+  const nombre = MESES[mes - 1];
+  if (!nombre || !Number.isFinite(anio)) return periodo;
   return `${nombre} ${anio}`;
 }
 

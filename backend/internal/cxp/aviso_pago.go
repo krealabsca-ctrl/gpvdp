@@ -155,7 +155,13 @@ type claveAviso struct{ proveedorID, moneda string }
 // aviso sin glosa sigue siendo un aviso correcto y uno que no se puede emitir no sirve de nada.
 func ConstruirAviso(rows []PagoRow, datos map[string]DatosDelAviso, textos map[string]TextoAviso) []AvisoDeMoneda {
 	if len(rows) == 0 {
-		return nil
+		// VACÍA, NO NULA. Es la regla del proyecto y acá costó una pantalla rota: un `nil` de Go se
+		// serializa como `null`, y el panel del aviso hace `av.monedas.length` — con null, la
+		// pantalla del corte entera se cae con «Cannot read properties of null».
+		//
+		// Pasa con cualquier corte cuyo aviso no tenga filas, y se vio al abrir uno recién armado
+		// (7-dic-2026). Un corte sin monedas es un caso normal; una pantalla caída no.
+		return []AvisoDeMoneda{}
 	}
 	// El orden de llegada se conserva para que el cuadro no baile entre descargas: se agrupa en
 	// un mapa pero se recuerda cuándo apareció cada clave.

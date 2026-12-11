@@ -53,6 +53,10 @@ export function AjustesPage() {
         description="Parámetros de negocio de la empresa activa."
       />
 
+      {/* La MARCA no está acá: se fue a Configuración › Marca el 18-nov-2026. Esta pantalla es de
+          parámetros de CONCILIACIÓN —tolerancia de traslado, cierre de período—, y la marca se ve
+          en todas las pantallas del sistema, así que buscarla en Bancos no se le ocurre a nadie. */}
+
       {q.isPending ? (
         <LoadingState label="Cargando parámetros" />
       ) : q.isError ? (

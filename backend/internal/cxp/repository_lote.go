@@ -137,6 +137,47 @@ func crearRemesas(ctx context.Context, tx pgx.Tx, empresaID, loteID string) erro
 	return nil
 }
 
+// regenerarRemesas vuelve a agrupar las remesas de un corte EN BORRADOR (7-dic-2026).
+//
+// ── POR QUÉ HACE FALTA ───────────────────────────────────────────────────────────────────────
+//
+// En el modo PROVEEDOR el corte se paga por REMESAS, no por facturas: el papel, la macro y la
+// conciliación salen todos de `remesa_pago`. Las remesas se arman UNA VEZ, al crear el lote.
+//
+// Sin esto, trabajar el borrador rompía el corte en silencio y en las dos direcciones:
+//
+//	· AGREGAR dejaba las facturas nuevas sin remesa ⇒ no salen en el papel NI EN LA MACRO. El
+//	  corte diría que las paga y el banco no las pagaría. Visto el 7-dic: 10 facturas agregadas,
+//	  el reporte seguía diciendo «0 facturas».
+//	· QUITAR dejaba la remesa sumando una factura que ya no está ⇒ el banco debitaría de más.
+//
+// ── POR QUÉ SE BORRAN Y SE REHACEN, Y POR QUÉ NO CONTRADICE LA REGLA DE LA CASA ──────────────
+//
+// «Nunca borrado físico en tablas financieras» protege la HISTORIA: lo que pasó no se borra. Una
+// remesa de un corte ABIERTO no es historia — es una propuesta de agrupación que nadie aprobó, que
+// no se mandó al banco y que no pagó nada. Es exactamente lo que `crearRemesas` arma al nacer el
+// lote, recalculado.
+//
+// Por eso esta función NO decide: quien la llama ya comprobó que el corte está ABIERTO, y el
+// WHERE lo vuelve a exigir. Sobre un corte aprobado o cerrado no se ejecuta nunca: ahí la remesa
+// SÍ es historia —hay una firma o un débito detrás— y rehacerla borraría el respaldo de un pago.
+func regenerarRemesas(ctx context.Context, tx pgx.Tx, empresaID, loteID string) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE documento_cxp SET remesa_id = NULL, actualizado_en = now()
+		 WHERE empresa_id = $1::uuid AND lote_id = $2::uuid`, empresaID, loteID); err != nil {
+		return fmt.Errorf("cxp: soltar las remesas del borrador: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM remesa_pago r
+		 WHERE r.empresa_id = $1::uuid AND r.lote_id = $2::uuid
+		   AND EXISTS (SELECT 1 FROM lote_pago l
+		                WHERE l.id = $2::uuid AND l.empresa_id = $1::uuid AND l.estado = 'ABIERTO')`,
+		empresaID, loteID); err != nil {
+		return fmt.Errorf("cxp: rehacer las remesas del borrador: %w", err)
+	}
+	return crearRemesas(ctx, tx, empresaID, loteID)
+}
+
 // motivosFueraDelLote dice, factura por factura, por qué una de las pedidas no entró al lote.
 //
 // Se corre DENTRO de la transacción y después del UPDATE, así que lee el estado ya actualizado: una
@@ -193,6 +234,9 @@ func (r *pgRepository) ListarLotes(ctx context.Context, empresaID string) ([]Lot
 		       -- El corte (mig 0104). Van como texto vacío y no como NULL para que el cliente no
 		       -- tenga que distinguir dos formas de «no está cerrado».
 		       COALESCE(to_char(l.cerrado_en,   'YYYY-MM-DD"T"HH24:MI:SSOF'), ''),
+		       -- El día en que el banco DEBITÓ, confirmado al cerrar (mig 0128). Distinto de
+		       -- cerrado_en, que es cuándo se registró el cierre.
+		       COALESCE(to_char(l.fecha_pago, 'YYYY-MM-DD'), ''),
 		       COALESCE(to_char(l.reabierto_en, 'YYYY-MM-DD"T"HH24:MI:SSOF'), ''),
 		       COALESCE(l.reapertura_motivo, ''),
 		       -- La aprobación (mig 0123). Los nombres salen de tres LEFT JOIN y no de una
@@ -216,7 +260,7 @@ func (r *pgRepository) ListarLotes(ctx context.Context, empresaID string) ([]Lot
 		LEFT JOIN usuario ud ON ud.id = l.devuelto_por
 		WHERE l.empresa_id = $1::uuid
 		GROUP BY l.id, l.numero, l.fecha_corte, l.estado, l.creado_en, l.empresa_id,
-		         l.cerrado_en, l.reabierto_en, l.reapertura_motivo,
+		         l.cerrado_en, l.fecha_pago, l.reabierto_en, l.reapertura_motivo,
 		         l.enviado_aprobacion_en, ue.nombre, l.aprobado_en, ua.nombre,
 		         l.devuelto_en, ud.nombre, l.devolucion_motivo
 		ORDER BY l.creado_en DESC`
@@ -230,7 +274,7 @@ func (r *pgRepository) ListarLotes(ctx context.Context, empresaID string) ([]Lot
 		var l LotePago
 		if err := rows.Scan(&l.ID, &l.Numero, &l.FechaCorte, &l.Estado, &l.Cantidad, &l.TotalCRC, &l.CreadoEn,
 			&l.Pagadas, &l.Rebotadas, &l.Pendientes,
-			&l.CerradoEn, &l.ReabiertoEn, &l.ReaperturaMotivo,
+			&l.CerradoEn, &l.FechaPago, &l.ReabiertoEn, &l.ReaperturaMotivo,
 			&l.EnviadoAprobacionEn, &l.EnviadoAprobacionPor,
 			&l.AprobadoEn, &l.AprobadoPor,
 			&l.DevueltoEn, &l.DevueltoPor, &l.DevolucionMotivo,
@@ -321,7 +365,12 @@ func (r *pgRepository) pagosPorRemesa(ctx context.Context, empresaID, loteID str
 		       -- todo comisiones cuando la mitad es planilla, que es justo lo que se quiere evitar.
 		       CASE WHEN COUNT(DISTINCT ` + codigoPagoSQL + `) = 1
 		            THEN MIN(` + codigoPagoSQL + `) ELSE '' END,
-		       p.id::text
+		       p.id::text,
+		       -- Los consecutivos de TODAS las facturas que cubre la transferencia (8-dic-2026):
+		       -- de acá salen los «FC000671 FC000672 +6» que el proveedor reconoce. Ordenados para
+		       -- que el mismo corte baje siempre igual; si no, dos bajadas del mismo archivo
+		       -- difieren y nadie sabe cuál subió al banco.
+		       array_remove(array_agg(DISTINCT COALESCE(d.consecutivo, '')), '')
 		FROM remesa_pago r
 		JOIN proveedor p ON p.id = r.proveedor_id
 		JOIN documento_cxp d ON d.remesa_id = r.id AND NOT d.bloqueado_para_pago
@@ -341,7 +390,7 @@ func (r *pgRepository) pagosPorRemesa(ctx context.Context, empresaID, loteID str
 		var pr PagoRow
 		var numero int
 		if err := rows.Scan(&pr.Cedula, &pr.Nombre, &pr.IBAN, &pr.Moneda, &pr.MontoNeto,
-			&pr.Descripcion, &numero, &pr.CodigoPago, &pr.ProveedorID); err != nil {
+			&pr.Descripcion, &numero, &pr.CodigoPago, &pr.ProveedorID, &pr.Consecutivos); err != nil {
 			return nil, fmt.Errorf("cxp: scan pago por remesa: %w", err)
 		}
 		// La referencia legible reemplaza al «FC 000487» de una factura suelta: acá no hay UNA
@@ -410,11 +459,16 @@ func (r *pgRepository) LoteDeDocumentoEstaCerrado(ctx context.Context, empresaID
 // El estado va en el WHERE para que cerrar dos veces no pise la fecha ni el autor del cierre
 // bueno. Devuelve 0 filas si el lote ya estaba cerrado o no existe, y el servicio distingue cuál
 // de las dos cosas fue.
-func (r *pgRepository) CerrarLote(ctx context.Context, empresaID, loteID, usuarioID string) (int64, error) {
+func (r *pgRepository) CerrarLote(ctx context.Context, empresaID, loteID, usuarioID, fechaPago string) (int64, error) {
+	// `fecha_pago` es el día en que el banco DEBITÓ, y la confirma quien cierra; `cerrado_en` es
+	// cuándo se registró el cierre. Casi nunca son el mismo día —el banco aplica el viernes y
+	// alguien cierra el lunes—, y confundirlas mete dos o tres días de error en cada factura.
 	tag, err := r.pool.Exec(ctx, `
-		UPDATE lote_pago SET estado = 'CERRADO', cerrado_por = $3::uuid, cerrado_en = now()
+		UPDATE lote_pago
+		SET estado = 'CERRADO', cerrado_por = $3::uuid, cerrado_en = now(),
+		    fecha_pago = NULLIF($4, '')::date
 		WHERE empresa_id = $1::uuid AND id = $2::uuid AND estado = 'ABIERTO'`,
-		empresaID, loteID, usuarioID)
+		empresaID, loteID, usuarioID, fechaPago)
 	if err != nil {
 		return 0, fmt.Errorf("cxp: cerrar lote: %w", err)
 	}
@@ -426,14 +480,190 @@ func (r *pgRepository) CerrarLote(ctx context.Context, empresaID, loteID, usuari
 // NO se borra `cerrado_en` ni `cerrado_por`: que el lote estuvo cerrado alguna vez es parte de lo
 // que hay que poder reconstruir. Lo que el lote informa después de esto es «se cerró el día X y se
 // reabrió el día Y porque Z».
+//
+// `fecha_pago` SÍ se borra, y es la diferencia (mig 0128): las otras dos cuentan lo que pasó, pero
+// esa AFIRMA que el banco debitó tal día. Si el corte se reabre es porque algo de ese pago estaba
+// mal, y dejarla puesta haría que la Recepción siguiera diciéndole a un proveedor «se le pagó el
+// 15» mientras el corte vuelve a armarse. La huella del cierre anterior queda en la auditoría.
 func (r *pgRepository) ReabrirLote(ctx context.Context, empresaID, loteID, usuarioID, motivo string) (int64, error) {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE lote_pago
-		SET estado = 'ABIERTO', reabierto_por = $3::uuid, reabierto_en = now(), reapertura_motivo = $4
+		SET estado = 'ABIERTO', reabierto_por = $3::uuid, reabierto_en = now(), reapertura_motivo = $4,
+		    fecha_pago = NULL
 		WHERE empresa_id = $1::uuid AND id = $2::uuid AND estado = 'CERRADO'`,
 		empresaID, loteID, usuarioID, motivo)
 	if err != nil {
 		return 0, fmt.Errorf("cxp: reabrir lote: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// DescartarLote bota un corte abierto y suelta sus facturas (mig 0129).
+//
+// LAS DOS ESCRITURAS VAN EN UNA TRANSACCIÓN, y es la razón de que esto no sea un Exec suelto: si
+// se soltaran las facturas y después fallara el UPDATE del corte, quedaría un corte ABIERTO sin
+// una sola factura adentro —y nadie sabría si se botó o si se armó vacío—. Al revés es peor: un
+// corte DESCARTADO con las facturas todavía amarradas las deja fuera de la bandeja para siempre.
+//
+// El `estado = 'ABIERTO'` del WHERE es la guarda de verdad: el servicio ya miró el estado, pero
+// entre esa consulta y este UPDATE alguien pudo mandar el corte a aprobación. Devuelve 0 y el
+// servicio lo traduce.
+func (r *pgRepository) DescartarLote(ctx context.Context, empresaID, loteID, usuarioID, motivo string) (int64, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: descartar lote: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE lote_pago
+		   SET estado = 'DESCARTADO', descartado_por = $3::uuid, descartado_en = now(),
+		       descarte_motivo = $4
+		 WHERE empresa_id = $1::uuid AND id = $2::uuid AND estado = 'ABIERTO'`,
+		empresaID, loteID, usuarioID, motivo)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: descartar lote: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, nil
+	}
+
+	// Las facturas vuelven enteras: se suelta el lote y nada más. No se les toca el estado —siguen
+	// en PROGRAMADO— ni se les escribe la huella de exclusión, que cuenta otra historia.
+	if _, err := tx.Exec(ctx, `
+		UPDATE documento_cxp
+		   SET lote_id = NULL, actualizado_en = now()
+		 WHERE empresa_id = $1::uuid AND lote_id = $2::uuid`,
+		empresaID, loteID); err != nil {
+		return 0, fmt.Errorf("cxp: soltar las facturas del corte descartado: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("cxp: descartar lote: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// AgregarAlLote suma facturas a un corte ABIERTO (7-dic-2026).
+//
+// Reusa la MISMA guarda con que nace el corte —`estado = 'PROGRAMADO' AND lote_id IS NULL`—, y por
+// eso agregar no le puede robar una factura a otro corte, ni siquiera a uno cerrado. Lo que no
+// califica simplemente no entra, y el servicio compara cuántas pidió contra cuántas entraron.
+//
+// `estado = 'ABIERTO'` del lote va en el mismo WHERE con un EXISTS: leer el estado antes y escribir
+// después deja la ventana por la que alguien manda el corte a aprobación justo en el medio.
+func (r *pgRepository) AgregarAlLote(ctx context.Context, empresaID, loteID string, ids []string) (int64, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: agregar facturas al corte: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE documento_cxp d
+		   SET lote_id = $3::uuid, actualizado_en = now()
+		 WHERE d.empresa_id = $1::uuid AND d.id = ANY($2::uuid[])
+		   AND d.estado = 'PROGRAMADO' AND d.lote_id IS NULL
+		   AND EXISTS (SELECT 1 FROM lote_pago l
+		                WHERE l.id = $3::uuid AND l.empresa_id = $1::uuid AND l.estado = 'ABIERTO')`,
+		empresaID, ids, loteID)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: agregar facturas al corte: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, nil
+	}
+	// LAS REMESAS VAN EN LA MISMA TRANSACCIÓN: una factura agregada sin remesa no sale en la macro,
+	// y el corte diría que la paga mientras el banco no la paga. Ver `regenerarRemesas`.
+	if err := regenerarSiEsPorProveedor(ctx, tx, empresaID, loteID); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("cxp: agregar facturas al corte: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// regenerarSiEsPorProveedor rehace las remesas solo cuando el corte se paga agrupado. En el modo
+// FACTURA no hay remesas que rehacer: cada factura es su propia transferencia.
+func regenerarSiEsPorProveedor(ctx context.Context, tx pgx.Tx, empresaID, loteID string) error {
+	var modo string
+	if err := tx.QueryRow(ctx,
+		`SELECT modo_pago FROM lote_pago WHERE empresa_id = $1::uuid AND id = $2::uuid`,
+		empresaID, loteID).Scan(&modo); err != nil {
+		return fmt.Errorf("cxp: modo de pago del corte: %w", err)
+	}
+	if modo != ModoProveedor {
+		return nil
+	}
+	return regenerarRemesas(ctx, tx, empresaID, loteID)
+}
+
+// QuitarDelLote saca una factura de un corte ABIERTO, sin la huella de exclusión.
+//
+// La huella `excluido_lote_*` significa «la gerencia me sacó de un corte» y alimenta un informe de
+// control; escribirla cuando tesorería ordena su propio borrador lo llenaría de hechos que no
+// ocurrieron. La factura se queda en PROGRAMADO, lista para el próximo corte.
+func (r *pgRepository) QuitarDelLote(ctx context.Context, empresaID, loteID, documentoID string) (int64, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: quitar la factura del corte: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE documento_cxp d
+		   SET lote_id = NULL, remesa_id = NULL, actualizado_en = now()
+		 WHERE d.empresa_id = $1::uuid AND d.lote_id = $2::uuid AND d.id = $3::uuid
+		   AND EXISTS (SELECT 1 FROM lote_pago l
+		                WHERE l.id = $2::uuid AND l.empresa_id = $1::uuid AND l.estado = 'ABIERTO')`,
+		empresaID, loteID, documentoID)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: quitar la factura del corte: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, nil
+	}
+	// Sin esto la remesa del proveedor seguiría sumando la factura que acaba de salir, y el banco
+	// debitaría de más. Ver `regenerarRemesas`.
+	if err := regenerarSiEsPorProveedor(ctx, tx, empresaID, loteID); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("cxp: quitar la factura del corte: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// CambiarFechaDeCorte mueve la fecha del corte Y REPROGRAMA SUS FACTURAS, en una transacción.
+//
+// Las dos cosas van juntas porque son el mismo hecho: la fecha del corte es la fecha en que se
+// paga. Cambiar solo la del lote dejaría el papel diciendo «corte del 11» con las facturas
+// programadas para el 4 —y la Recepción le contaría al proveedor la vieja—.
+func (r *pgRepository) CambiarFechaDeCorte(ctx context.Context, empresaID, loteID, fecha string) (int64, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: cambiar la fecha del corte: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE lote_pago SET fecha_corte = $3::date
+		 WHERE empresa_id = $1::uuid AND id = $2::uuid AND estado = 'ABIERTO'`,
+		empresaID, loteID, fecha)
+	if err != nil {
+		return 0, fmt.Errorf("cxp: cambiar la fecha del corte: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, nil
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE documento_cxp SET fecha_pago_programada = $3::date, actualizado_en = now()
+		 WHERE empresa_id = $1::uuid AND lote_id = $2::uuid`,
+		empresaID, loteID, fecha); err != nil {
+		return 0, fmt.Errorf("cxp: reprogramar las facturas del corte: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("cxp: cambiar la fecha del corte: %w", err)
 	}
 	return tag.RowsAffected(), nil
 }

@@ -76,19 +76,9 @@ export function tonoRespaldo(t: RespaldoTipo | undefined): BadgeTone {
   return "neutral";
 }
 
-/** Los meses, para el selector de ancla de las que no son mensuales. */
-export const MESES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre",
-];
-
-/** Etiqueta legible de un período AAAA-MM («2026-09» → «Setiembre 2026»). */
-export function etiquetaPeriodo(periodo: string): string {
-  const [a, m] = periodo.split("-");
-  const i = Number(m) - 1;
-  if (!a || i < 0 || i > 11) return periodo;
-  return `${MESES[i]} ${a}`;
-}
+// LOS MESES Y LA ETIQUETA DE PERÍODO NO VIVEN ACÁ (30-nov-2026). Estaban las dos: una copia del
+// arreglo de nombres —que llegó a decir «Setiembre» mientras otras pantallas decían «Septiembre»—
+// y un segundo `etiquetaPeriodo` idéntico al de `lib/format`. Se piden de `@/lib/format`.
 
 /** Corre un período N meses (positivo o negativo), para las flechas de navegación del mes. */
 export function correrPeriodo(periodo: string, meses: number): string {

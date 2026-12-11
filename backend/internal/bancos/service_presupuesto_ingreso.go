@@ -265,6 +265,34 @@ func (s *Service) PropuestaDeMeta(ctx context.Context, empresaID, desde, hasta s
 	return base, nil
 }
 
+// PropuestaDeMetasPorBase arma la meta desde las estadísticas del histórico CARGADO.
+//
+// A diferencia de PropuestaDeMeta —que mira el mismo mes del año anterior y por eso no sirve en
+// dos de las tres empresas— esta funciona desde el primer mes cargado. El porqué, las bases y lo
+// que midió la decisión están en propuesta_meta.go.
+//
+// REUSA LAS MISMAS CONSULTAS QUE «ANÁLISIS Y TENDENCIAS» (SaludMeses y SeriePorPartida) para que
+// las dos pantallas no puedan discrepar sobre lo que pasó. La única diferencia es cuáles meses
+// alimentan la estadística, y está documentada.
+func (s *Service) PropuestaDeMetasPorBase(ctx context.Context, empresaID, desde, hasta, base, ajustePct string) (PropuestaDeMetas, error) {
+	if !BaseDeMetaValida(base) {
+		return PropuestaDeMetas{}, ErrBaseDeMetaInvalida
+	}
+	// UN MES A MEDIO CLASIFICAR NO ENTRA EN LA BASE. Si entrara, su ingreso saldría más bajo de lo
+	// real y arrastraría la base hacia abajo: la meta quedaría más floja de lo que corresponde y
+	// nadie lo notaría, porque un número más bajo se cumple. Quién queda adentro lo decide
+	// ConstruirPropuestaDeMetas, que es pura; acá solo se traen los datos.
+	salud, err := s.repo.SaludMeses(ctx, empresaID, desde, hasta)
+	if err != nil {
+		return PropuestaDeMetas{}, err
+	}
+	partidas, err := s.repo.SeriePorPartida(ctx, empresaID, desde, hasta, VentanaDeDias{})
+	if err != nil {
+		return PropuestaDeMetas{}, err
+	}
+	return ConstruirPropuestaDeMetas(partidas, salud, desde, hasta, base, FactorDeAjuste(ajustePct))
+}
+
 // unAnioAtras corre un período YYYY-MM doce meses hacia atrás.
 func unAnioAtras(periodo string) string {
 	if len(periodo) < 4 {
@@ -299,8 +327,20 @@ func (s *Service) Outlook(ctx context.Context, empresaID string, anio int) (Outl
 	if err != nil {
 		return OutlookAnual{}, err
 	}
+	// La salud de clasificación de los doce meses, con la MISMA consulta que usan el análisis de
+	// partidas y la meta de las proyecciones. Un mes cargado pero a medio clasificar entra al
+	// ritmo con su ingreso medido por debajo, igual que el mes vacío lo hundía, solo que sin que
+	// se vea: acá se mide para que el outlook pueda decirlo.
+	salud, err := s.repo.SaludMeses(ctx, empresaID, fmt.Sprintf("%04d-01", anio), fmt.Sprintf("%04d-12", anio))
+	if err != nil {
+		return OutlookAnual{}, err
+	}
+	porPeriodo := make(map[string]SaludMes, len(salud))
+	for _, sm := range salud {
+		porPeriodo[sm.Periodo] = sm
+	}
 	// time.Now() directo y no un reloj inyectado: TODO el criterio del outlook vive en
 	// ConstruirOutlook, que es pura y se prueba con la fecha fijada. Acá no queda nada que un
 	// reloj falso pudiera ejercitar.
-	return ConstruirOutlook(time.Now().UTC(), anio, reales, metas), nil
+	return ConstruirOutlook(time.Now().UTC(), anio, reales, metas, porPeriodo), nil
 }

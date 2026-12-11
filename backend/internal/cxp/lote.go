@@ -90,7 +90,11 @@ type LotePago struct {
 	// El corte (mig 0104). Vacíos mientras el lote siga ABIERTO, que es como están los 39 que ya
 	// existen. `ReaperturaMotivo` guarda la ÚLTIMA reapertura; la historia completa está en la
 	// bitácora.
-	CerradoEn        string `json:"cerrado_en,omitempty"`
+	CerradoEn string `json:"cerrado_en,omitempty"`
+	// FechaPago: el día en que el banco DEBITÓ el corte, confirmado al cerrarlo (mig 0128).
+	// Distinta de `CerradoEn` —cuándo se registró el cierre— y de `FechaCorte` —para cuándo se
+	// programó—. Vacía mientras el lote siga abierto.
+	FechaPago        string `json:"fecha_pago,omitempty"`
 	ReabiertoEn      string `json:"reabierto_en,omitempty"`
 	ReaperturaMotivo string `json:"reapertura_motivo,omitempty"`
 	// La aprobación (mig 0123). Van con el NOMBRE de quien hizo cada paso y no solo la fecha: un

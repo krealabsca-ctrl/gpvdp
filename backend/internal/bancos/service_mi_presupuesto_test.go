@@ -30,7 +30,7 @@ func TestMiPresupuestoSinAlcanceNoDevuelveNada(t *testing.T) {
 	}
 	svc := NewService(repo, nil, zap.NewNop(), false)
 
-	mp, err := svc.MiPresupuestoDeArea(context.Background(), "e1", "u-sin-areas", "2026-10", "2026-10", "")
+	mp, err := svc.MiPresupuestoDeArea(context.Background(), "e1", "u-sin-areas", "2026-10", "2026-10")
 	if !errors.Is(err, ErrSinAlcanceDePresupuesto) {
 		t.Fatalf("err = %v; se esperaba ErrSinAlcanceDePresupuesto. Con la guarda rota, esta "+
 			"llamada devuelve el gasto de TODA la empresa", err)

@@ -54,10 +54,10 @@ func TestLeerContratosDelArchivoReal(t *testing.T) {
 
 	t.Run("contrato mensual con débito automático", func(t *testing.T) {
 		f := porNumero["CD-0000000561"]
-		if f.Cliente != "RONALD GERARDO ESQUIVEL ALVARADO" {
+		if f.Cliente != "ANDRES FELIPE MORA CESPEDES" {
 			t.Errorf("cliente = %q", f.Cliente)
 		}
-		if f.Documento != "602310132" {
+		if f.Documento != "601230456" {
 			t.Errorf("documento = %q", f.Documento)
 		}
 		if !f.Cuota.Equal(decimal.RequireFromString("5600")) {
@@ -79,7 +79,7 @@ func TestLeerContratosDelArchivoReal(t *testing.T) {
 			t.Errorf("tarjeta vence = %q, se esperaba 2028-10-31", f.TarjetaVence)
 		}
 		// Los dos teléfonos del origen se juntan sin perder ninguno.
-		if f.Telefonos != "2212-2000 / 88558008" {
+		if f.Telefonos != "2100-1000 / 80010001" {
 			t.Errorf("teléfonos = %q", f.Telefonos)
 		}
 		if f.EnCuarentena() {

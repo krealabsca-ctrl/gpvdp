@@ -52,34 +52,51 @@ func poolRolBase(t *testing.T) (*pgxpool.Pool, context.Context) {
 		dsn = "postgres://gpvdp:localdev@127.0.0.1:5432/gpvdp?sslmode=disable"
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dsn)
+	admin, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Skipf("sin base de datos (%v)", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
+	if err := admin.Ping(ctx); err != nil {
+		admin.Close()
 		t.Skipf("sin base de datos (%v)", err)
 	}
 	esquema := fmt.Sprintf("prueba_rol_%d", time.Now().UnixNano())
-	if _, err := pool.Exec(ctx, "CREATE SCHEMA "+esquema); err != nil {
-		pool.Close()
+	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+esquema); err != nil {
+		admin.Close()
 		t.Fatalf("crear esquema: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DROP SCHEMA "+esquema+" CASCADE")
-		pool.Close()
+		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+esquema+" CASCADE")
+		admin.Close()
 	})
-	if _, err := pool.Exec(ctx, "SET search_path TO "+esquema); err != nil {
-		t.Fatalf("search_path: %v", err)
+
+	// El pool reparte varias conexiones y el search_path es POR CONEXIÓN: una consulta que cayera en
+	// otra conexión no encontraría la tabla. Se fija en la configuración del pool, que viaja en el
+	// paquete de arranque de CADA conexión que abra.
+	//
+	// ANTES SE HACÍA CON `ALTER ROLE CURRENT_USER SET search_path`, y eso fue la causa del flake de
+	// la batería completa (medido el 25-nov-2026). Ese ALTER no es del pool ni de la prueba: es un
+	// DEFAULT DEL ROL, guardado en el catálogo del motor y aplicado a toda conexión nueva de ese
+	// usuario, en cualquier base y desde cualquier proceso. `go test ./...` corre los paquetes en
+	// PARALELO, así que mientras estas tres pruebas corrían, cualquier otro paquete que abriera un
+	// pool sin fijar su propio search_path quedaba apuntando a este esquema temporal. Lo que se veía
+	// era `internal/sistema` fallando con «relation "movimiento_bancario" does not exist» y
+	// «relation "pg_stat_statements" does not exist»: tablas que sí existen, en un public que esa
+	// conexión ya no estaba mirando.
+	//
+	// El paquete de arranque gana sobre el default del rol, así que este pool queda igual de fijo
+	// que antes —el problema que el ALTER resolvía sigue resuelto— y sin tocar nada de nadie.
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatalf("dsn: %v", err)
 	}
-	// El pool reparte varias conexiones y el search_path es por conexión: fijarlo en la base de
-	// datos evita que una consulta caiga en otra conexión y no encuentre la tabla.
-	if _, err := pool.Exec(ctx, "ALTER ROLE CURRENT_USER SET search_path TO "+esquema); err != nil {
-		t.Fatalf("fijar search_path: %v", err)
+	cfg.ConnConfig.RuntimeParams["search_path"] = esquema
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("pool: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "ALTER ROLE CURRENT_USER RESET search_path")
-	})
+	t.Cleanup(pool.Close)
+
 	if _, err := pool.Exec(ctx, rolComoLaDeja0067); err != nil {
 		t.Fatalf("crear rol: %v", err)
 	}

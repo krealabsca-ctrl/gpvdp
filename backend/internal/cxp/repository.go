@@ -160,8 +160,14 @@ type Repository interface {
 	// El corte del lote (mig 0104). Cerrar y reabrir devuelven cuántas filas movieron: 0 significa
 	// «no existe» o «ya estaba así», y los dos `...EstaCerrado` existen para distinguirlas y poder
 	// decir cuál de las dos fue.
-	CerrarLote(ctx context.Context, empresaID, loteID, usuarioID string) (int64, error)
+	CerrarLote(ctx context.Context, empresaID, loteID, usuarioID, fechaPago string) (int64, error)
 	ReabrirLote(ctx context.Context, empresaID, loteID, usuarioID, motivo string) (int64, error)
+	// DescartarLote bota un corte ABIERTO y suelta sus facturas, en una sola transacción (mig 0129).
+	DescartarLote(ctx context.Context, empresaID, loteID, usuarioID, motivo string) (int64, error)
+	// Trabajar el borrador (7-dic-2026): los tres exigen el corte ABIERTO en su propio WHERE.
+	AgregarAlLote(ctx context.Context, empresaID, loteID string, ids []string) (int64, error)
+	QuitarDelLote(ctx context.Context, empresaID, loteID, documentoID string) (int64, error)
+	CambiarFechaDeCorte(ctx context.Context, empresaID, loteID, fecha string) (int64, error)
 	LoteEstaCerrado(ctx context.Context, empresaID, loteID string) (existe, cerrado bool, err error)
 	LoteDeDocumentoEstaCerrado(ctx context.Context, empresaID, id string) (bool, error)
 
@@ -178,6 +184,9 @@ type Repository interface {
 	DevolverLote(ctx context.Context, empresaID, loteID, usuarioID, motivo string) (int64, error)
 	ExcluirDelLote(ctx context.Context, empresaID, loteID, documentoID, usuarioID, motivo string) (int64, error)
 	ExcluidasDelLote(ctx context.Context, empresaID, loteID string) ([]FacturaExcluida, error)
+	// QuienesApruebanCortes: a quién avisarle que hay un corte esperando (7-dic-2026). Sale del
+	// PERMISO `cxp.aprobar_lote`, no de una lista de correos que se desactualiza sola.
+	QuienesApruebanCortes(ctx context.Context, empresaID string) ([]UsuarioRef, error)
 
 	// El arqueo de excepción (hallazgo 3.1): lo declarado pagado que el banco nunca debitó, y la
 	// columna inversa. `soloLote` vacío = todas.

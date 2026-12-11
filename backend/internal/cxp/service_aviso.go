@@ -55,6 +55,13 @@ func (s *Service) AvisoDeLote(ctx context.Context, empresaID, loteID string) (Av
 			{Rol: RolSolicitado}, {Rol: RolRevisado}, {Rol: RolAprobado}, {Rol: RolPagado},
 		}
 	}
+	// La fecha CONFIRMADA al cerrar manda sobre la que se deriva del evento de cierre (mig 0128):
+	// el evento dice cuándo se registró el cierre y la columna dice cuándo debitó el banco, que
+	// casi nunca es el mismo día. Sin esto, el papel de respaldo y la pantalla de Recepción
+	// informarían fechas distintas del mismo pago.
+	if lote.FechaPago != "" {
+		fechaPago = lote.FechaPago
+	}
 	return Aviso{
 		LoteID:     lote.ID,
 		LoteNumero: lote.Numero,

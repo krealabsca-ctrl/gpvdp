@@ -32,21 +32,26 @@ var Catalogo = []PermisoDef{
 	{"bancos.ver", "Bancos", "Entrar a Bancos (catálogos)", "Leer cuentas, conceptos, clasificaciones y el estado del período. NO alcanza para ver movimientos ni cifras: cada pantalla pide su propio permiso", false},
 	{"bancos.ver_clasificar", "Bancos", "Ver la bandeja de clasificación", "Movimientos, reglas, patrones y traslados propuestos (lectura)", false},
 	{"bancos.ver_dashboard", "Bancos", "Ver el dashboard y el cuadre", "KPIs del período, cuadre, serie mensual, calendario y resumen por cuenta", false},
-	{"bancos.ver_analisis", "Bancos", "Ver análisis y tendencias", "Cada partida contra su propia historia", false},
-	{"bancos.ver_control", "Bancos", "Ver control y presupuesto", "Gasto por departamento y sede contra el presupuesto", false},
-	{"bancos.ver_proyecciones", "Bancos", "Ver proyecciones", "Escenarios de cierre de mes", false},
-	{"bancos.ver_tc", "Bancos", "Ver tipo de cambio", "Estado del TC del mes y última sincronización", false},
-	{"bancos.ver_saldos", "Bancos", "Ver saldos diarios", "Saldo por cuenta y día y el checklist de carga (tesorería)", false},
-	{"bancos.ver_conciliacion", "Bancos", "Ver actas de conciliación", "El acta mensual de cada cuenta y sus partidas en tránsito", false},
+	{"bancos.ver_analisis", "Reportes", "Ver análisis y tendencias", "Cada partida contra su propia historia", false},
+	{"bancos.ver_control", "Presupuestos", "Ver control y presupuesto", "Gasto por departamento y sede contra el presupuesto", false},
+	{"bancos.ver_proyecciones", "Presupuestos", "Ver proyecciones", "Escenarios de cierre de mes", false},
+	// Gerencias y umbrales (mig 0130). Son dos permisos y no uno: armar el organigrama es trabajo
+	// de administración, mientras que fijar a partir de qué porcentaje se da por excedida un área
+	// es una decisión de Finanzas o del GG sobre toda la empresa.
+	{"bancos.gerencias", "Presupuestos", "Administrar gerencias", "Crear gerencias y decidir qué departamentos suben a cada una", false},
+	{"bancos.politica_presupuesto", "Presupuestos", "Fijar los umbrales del presupuesto", "A partir de qué porcentaje se avisa y a partir de cuál se da por excedida un área", false},
+	{"bancos.ver_tc", "Tesorería", "Ver tipo de cambio", "Estado del TC del mes y última sincronización", false},
+	{"bancos.ver_saldos", "Tesorería", "Ver saldos diarios", "Saldo por cuenta y día y el checklist de carga (tesorería)", false},
+	{"bancos.ver_conciliacion", "Tesorería", "Ver actas de conciliación", "El acta mensual de cada cuenta y sus partidas en tránsito", false},
 	// Consulta por SEGMENTO. No entra en LecturaBancosCompleta a propósito: no es una pantalla más
 	// del módulo, es la única pantalla de los roles que no tienen el módulo. El permiso dice qué
 	// pantalla; el alcance (rol × clasificación, mig 0077) dice cuáles filas.
 	{"bancos.ver_mi_segmento", "Bancos", "Consultar mi segmento de bancos", "Ver SOLO los créditos de las partidas asignadas al rol, y avisar cuando alguno quedó mal segmentado. No abre ninguna otra pantalla de Bancos", false},
 	// Alcance por USUARIO (mig 0124), no por rol: lo pidió así el Director Financiero. El permiso
 	// solo no abre nada — sin filas en `departamento_validador` la pantalla no muestra una línea.
-	{"bancos.ver_mi_presupuesto", "Bancos", "Ver el presupuesto de mi área", "El gasto del mes contra el presupuesto, SOLO de las áreas donde la persona está declarada como responsable. No da acceso a Bancos ni a los movimientos.", false},
+	{"bancos.ver_mi_presupuesto", "Presupuestos", "Ver el presupuesto de mi área", "El gasto del mes contra el presupuesto, SOLO de las áreas donde la persona está declarada como responsable. No da acceso a Bancos ni a los movimientos.", false},
 	// Separado del de gasto: «en algunos casos aplica solo para gastos, en otras ingresos también».
-	{"bancos.ver_mi_ingreso", "Bancos", "Ver el ingreso de mis partidas", "Lo que entró en las partidas de ingreso asignadas a la persona, contra la meta. No da acceso a Bancos ni a los movimientos.", false},
+	{"bancos.ver_mi_ingreso", "Presupuestos", "Ver el ingreso de mis partidas", "Lo que entró en las partidas de ingreso asignadas a la persona, contra la meta. No da acceso a Bancos ni a los movimientos.", false},
 	{"bancos.importar", "Bancos", "Importar estados de cuenta", "Subir, previsualizar y confirmar archivos del banco", false},
 	// Revertir una CARGA entera (mig 0085). Aparte de `bancos.importar` a propósito: importar es el
 	// trabajo diario de la auxiliar, sacar millones de los libros no lo es. Decisión del Director
@@ -240,6 +245,12 @@ var Catalogo = []PermisoDef{
 	{"conta.periodos", "Contabilidad", "Cerrar y reabrir períodos", "Cerrar el libro de un mes para que no entren más asientos, reabrirlo con un motivo registrado y cargar los saldos iniciales", true},
 	// Administración
 	{"admin.roles", "Administración", "Roles y permisos", "Configurar esta matriz y asignar roles a usuarios", true},
+	// La identidad visual de la empresa. NO es crítico: cambiar un color o un logotipo no da
+	// acceso a ninguna cifra y se deshace en un clic. Vivía bajo `bancos.ajustes`, que es el
+	// permiso de los parámetros de conciliación; la marca se ve en todas las pantallas y no tiene
+	// nada que ver con Bancos. Va acá además de en la migración 0127 porque `EnsureDefaults` no
+	// reparte permisos nuevos a una empresa que ya tiene su matriz configurada.
+	{"admin.marca", "Administración", "Marca de la empresa", "Cambiar el color y el logotipo con que se ve el sistema para esta empresa", false},
 	{"admin.plantillas", "Administración", "Plantillas de notificaciones", "Editar el texto de los correos que el sistema envía (comprobante al proveedor, boleta de pago, vacaciones)", false},
 	// El SERVIDOR desde el que sale cada correo, al lado de quien decide el TEXTO de esos correos:
 	// es la misma responsabilidad —la voz de la empresa hacia afuera— y hoy la tiene el Director

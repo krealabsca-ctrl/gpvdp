@@ -23,17 +23,12 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { DondeSeRegistra } from "@/features/rrhh/components/DondeSeRegistra";
-import { formatMoneda, partesPeriodo, toNumber } from "@/lib/format";
+import { formatMoneda, MESES, partesPeriodo, toNumber } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { usePeriodoActivo } from "@/app/PeriodoProvider";
 import { useChartColors } from "@/features/bancos/components/chartColors";
 import { useDashboardRRHH } from "@/features/rrhh/hooks";
 import type { DashboardAlerta, DashboardMes, DashboardPaso, DashboardRRHH } from "@/api/rrhh";
-
-const MESES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-];
 
 /** Nombre del mes (1-12) sin depender del índice: TS estricto no confía en el arreglo. */
 function nombreMes(mes: number): string {

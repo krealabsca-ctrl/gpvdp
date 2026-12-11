@@ -52,6 +52,7 @@ import {
   etiquetaPeriodo,
   formatMoneda,
   formatMonto,
+  MESES as NOMBRE_MES,
   partesPeriodo,
   toNumber,
 } from "@/lib/format";
@@ -150,11 +151,6 @@ function desvioDe(p: TendenciaPartida, base: BaseComparacion): string {
 function diferencia(p: TendenciaPartida, base: BaseComparacion): number {
   return toNumber(p.ultimo) - toNumber(referenciaDe(p, base));
 }
-
-const NOMBRE_MES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre",
-];
 
 /** Cómo se dice cada grado de recurrencia en pantalla. */
 const RECURRENCIA: Record<string, { label: string; tono: "neutral" | "accent" | "pendiente" }> = {
