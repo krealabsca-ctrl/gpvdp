@@ -155,8 +155,13 @@ export const queryKeys = {
     calendario: (empresaId: string, periodo: string) =>
       ["bancos", "dashboard", empresaId, "calendario", periodo] as const,
     /** Control presupuestario: comparte prefijo con dashboard para invalidarse junto. */
-    control: (empresaId: string, desde: string, hasta: string, agruparPor: string, umbral: string) =>
-      ["bancos", "dashboard", empresaId, "control", desde, hasta, agruparPor, umbral] as const,
+    control: (empresaId: string, desde: string, hasta: string, agruparPor: string) =>
+      ["bancos", "dashboard", empresaId, "control", desde, hasta, agruparPor] as const,
+    /** El catálogo de gerencias y los umbrales de la empresa (mig 0130). */
+    gerencias: (empresaId: string, soloActivas: boolean) =>
+      ["bancos", "gerencias", empresaId, soloActivas] as const,
+    politicaPresupuesto: (empresaId: string) =>
+      ["bancos", "politica-presupuesto", empresaId] as const,
     partidasDimension: (empresaId: string, desde: string, hasta: string, agruparPor: string, id: string) =>
       ["bancos", "dashboard", empresaId, "control-partidas", desde, hasta, agruparPor, id] as const,
     presupuesto: (empresaId: string, desde: string, hasta: string) =>
@@ -406,6 +411,9 @@ export const queryKeys = {
 
     dashboard: (empresaId: string, anio: number, mes: number) =>
       ["rrhh", "dashboard", empresaId, anio, mes] as const,
+    /** Estudio de costo de planilla: el rango va en la clave, no la empresa sola. */
+    costoPlanilla: (empresaId: string, desde: string, hasta: string) =>
+      ["rrhh", "costo-planilla", empresaId, desde, hasta] as const,
     empleados: (empresaId: string, filtros?: unknown) =>
       ["rrhh", "empleados", empresaId, filtros ?? null] as const,
     /** Prefijo para invalidar TODOS los listados de empleados (cualquier filtro). */

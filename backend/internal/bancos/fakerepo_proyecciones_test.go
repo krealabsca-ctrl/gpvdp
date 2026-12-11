@@ -14,6 +14,9 @@ func (f *fakeRepo) SendasIngresosRango(context.Context, string, []string) ([]Sen
 func (f *fakeRepo) IngresosPorClasificacion(context.Context, string, string) ([]LineaIngreso, error) {
 	return nil, nil
 }
+func (f *fakeRepo) CreditoNoContadoDelMes(context.Context, string, string) (CreditoNoContado, error) {
+	return CreditoNoContado{}, nil
+}
 func (f *fakeRepo) GuardarEscenario(context.Context, string, EscenarioNuevo) (string, error) {
 	return "esc-1", nil
 }

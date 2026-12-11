@@ -40,7 +40,7 @@ import {
   type BadgeTone,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { aFechaHora, formatFechaHora, formatMonto } from "@/lib/format";
+import { aFechaHora, formatFecha, formatFechaHora, formatMonto } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { useReintentarRecepcion, useRecepciones } from "@/features/cxp/hooks";
 import { cxpApi, type EstadoRecepcion, type Recepcion } from "@/api/cxp";
@@ -314,6 +314,7 @@ export function RecepcionPage() {
                         <TH>Moneda</TH>
                         <TH className="text-right">Total comprobante</TH>
                         <TH className="text-right">Total impuesto</TH>
+                        <TH>Pago</TH>
                         <TH>Qué pasó</TH>
                         <TH>Archivos</TH>
                         <TH />
@@ -412,6 +413,74 @@ function Tarjeta({
   );
 }
 
+/**
+ * La columna «Pago»: si esa factura ya se pagó y cuándo (19-nov-2026).
+ *
+ * ── LA FECHA DEL CORTE NO ES LA DEL PAGO, Y SE DICE ──────────────────────────────────────────
+ *
+ * Lo único que el sistema guarda hoy es la fecha de CORTE del lote —para cuándo se programó—
+ * porque los lotes quedan abiertos y ningún documento llegó a conciliarse contra el movimiento
+ * del banco. Esta pantalla se usa para responderle a un proveedor que llama, así que la etiqueta
+ * dice «corte del 23/07» y no «pagada el 23/07»: un día de diferencia entre lo programado y lo
+ * debitado es normal, pero prometer una fecha que no es la del débito, no.
+ *
+ * Cuando se pagó por FUERA del lote (transferencia suelta, caja chica), esa fecha sí es real y
+ * entonces sí se rotula «pagada el».
+ */
+function CeldaPago({ pago }: { pago: Recepcion["pago"] }) {
+  // Las recepciones viejas, cacheadas antes de este cambio, no traen `pago`.
+  if (!pago) return <span className="text-content-muted">—</span>;
+
+  switch (pago.estado) {
+    case "SIN_DOCUMENTO":
+      // No es «pendiente»: nunca fue una cuenta por pagar.
+      return <span className="text-content-muted">no aplica</span>;
+
+    case "PAGADO":
+      return (
+        <>
+          <Badge tone="positivo">pagada</Badge>
+          {pago.fecha && (
+            <span className="mt-0.5 block text-content-muted">
+              {pago.fecha_es_del_corte ? "corte del " : "el "}
+              {formatFecha(pago.fecha)}
+              {pago.lote ? ` · lote ${pago.lote}` : ""}
+            </span>
+          )}
+          {pago.medio && (
+            <span className="block text-content-muted">{ETIQUETA_MEDIO[pago.medio] ?? pago.medio}</span>
+          )}
+        </>
+      );
+
+    case "PROGRAMADO":
+      return (
+        <>
+          <Badge tone="pendiente">programada</Badge>
+          {pago.fecha && (
+            <span className="mt-0.5 block text-content-muted">
+              corte del {formatFecha(pago.fecha)}
+              {pago.lote ? ` · lote ${pago.lote}` : ""}
+            </span>
+          )}
+        </>
+      );
+
+    case "ANULADO":
+      return <Badge tone="neutral">no se paga</Badge>;
+
+    default:
+      return <Badge tone="neutral">sin pagar</Badge>;
+  }
+}
+
+/** Cómo se dice cada medio de pago fuera del lote. */
+const ETIQUETA_MEDIO: Record<string, string> = {
+  TRANSFERENCIA: "por transferencia",
+  CAJA_CHICA: "por caja chica",
+  EFECTIVO: "en efectivo",
+};
+
 function Fila({
   r,
   onReintentar,
@@ -457,6 +526,10 @@ function Fila({
       <TD className="text-xs">{r.moneda || "—"}</TD>
       <TD className="text-right tabular-nums">{r.total ? formatMonto(r.total) : "—"}</TD>
       <TD className="text-right tabular-nums">{r.total_impuesto ? formatMonto(r.total_impuesto) : "—"}</TD>
+      {/* En qué terminó la factura: la pregunta que antes obligaba a buscarla en la Bandeja. */}
+      <TD className="whitespace-nowrap text-xs">
+        <CeldaPago pago={r.pago} />
+      </TD>
       <TD className="max-w-sm text-xs text-content">
         {/* El motivo tal como lo escribió el servidor: es lo que dice qué arreglar. */}
         {r.motivo || (r.estado === "PROCESADA" ? "entró sin problemas" : "—")}

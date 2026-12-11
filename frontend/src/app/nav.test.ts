@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   MODULES,
   migasDeRuta,
+  moduloActivo,
   paginaActiva,
   permisoDePagina,
   permisoDeRuta,
@@ -142,6 +143,81 @@ describe("auto-colapso de la sidebar", () => {
     for (const m of MODULES.filter((x) => x.disponible)) {
       for (const p of m.pages.filter((x) => x.anchoCompleto)) {
         expect(paginaActiva(p.to).page?.anchoCompleto, `«${p.to}» perdió su marca`).toBe(true);
+      }
+    }
+  });
+});
+
+/**
+ * A qué MÓDULO pertenece cada ruta (18-nov-2026).
+ *
+ * Esto decide qué sidebar se abre, y el 18-nov cambió su orden de resolución: ahora el REGISTRO
+ * manda y los prefijos (`/cxp`, `/cxc`, `/rrhh`) son el respaldo. El motivo es que
+ * `/cxp/departamentos` se administra en Catálogos —lo referencian 9 tablas de cuatro módulos—
+ * pero conserva su ruta para no romper enlaces guardados; con los prefijos primero, esa página
+ * abría la sidebar de CxP.
+ *
+ * Invertir ese orden rompe en silencio: la pantalla se ve igual, solo que con el menú equivocado
+ * al lado. De ahí estas pruebas.
+ */
+describe("moduloActivo", () => {
+  // EL CASO QUE MOTIVÓ EL CAMBIO: ruta con prefijo de CxP, módulo Catálogos.
+  it("lleva los departamentos a Catálogos aunque su ruta diga /cxp", () => {
+    expect(moduloActivo("/cxp/departamentos").id).toBe("catalogos");
+  });
+
+  // Y LO QUE NO PUEDE ROMPERSE: las rutas de DETALLE de CxP no están en el registro y tienen que
+  // seguir cayendo en CxP por prefijo. Sin el respaldo, irían a parar a Bancos.
+  it("las rutas de detalle de CxP siguen en CxP", () => {
+    expect(moduloActivo("/cxp/documentos/abc-123").id).toBe("cxp");
+    expect(moduloActivo("/cxp/proveedores").id).toBe("cxp");
+    expect(moduloActivo("/cxp/bandeja").id).toBe("cxp");
+  });
+
+  it("las de CxC y RRHH también", () => {
+    expect(moduloActivo("/cxc/contratos/xyz").id).toBe("cxc");
+    expect(moduloActivo("/rrhh/empleados/xyz").id).toBe("rrhh");
+  });
+
+  // EL REACOMODO: cada página movida abre el módulo donde ahora vive.
+  it("cada página movida abre su módulo nuevo", () => {
+    const esperado: Record<string, string> = {
+      "/saldos-diarios": "tesoreria",
+      "/conciliacion": "tesoreria",
+      "/mi-presupuesto": "presupuestos",
+      "/mi-ingreso": "presupuestos",
+      "/control": "presupuestos",
+      "/outlook": "presupuestos",
+      "/proyecciones": "presupuestos",
+      "/flujo-caja": "flujo",
+      "/ratios": "flujo",
+      "/analisis": "bi",
+      "/drivers": "bi",
+      "/catalogo": "catalogos",
+      "/tipo-cambio": "catalogos",
+      "/marca": "config",
+    };
+    for (const [ruta, modulo] of Object.entries(esperado)) {
+      expect(moduloActivo(ruta).id, ruta).toBe(modulo);
+    }
+  });
+
+  // LO QUE SE QUEDÓ EN BANCOS, incluida la raíz.
+  it("Bancos conserva lo suyo y la ruta raíz", () => {
+    for (const ruta of ["/", "/clasificar", "/importador", "/exportar", "/ajustes", "/mi-segmento"]) {
+      expect(moduloActivo(ruta).id, ruta).toBe("bancos");
+    }
+  });
+
+  // NINGUNA RUTA DEL REGISTRO CAE EN UN MÓDULO AJENO.
+  //
+  // Es la prueba que atrapa el error de copiar una entrada en vez de moverla: una página
+  // declarada en dos módulos haría que la sidebar dependa del orden del archivo.
+  it("cada página del registro resuelve a SU propio módulo", () => {
+    for (const m of MODULES.filter((x) => x.disponible)) {
+      for (const p of m.pages) {
+        if (p.to === "/") continue; // la raíz es de Bancos por definición
+        expect(moduloActivo(p.to).id, `${p.label} (${p.to})`).toBe(m.id);
       }
     }
   });

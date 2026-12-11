@@ -26,6 +26,9 @@ function documentoDe(r: ReporteLote, empresa = "Valle de Paz"): Document {
 }
 
 const UNA_LINEA = {
+  // Viaja en el dato pero NO en el papel: el documento que se imprime elige sus columnas una por
+  // una, y hay una prueba más abajo que exige que el id no aparezca.
+  documento_id: "11111111-2222-4333-8444-555555555555",
   consecutivo: "00300001010000336700",
   gasto: "Gastos · Agua",
   fecha_emision: "2026-01-13",
@@ -111,6 +114,21 @@ describe("el documento de la relación de pagos", () => {
     una.pagos[0]!.lineas = [UNA_LINEA];
     // Con una sola factura, repetir el mismo número abajo no agrega nada.
     expect(documentoDe(una).querySelectorAll("tr.sub")).toHaveLength(0);
+  });
+
+  /**
+   * EL ID INTERNO NO SALE EN EL PAPEL (7-dic-2026).
+   *
+   * `documento_id` se agregó a la línea para que la pantalla del corte pueda quitar o excluir esa
+   * factura. Pero este mismo dato arma el documento que se imprime y que se le manda al proveedor,
+   * y un UUID impreso en una relación de pagos no le dice nada a nadie: es ruido en un papel que
+   * alguien firma.
+   */
+  it("no imprime el id interno de la factura", () => {
+    const html = documentoDe(reporte()).documentElement.outerHTML;
+    expect(html).not.toContain("11111111-2222-4333-8444-555555555555");
+    // Y sí imprime lo que el proveedor reconoce.
+    expect(html).toContain("00300001010000336700");
   });
 
   it("avisa de las transferencias sin IBAN y las marca una por una", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   aFechaHora,
+  etiquetaPeriodo,
   finDeMes,
   formatMoneda,
   formatTipoCambio,
@@ -10,6 +11,45 @@ import {
   montoParaApi,
   periodosDelSelector,
 } from "./format";
+
+/**
+ * EL NOMBRE DEL MES ES UNA DECISIÓN, NO UN DETALLE (27 de noviembre de 2026).
+ *
+ * El backend escribe «Setiembre» —la forma corriente en Costa Rica, y la que ya usaban los avisos
+ * y los encabezados de los reportes— y acá se escribía «Septiembre». Las dos formas convivieron
+ * hasta que un aviso del servidor quedó a dos centímetros de la fila de la misma tabla:
+ *
+ *   «Julio y Setiembre están cargados pero sin clasificar del todo…»
+ *   Septiembre 2026   —   ₡3 621 721,25
+ *
+ * Ninguna prueba cubría esto: el suite solo se enteraba de rebote, por dos aserciones de
+ * «Mi partida» que nombraban el mes. Esta lo fija donde se decide.
+ */
+describe("el nombre del mes", () => {
+  it("usa «Setiembre», como el resto del sistema", () => {
+    expect(etiquetaPeriodo("2026-09")).toBe("Setiembre 2026");
+  });
+
+  it("deja los otros once como están", () => {
+    expect(etiquetaPeriodo("2026-01")).toBe("Enero 2026");
+    expect(etiquetaPeriodo("2026-08")).toBe("Agosto 2026");
+    expect(etiquetaPeriodo("2026-12")).toBe("Diciembre 2026");
+  });
+
+  /**
+   * Un período ilegible se devuelve TAL CUAL. Antes el `?? periodo` tapaba el mes pero igual
+   * pegaba el resto: «2026-ZZ» salía «2026-ZZ 2026», y «basura» salía «basura NaN». La segunda
+   * copia de esta función —la de CxP, que se eliminó el 30-nov-2026— lo hacía bien, así que al
+   * dejar una sola se absorbió esa parte: unificar no puede costar una regresión.
+   */
+  it("devuelve un período ilegible tal cual, sin repetirlo ni pegarle un NaN", () => {
+    expect(etiquetaPeriodo("2026-ZZ")).toBe("2026-ZZ");
+    expect(etiquetaPeriodo("2026-13")).toBe("2026-13");
+    expect(etiquetaPeriodo("2026-00")).toBe("2026-00");
+    expect(etiquetaPeriodo("basura")).toBe("basura");
+    expect(etiquetaPeriodo("")).toBe("");
+  });
+});
 
 /**
  * EL BUG DE LA CAPTURA DE SALDOS (10 de setiembre de 2026).

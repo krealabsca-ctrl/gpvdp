@@ -63,7 +63,7 @@ func TestLaMacroNoSaleDeUnCorteSinAprobar(t *testing.T) {
 	}
 
 	// EN_APROBACION tampoco: la gerencia lo está mirando, todavía no dijo que sí.
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
 	if _, _, err := svc.MacroLote(ctx, empresaLote, loteID); !errors.Is(err, ErrLoteSinAprobar) {
@@ -86,7 +86,7 @@ func TestExcluirDevuelveLaFacturaALaBandejaSinCastigarla(t *testing.T) {
 	ctx := context.Background()
 	loteID, docID := corteConFactura(t, repo)
 
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
 	ex, err := svc.ExcluirFacturaDelLote(ctx, empresaLote, loteID, docID, usuarioLote,
@@ -140,7 +140,7 @@ func TestNoSeSacaUnaFacturaDeUnCorteYaAprobado(t *testing.T) {
 	ctx := context.Background()
 	loteID, docID := corteConFactura(t, repo)
 
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
 	if _, err := svc.AprobarLote(ctx, empresaLote, loteID, usuarioLote); err != nil {
@@ -160,7 +160,7 @@ func TestDevolverElCorteLoRegresaAbiertoYDejaRehacerlo(t *testing.T) {
 	ctx := context.Background()
 	loteID, _ := corteConFactura(t, repo)
 
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
 	lote, err := svc.DevolverLote(ctx, empresaLote, loteID, usuarioLote,
@@ -176,7 +176,7 @@ func TestDevolverElCorteLoRegresaAbiertoYDejaRehacerlo(t *testing.T) {
 	}
 
 	// Y el ciclo se puede repetir: se corrige y se manda de nuevo.
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("volver a mandar a aprobar: %v", err)
 	}
 	aprobado, err := svc.AprobarLote(ctx, empresaLote, loteID, usuarioLote)
@@ -207,10 +207,10 @@ func TestCadaPasoExigeElEstadoQueLeCorresponde(t *testing.T) {
 		"devolver algo que nadie mandó a aprobar"); !errors.Is(err, ErrLoteNoEstaEnAprobacion) {
 		t.Errorf("devolver un corte ABIERTO dio %v", err)
 	}
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); !errors.Is(err, ErrLoteNoEstaAbierto) {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); !errors.Is(err, ErrLoteNoEstaAbierto) {
 		t.Errorf("mandar dos veces dio %v; el segundo tenía que frenarse", err)
 	}
 }
@@ -221,7 +221,7 @@ func TestLosMotivosDeLaAprobacionExigenSustancia(t *testing.T) {
 	svc := servicioDeLotes(t, repo)
 	ctx := context.Background()
 	loteID, docID := corteConFactura(t, repo)
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
 
@@ -248,10 +248,10 @@ func TestLaAprobacionNoCruzaEmpresas(t *testing.T) {
 	ctx := context.Background()
 	loteID, docID := corteConFactura(t, repo)
 
-	if _, err := svc.MandarLoteAAprobar(ctx, otraEmpLote, loteID, usuarioLote); !errors.Is(err, ErrLoteNoEncontrado) {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, otraEmpLote, loteID, usuarioLote); !errors.Is(err, ErrLoteNoEncontrado) {
 		t.Errorf("otra empresa mandó a aprobar este corte: %v", err)
 	}
-	if _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
+	if _, _, err := svc.MandarLoteAAprobar(ctx, empresaLote, loteID, usuarioLote); err != nil {
 		t.Fatalf("mandar a aprobar: %v", err)
 	}
 	if _, err := svc.AprobarLote(ctx, otraEmpLote, loteID, usuarioLote); !errors.Is(err, ErrLoteNoEncontrado) {

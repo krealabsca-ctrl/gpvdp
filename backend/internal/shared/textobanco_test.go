@@ -20,7 +20,7 @@ func TestTextoParaBanco(t *testing.T) {
 			"el ampersand se va y no deja doble espacio",
 		},
 		{"TRANSPORTES (CR) LIMITADA", "TRANSPORTES CR LIMITADA", "los paréntesis se van"},
-		{"DANIEL ESTEBAN HERNÁNDEZ STERLING", "DANIEL ESTEBAN HERNANDEZ STERLING", "nombre de persona física"},
+		{"MARIO ANTONIO JIMÉNEZ ARAYA", "MARIO ANTONIO JIMENEZ ARAYA", "nombre de persona física"},
 		{"FERRETERIA EL CLAVO", "FERRETERIA EL CLAVO", "lo que ya está limpio no se toca"},
 		{"  espacios   de   sobra  ", "espacios de sobra", "se colapsan y se recortan"},
 		{"", "", "vacío"},

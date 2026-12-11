@@ -336,17 +336,24 @@ func TestSeBuscaUnaFacturaPorSuReferenciaFC(t *testing.T) {
 
 // Lo que la macro escribe tiene que poder leerse de vuelta. Si las dos se separan, se repite el
 // problema de origen: un código impreso en el estado de cuenta que el sistema no reconoce.
+//
+// Va contra `descripcionDePago` —lo que de verdad llama `escribirMacroTxt`— y no contra un armador
+// aparte. Hasta el 8-dic probaba `macroDescripcion`, que el cambio del detalle dejó sin usar: la
+// prueba quedó verde sobre un camino muerto, que es la forma más silenciosa de perder cobertura.
 func TestLoQueEscribeLaMacroSeLeeDeVuelta(t *testing.T) {
 	for _, consecutivo := range []string{"00300001010000337698", "651", "0000000000000000487", "12"} {
-		emitido := macroDescripcion(consecutivo, "CXP-AAAAAAAAAAAA")
-		// La macro emite «FC nnnnnn <huella>»; del estado de cuenta se copia la parte legible.
+		emitido := descripcionDePago(PagoRow{Consecutivo: consecutivo, Descripcion: "CXP-AAAAAAAAAAAA"})
+		// La macro emite «FCnnnnnn <huella>»; del estado de cuenta se copia la parte legible, que
+		// ahora es UN campo y no dos.
 		partes := strings.Fields(emitido)
 		if len(partes) < 2 {
 			t.Fatalf("consecutivo %q: la macro emitió %q", consecutivo, emitido)
 		}
-		referencia := partes[0] + " " + partes[1]
-		if leido := clavePagoFC(referencia); leido != partes[1] {
-			t.Errorf("la macro emite %q y al leer %q se obtiene %q", emitido, referencia, leido)
+		referencia := partes[0]
+		quiere := strings.TrimPrefix(referencia, "FC")
+		if leido := clavePagoFC(referencia); leido != quiere {
+			t.Errorf("la macro emite %q y al leer %q se obtiene %q, quiere %q",
+				emitido, referencia, leido, quiere)
 		}
 	}
 }

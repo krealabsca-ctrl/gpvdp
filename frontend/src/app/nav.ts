@@ -34,6 +34,7 @@ import {
   LayoutDashboard,
   LineChart,
   Mail,
+  Palette,
   PhoneCall,
   PiggyBank,
   Receipt,
@@ -109,19 +110,8 @@ export const MODULES: NavModule[] = [
       // módulo, y `primeraRutaAccesible` recorre esta lista en orden para aterrizarlos. Si
       // estuviera al final, el equipo de Asociaciones entraría a «Sin acceso» y de ahí se iría.
       { label: "Mi partida", descripcion: "Lo que entró en tu segmento", to: "/mi-segmento", icon: Landmark, permiso: "bancos.ver_mi_segmento" },
-      // Misma razón que la de arriba: para un jefe de área es la única página del módulo, y por
-      // eso va segunda. El alcance acá es por USUARIO (`departamento_validador`), no por rol.
-      { label: "Mi presupuesto", descripcion: "Cómo va el gasto de tu área", to: "/mi-presupuesto", icon: Landmark, permiso: "bancos.ver_mi_presupuesto" },
-      // Hermana de la de arriba, con PERMISO PROPIO: «en algunos casos aplica solo para gastos,
-      // pero en otras ingresos también». Pantalla aparte porque el eje es la PARTIDA y no el
-      // área: las partidas de ingreso son canales de cobro y ninguna tiene departamento.
-      { label: "Mi ingreso", descripcion: "Cuánto entró por tus partidas", to: "/mi-ingreso", icon: Landmark, permiso: "bancos.ver_mi_ingreso" },
       { label: "Dashboard", descripcion: "KPIs del período", to: "/", end: true, icon: LayoutDashboard, permiso: "bancos.ver_dashboard" },
       { label: "Clasificar", descripcion: "Bandeja: motor, traslados y reglas", to: "/clasificar", icon: ClipboardCheck, permiso: "bancos.ver_clasificar", anchoCompleto: true },
-      // Nombres de PÁGINA, distintos de los módulos futuros «Tesorería» y «Conciliación
-      // bancaria» del riel: acá se captura el saldo del día y se firma el acta del mes.
-      { label: "Saldos diarios", descripcion: "Saldo del día y disponible", to: "/saldos-diarios", icon: Banknote, permiso: "bancos.ver_saldos", anchoCompleto: true },
-      { label: "Actas de conciliación", descripcion: "Una por cuenta y mes", to: "/conciliacion", icon: GitCompare, permiso: "bancos.ver_conciliacion" },
       // El Importador no tiene nada que LEER: es el formulario de carga. Su permiso de lectura es
       // el mismo de la acción, porque verlo sin poder subir nada no sirve de nada.
       { label: "Importador", descripcion: "Subir estados de cuenta", to: "/importador", icon: Upload, permiso: "bancos.importar" },
@@ -140,16 +130,66 @@ export const MODULES: NavModule[] = [
       //
       // La diferencia se vio probando: con solo `bancos.ver` + saldos, la tesorera aterrizaba bien
       // en Saldos diarios pero también le aparecía el Catálogo, que no es su trabajo.
-      { label: "Catálogo", descripcion: "Conceptos y clasificaciones", to: "/catalogo", icon: BookOpen, permiso: "bancos.catalogo" },
-      { label: "Tipo de cambio", descripcion: "Cotizaciones", to: "/tipo-cambio", icon: Coins, permiso: "bancos.ver_tc" },
       { label: "Exportar", descripcion: "Salidas y reportes", to: "/exportar", icon: Download, permiso: "bancos.exportar", anchoCompleto: true },
-      {
-        label: "Análisis y tendencias",
-        descripcion: "Cada partida contra su historia",
-        to: "/analisis",
-        icon: LineChart,
-        permiso: "bancos.ver_analisis",
-      },
+      { label: "Ajustes", descripcion: "Parámetros de la empresa", to: "/ajustes", icon: Settings, permiso: "bancos.ajustes" },
+    ],
+  },
+  // ── TESORERÍA ────────────────────────────────────────────────────────────────────────────
+  //
+  // El trabajo del día del dinero: cuánto hay, que cuadre, y a qué tipo de cambio. Las tres
+  // páginas vivían en Bancos, que había acumulado 22 y se había vuelto el cajón de todo.
+  {
+    id: "tesoreria",
+    label: "Tesorería",
+    icon: Banknote,
+    to: "/saldos-diarios",
+    disponible: true,
+    pages: [
+      { label: "Saldos diarios", descripcion: "Saldo del día y disponible", to: "/saldos-diarios", icon: Banknote, permiso: "bancos.ver_saldos", anchoCompleto: true },
+      { label: "Actas de conciliación", descripcion: "Una por cuenta y mes", to: "/conciliacion", icon: GitCompare, permiso: "bancos.ver_conciliacion" },
+    ],
+  },
+  // ── CATÁLOGOS ────────────────────────────────────────────────────────────────────────────
+  //
+  // Los datos maestros que usan VARIOS módulos. Antes cada uno vivía donde se usó primero, que
+  // es la razón por la que había que entrar a CxP para arreglar un departamento del presupuesto.
+  //
+  // El criterio para que algo entre acá: lo referencian dos o más módulos. «Departamentos» lo
+  // usan 9 tablas de Bancos, CxP, RRHH y Presupuestos. «Proveedores» NO entra, aunque sea un
+  // maestro: solo lo usa CxP, y moverlo sería alejarlo de quien trabaja con él.
+  {
+    id: "catalogos",
+    label: "Catálogos",
+    icon: BookOpen,
+    to: "/catalogo",
+    disponible: true,
+    pages: [
+      { label: "Conceptos y partidas", descripcion: "El catálogo de clasificación", to: "/catalogo", icon: BookOpen, permiso: "bancos.catalogo" },
+      // Lo usan CxP, nómina y contabilidad; quien lo CARGA es tesorería, pero el dato es de todos.
+      { label: "Tipo de cambio", descripcion: "Cotizaciones", to: "/tipo-cambio", icon: Coins, permiso: "bancos.ver_tc" },
+      // Vivía en CxP, donde se usó primero. Pero gobierna el presupuesto por área, la validación
+      // de facturas, la jefatura de RRHH y la caja chica.
+      { label: "Departamentos", descripcion: "Áreas / centros de costo", to: "/cxp/departamentos", icon: Building, permiso: "cxp.departamentos" },
+    ],
+  },
+  // ── PRESUPUESTOS ─────────────────────────────────────────────────────────────────────────
+  //
+  // Lo que se planeó contra lo que pasó. «Mi presupuesto» y «Mi ingreso» van PRIMERO por la
+  // misma razón que «Mi partida» en Bancos: para un jefe de área son la única página del módulo
+  // y `primeraRutaAccesible` recorre esta lista en orden para aterrizarlo.
+  {
+    id: "presupuestos",
+    label: "Presupuestos",
+    icon: PiggyBank,
+    to: "/mi-presupuesto",
+    disponible: true,
+    pages: [
+      // El alcance acá es por USUARIO (`departamento_validador`), no por rol.
+      { label: "Mi presupuesto", descripcion: "Ejecución del presupuesto de su área", to: "/mi-presupuesto", icon: Landmark, permiso: "bancos.ver_mi_presupuesto" },
+      // Hermana de la de arriba, con PERMISO PROPIO: «en algunos casos aplica solo para gastos,
+      // pero en otras ingresos también». Pantalla aparte porque el eje es la PARTIDA y no el
+      // área: las partidas de ingreso son canales de cobro y ninguna tiene departamento.
+      { label: "Mi ingreso", descripcion: "Ingreso por sus partidas, contra la meta", to: "/mi-ingreso", icon: Landmark, permiso: "bancos.ver_mi_ingreso" },
       {
         label: "Control y presupuesto",
         descripcion: "Gasto por departamento y sede",
@@ -167,8 +207,18 @@ export const MODULES: NavModule[] = [
         permiso: "bancos.ver_control",
       },
       { label: "Proyecciones", descripcion: "Cierre de mes", to: "/proyecciones", icon: TrendingUp, permiso: "bancos.ver_proyecciones" },
-      // Va pegada a Proyecciones y con el mismo permiso de lectura: las dos proyectan, pero esta
-      // proyecta el SALDO del banco por semana, no el cierre de ingresos del mes.
+    ],
+  },
+  // ── FLUJO DE CAJA ────────────────────────────────────────────────────────────────────────
+  //
+  // Hacia adelante: con cuánto se va a contar y cuánto tarda el dinero en volver.
+  {
+    id: "flujo",
+    label: "Flujo de caja",
+    icon: Waves,
+    to: "/flujo-caja",
+    disponible: true,
+    pages: [
       {
         label: "Flujo de caja",
         descripcion: "Saldo del banco a 13 semanas",
@@ -176,8 +226,8 @@ export const MODULES: NavModule[] = [
         icon: Wallet,
         permiso: "bancos.ver_proyecciones",
       },
-      // Los ratios van acá aunque cruzan CxC y CxP: es donde alguien mira la salud financiera.
-      // Permiso PROPIO, no el de Bancos — quien ve el banco no necesariamente ve la cartera.
+      // Cruza CxC y CxP, y por eso tiene permiso PROPIO: quien ve el banco no necesariamente ve
+      // la cartera.
       {
         label: "Ciclo de efectivo",
         descripcion: "DSO, DPO y cuánto financiás vos",
@@ -185,8 +235,26 @@ export const MODULES: NavModule[] = [
         icon: Timer,
         permiso: "ratios.ver",
       },
-      // Mismo permiso que el ciclo: los dos son indicadores de dirección, agregados, sin
-      // detalle de ningún contrato ni factura.
+    ],
+  },
+  // ── REPORTES ─────────────────────────────────────────────────────────────────────────────
+  //
+  // Mirar el negocio, no operarlo: agregados y tendencias, sin detalle de ningún contrato ni
+  // factura.
+  {
+    id: "bi",
+    label: "Reportes",
+    icon: BarChart3,
+    to: "/analisis",
+    disponible: true,
+    pages: [
+      {
+        label: "Análisis y tendencias",
+        descripcion: "Cada partida contra su historia",
+        to: "/analisis",
+        icon: LineChart,
+        permiso: "bancos.ver_analisis",
+      },
       {
         label: "Drivers del negocio",
         descripcion: "Contratos, mix y ticket recurrente",
@@ -194,7 +262,6 @@ export const MODULES: NavModule[] = [
         icon: Users,
         permiso: "ratios.ver",
       },
-      { label: "Ajustes", descripcion: "Parámetros de la empresa", to: "/ajustes", icon: Settings, permiso: "bancos.ajustes" },
     ],
   },
   {
@@ -239,7 +306,8 @@ export const MODULES: NavModule[] = [
       { label: "Proveedores", descripcion: "Maestro", to: "/cxp/proveedores", icon: Building2, permiso: "cxp.ver_todo" },
       { label: "Anticipos", descripcion: "Saldos a favor del proveedor", to: "/cxp/anticipos", icon: Coins, permiso: "cxp.anticipos" },
       { label: "Caja chica", descripcion: "Fondos fijos y vales", to: "/cxp/cajas", icon: PiggyBank, permiso: "cxp.caja_ver" },
-      { label: "Departamentos", descripcion: "Áreas / centros de costo", to: "/cxp/departamentos", icon: Building, permiso: "cxp.departamentos" },
+      // «Departamentos» se fue a Catálogos el 18-nov-2026: lo referencian 9 tablas de cuatro
+      // módulos, y tenerlo acá obligaba a entrar a CxP para arreglar un área del presupuesto.
       // La SEGUNDA PUERTA del catálogo de gasto (el mismo de Bancos, con alcance recortado): sin
       // esto, una factura de un gasto que nadie abrió todavía no se puede clasificar y queda
       // trancada esperando a alguien con `bancos.catalogo`.
@@ -336,6 +404,7 @@ export const MODULES: NavModule[] = [
     permiso: "rrhh.ver",
     pages: [
       { label: "Dashboard", descripcion: "Costo real del mes y ciclo", to: "/rrhh", icon: LayoutDashboard, end: true },
+      { label: "Costo de planilla", descripcion: "Por persona y departamento, y los derechos que acumula", to: "/rrhh/costo-planilla", icon: Calculator },
       { label: "Empleados", descripcion: "Fichas, salarios y deducciones", to: "/rrhh/empleados", icon: Users },
       { label: "Corridas", descripcion: "Pago del período + horas extra y bonos", to: "/rrhh/corridas", icon: Calculator },
       { label: "Vacaciones e incapacidades", descripcion: "Registrar días disfrutados y boletas de la CCSS", to: "/rrhh/ausencias", icon: CalendarDays },
@@ -447,6 +516,17 @@ export const MODULES: NavModule[] = [
     pages: [
       { label: "Usuarios", descripcion: "Personas y accesos", to: "/usuarios", icon: Users },
       { label: "Seguridad", descripcion: "Roles y permisos", to: "/seguridad", icon: ShieldCheck },
+      // La identidad de la empresa: su color y su logotipo. Vivía dentro de Bancos › Ajustes, que
+      // es donde están los parámetros de CONCILIACIÓN (tolerancia de traslado, cierre de
+      // período). Pero la marca se ve en TODAS las pantallas, no solo en Bancos, así que buscarla
+      // ahí no se le ocurre a nadie.
+      {
+        label: "Marca",
+        descripcion: "Color y logotipo de la empresa",
+        to: "/marca",
+        icon: Palette,
+        permiso: "admin.marca",
+      },
       {
         label: "Notificaciones",
         descripcion: "Texto de los correos que envía el sistema",
@@ -490,15 +570,18 @@ export const MODULES: NavModule[] = [
   // ── Roadmap: módulos aún sin construir. Se muestran atenuados y DESPUÉS de todo lo
   //    disponible, nunca intercalados. Un módulo terminado en medio de los grises se lee
   //    como si tampoco funcionara (le pasó a Cuentas por cobrar).
-  { id: "tesoreria", label: "Tesorería", icon: Banknote, to: "#", disponible: false, pages: [] },
+  // Tesorería, Presupuestos, Flujo de caja y Reportes SALIERON de esta lista el 18-nov-2026: ya
+  // tienen páginas y están arriba, disponibles. Estaban declarados acá mientras sus pantallas
+  // vivían dentro de Bancos, que había juntado 22.
+  //
+  // «Conciliación bancaria» se queda gris a propósito: su única pantalla de hoy —las actas— se
+  // fue a Tesorería, que es donde se trabaja el cuadre del mes. Este módulo es para la
+  // conciliación contra el libro contable, que todavía no existe.
   { id: "conciliacion", label: "Conciliación bancaria", icon: GitCompare, to: "#", disponible: false, pages: [] },
-  { id: "presupuestos", label: "Presupuestos", icon: PiggyBank, to: "#", disponible: false, pages: [] },
-  { id: "flujo", label: "Flujo de caja", icon: Waves, to: "#", disponible: false, pages: [] },
   { id: "compras", label: "Compras", icon: ShoppingCart, to: "#", disponible: false, pages: [] },
   { id: "ventas", label: "Ventas", icon: ShoppingBag, to: "#", disponible: false, pages: [] },
   { id: "facturacion", label: "Facturación", icon: Receipt, to: "#", disponible: false, pages: [] },
   { id: "activos", label: "Activos", icon: Building, to: "#", disponible: false, pages: [] },
-  { id: "bi", label: "Reportes BI", icon: BarChart3, to: "#", disponible: false, pages: [] },
   { id: "ejecutivo", label: "Dashboard Ejecutivo", icon: Gauge, to: "#", disponible: false, pages: [] },
   { id: "auditoria", label: "Auditoría", icon: FileSearch, to: "#", disponible: false, pages: [] },
 ];
@@ -511,20 +594,30 @@ export function permisoDePagina(m: NavModule, p: NavPage): string | undefined {
 /** Módulo dueño de una ruta (para resaltar el riel y poblar la sidebar contextual). */
 export function moduloActivo(pathname: string): NavModule {
   const byId = (id: string) => MODULES.find((m) => m.id === id)!;
-  if (pathname.startsWith("/cxp")) return byId("cxp");
-  if (pathname.startsWith("/cxc")) return byId("cxc");
-  if (pathname.startsWith("/rrhh")) return byId("rrhh");
-  // El resto se resuelve contra el REGISTRO de páginas, no con una lista a mano: agregar una
-  // página a Configuración no debe exigir tocar esta función. (Así se rompió /notificaciones,
-  // que abría la sidebar de Bancos porque nadie la agregó acá.)
+
+  // EL REGISTRO MANDA, y va PRIMERO que los prefijos. Así una página puede vivir en un módulo
+  // aunque su ruta tenga el prefijo de otro: `/cxp/departamentos` se administra en Catálogos
+  // —lo referencian 9 tablas de cuatro módulos— pero conserva su ruta para no romper enlaces
+  // guardados. Con los prefijos primero, esa página abría la sidebar de CxP.
+  //
+  // Y por eso mismo no hace falta tocar esta función al agregar una página: basta declararla.
+  // (Así se rompió /notificaciones, que abría la sidebar de Bancos porque nadie la agregó acá.)
   const dueño = MODULES.find(
     (m) =>
       m.disponible &&
       m.id !== "bancos" &&
       m.pages.some((p) => p.to !== "/" && (pathname === p.to || pathname.startsWith(p.to + "/"))),
   );
+  if (dueño) return dueño;
+
+  // Los prefijos son el RESPALDO: cubren las rutas de detalle que no están en el registro
+  // (`/cxp/documentos/:id`, `/rrhh/empleados/:id`), que si no caerían en Bancos.
+  if (pathname.startsWith("/cxp")) return byId("cxp");
+  if (pathname.startsWith("/cxc")) return byId("cxc");
+  if (pathname.startsWith("/rrhh")) return byId("rrhh");
+
   // Bancos es el módulo raíz: se queda con "/" y con lo que no reclame nadie.
-  return dueño ?? byId("bancos");
+  return byId("bancos");
 }
 
 /**

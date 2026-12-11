@@ -217,7 +217,7 @@ func TestUnLoteCerradoNoDejaSalirSusFacturas(t *testing.T) {
 		`UPDATE documento_cxp SET estado='REBOTADA', lote_id=$2::uuid WHERE id=$1::uuid`, doc, lote.ID); err != nil {
 		t.Fatalf("reponer en el lote: %v", err)
 	}
-	if n, err := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote); err != nil || n != 1 {
+	if n, err := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote, "2026-07-23"); err != nil || n != 1 {
 		t.Fatalf("cerrar lote (n=%d, err=%v)", n, err)
 	}
 
@@ -250,10 +250,10 @@ func TestCerrarYReabrirDejanSuHuella(t *testing.T) {
 		t.Fatalf("crear lote: %v", err)
 	}
 
-	if n, _ := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote); n != 1 {
+	if n, _ := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote, "2026-07-23"); n != 1 {
 		t.Fatal("el primer cierre tiene que mover una fila")
 	}
-	if n, _ := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote); n != 0 {
+	if n, _ := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote, "2026-07-23"); n != 0 {
 		t.Error("cerrar dos veces movió filas: pisaría la fecha y el autor del cierre bueno")
 	}
 	existe, cerrado, err := repo.LoteEstaCerrado(ctx, empresaLote, lote.ID)
@@ -334,5 +334,58 @@ func TestDeshacerLaConciliacionExigeMotivo(t *testing.T) {
 	}
 	if estado != EstConciliado {
 		t.Errorf("la factura cambió a %q pese a que el motivo se rechazó", estado)
+	}
+}
+
+// REABRIR UN CORTE BORRA LA FECHA DE PAGO (mig 0128).
+//
+// `cerrado_en` y `cerrado_por` CUENTAN lo que pasó y se conservan. `fecha_pago` es distinta:
+// AFIRMA que el banco debitó tal día. Si el corte se reabre es porque algo de ese pago estaba
+// mal, y dejarla puesta haría que la Recepción le siguiera diciendo a un proveedor «se le pagó
+// el 15» mientras el corte vuelve a armarse.
+func TestReabrirElCorteBorraLaFechaDePago(t *testing.T) {
+	repo := baseDeLotes(t)
+	ctx := context.Background()
+
+	doc := factura(t, repo, "F-REABRIR-FECHA", "PROGRAMADO", "5000", false, empresaLote)
+	lote, err := repo.CrearLote(ctx, empresaLote, "2026-08-07", ModoFactura, []string{doc}, usuarioLote)
+	if err != nil {
+		t.Fatalf("crear lote: %v", err)
+	}
+	if n, err := repo.CerrarLote(ctx, empresaLote, lote.ID, usuarioLote, "2026-07-15"); err != nil || n != 1 {
+		t.Fatalf("cerrar: n=%d err=%v", n, err)
+	}
+
+	fechaDe := func() (string, string) {
+		t.Helper()
+		lotes, err := repo.ListarLotes(ctx, empresaLote)
+		if err != nil {
+			t.Fatalf("listar: %v", err)
+		}
+		for _, l := range lotes {
+			if l.ID == lote.ID {
+				return l.FechaPago, l.CerradoEn
+			}
+		}
+		t.Fatal("el lote no salió en la lista")
+		return "", ""
+	}
+
+	if fp, _ := fechaDe(); fp != "2026-07-15" {
+		t.Fatalf("tras cerrar, fecha_pago = %q; se esperaba el día del débito", fp)
+	}
+
+	if _, err := repo.ReabrirLote(ctx, empresaLote, lote.ID, usuarioLote,
+		"el banco rechazó dos pagos y hay que rehacer el corte"); err != nil {
+		t.Fatalf("reabrir: %v", err)
+	}
+	fp, cerradoEn := fechaDe()
+	if fp != "" {
+		t.Errorf("tras reabrir, fecha_pago = %q; el corte volvió a estar abierto, así que ya no "+
+			"se puede afirmar que el banco debitó ese día", fp)
+	}
+	// Y la huella del cierre SÍ se conserva: eso pasó y hay que poder reconstruirlo.
+	if cerradoEn == "" {
+		t.Error("se borró cerrado_en: que el lote estuvo cerrado alguna vez es parte de la historia")
 	}
 }

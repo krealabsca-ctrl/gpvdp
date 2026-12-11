@@ -55,7 +55,7 @@ func TestLeerCobrosDelArchivoReal(t *testing.T) {
 		if f.Asociacion != "REGION HUETAR BRUNCA" {
 			t.Errorf("asociación = %q", f.Asociacion)
 		}
-		if f.Contrato != "CO83436" || f.Documento != "109150628" {
+		if f.Contrato != "CO83436" || f.Documento != "101230456" {
 			t.Errorf("contrato/documento = %q / %q", f.Contrato, f.Documento)
 		}
 		if !f.Monto.Equal(decimal.RequireFromString("5000")) {

@@ -18,13 +18,32 @@ type fakeRepo struct {
 	// Las firmas del corte, para el papel de respaldo del pago.
 	// El cronograma de pago (mig 0122).
 	lineasCronograma []FilaCronogramaCruda
-	tcCronograma     decimal.Decimal
-	cuentaAsignada   string
-	marcoPorFuera    bool
-	firmasDelLote    []Firma
-	fechaPagoDelLote string
-	prioridades      []Prioridad
-	codigosPrioridad []string
+	// Con qué fecha de pago se cerró el lote (mig 0128).
+	fechaPagoAlCerrar string
+	// El aviso a la gerencia de que hay un corte esperando (7-dic-2026). `aprobadoresFake` es
+	// quién tiene `cxp.aprobar_lote`; vacío imita lo que hoy devuelve la base de verdad.
+	aprobadoresFake []UsuarioRef
+	errAprobadores  error
+	// Descartar el corte (mig 0129). `descartoLote` guarda el motivo con que llegó al repositorio;
+	// `descarteNoMueveNada` imita la carrera —alguien mandó el corte a aprobar entre la consulta
+	// del estado y el UPDATE—, que es el único camino por el que el UPDATE no toca ninguna fila.
+	descartoLote        string
+	descarteNoMueveNada bool
+	estadoLoteFake      string
+	lotesFake           []LotePago
+	// Trabajar el borrador (7-dic-2026).
+	agregadasAlLote   []string
+	entranAlLote      int
+	quitadaDelLote    string
+	quitarNoMueveNada bool
+	fechaDeCorteNueva string
+	tcCronograma      decimal.Decimal
+	cuentaAsignada    string
+	marcoPorFuera     bool
+	firmasDelLote     []Firma
+	fechaPagoDelLote  string
+	prioridades       []Prioridad
+	codigosPrioridad  []string
 	// Liberar el candado del contado, y dejar la ficha para que las próximas no nazcan trancadas
 	// (4-nov-2026). `seConfiguroProveedor` deja ver si se tocó la ficha: no debe tocarse cuando
 	// no se liberó nada.
@@ -370,6 +389,11 @@ func (f *fakeRepo) QuitarValidador(context.Context, string, string, string) erro
 func (f *fakeRepo) UsuariosEmpresa(context.Context, string) ([]UsuarioRef, error) {
 	return nil, nil
 }
+
+// aprobadoresFake es a quién le llega el aviso del corte; `errAprobadores`, la falla al buscarlos.
+func (f *fakeRepo) QuienesApruebanCortes(context.Context, string) ([]UsuarioRef, error) {
+	return f.aprobadoresFake, f.errAprobadores
+}
 func (f *fakeRepo) CambiarEstadoMulti(_ context.Context, _ string, _ string, _ []string, a string) (int64, error) {
 	f.capMultiA = a
 	// `multiRechaza` simula la transición que no aplica (0 filas), que es como la base rechaza un
@@ -521,14 +545,52 @@ func (f *fakeRepo) AvisoDeFactura(context.Context, string, string) (AvisoDePago,
 }
 
 func (f *fakeRepo) ListarLotes(context.Context, string) ([]LotePago, error) {
-	return nil, nil
+	// `lotesFake` deja que una prueba devuelva el lote que el servicio busca DESPUÉS de moverlo
+	// —`lotePorID` reusa este listado—, sin cambiarle el vacío a las que ya existen.
+	return f.lotesFake, nil
 }
 
 // El corte del lote y el arqueo de excepción (mig 0104). Dobles inertes: lo que estas funciones
 // hacen se prueba contra PostgreSQL de verdad —son consultas, y un doble solo repetiría lo que yo
 // creo que hacen—; acá existen para que el fake siga cumpliendo la interfaz.
-func (f *fakeRepo) CerrarLote(context.Context, string, string, string) (int64, error) { return 1, nil }
+// Guarda la fecha de pago con que lo cerraron: parte de lo que hay que probar es justamente que
+// el servicio mande HOY cuando no vino ninguna, y la que vino cuando sí (mig 0128).
+func (f *fakeRepo) CerrarLote(_ context.Context, _, _, _, fechaPago string) (int64, error) {
+	f.fechaPagoAlCerrar = fechaPago
+	return 1, nil
+}
 func (f *fakeRepo) ReabrirLote(context.Context, string, string, string, string) (int64, error) {
+	return 1, nil
+}
+
+// Trabajar el borrador (7-dic-2026). Dobles inertes salvo por lo que las pruebas necesitan mirar:
+// cuántas facturas se mandaron a agregar y con qué fecha se reprogramó.
+func (f *fakeRepo) AgregarAlLote(_ context.Context, _, _ string, ids []string) (int64, error) {
+	f.agregadasAlLote = ids
+	return int64(f.entranAlLote), nil
+}
+
+func (f *fakeRepo) QuitarDelLote(_ context.Context, _, _, documentoID string) (int64, error) {
+	f.quitadaDelLote = documentoID
+	if f.quitarNoMueveNada {
+		return 0, nil
+	}
+	return 1, nil
+}
+
+func (f *fakeRepo) CambiarFechaDeCorte(_ context.Context, _, _, fecha string) (int64, error) {
+	f.fechaDeCorteNueva = fecha
+	return 1, nil
+}
+
+// Descartar el corte (mig 0129). `descartoLote` guarda el motivo para poder afirmar que llegó
+// hasta la base: sin eso, una prueba de «se descartó» pasaría aunque el servicio no llamara nunca
+// al repositorio.
+func (f *fakeRepo) DescartarLote(_ context.Context, _, _, _, motivo string) (int64, error) {
+	f.descartoLote = motivo
+	if f.descarteNoMueveNada {
+		return 0, nil
+	}
 	return 1, nil
 }
 func (f *fakeRepo) LoteEstaCerrado(context.Context, string, string) (bool, bool, error) {
@@ -543,6 +605,12 @@ func (f *fakeRepo) LoteDeDocumentoEstaCerrado(context.Context, string, string) (
 // APROBADO porque es el estado que deja pasar la macro, que es lo que varias pruebas de este
 // archivo ejercitan.
 func (f *fakeRepo) EstadoDelLote(context.Context, string, string) (string, bool, error) {
+	// `estadoLoteFake` deja que una prueba elija el estado sin cambiarle el valor por defecto a
+	// las que ya existen: vacío sigue siendo APROBADO. Lo usa el descarte (mig 0129), que tiene
+	// que ver los otros cuatro estados.
+	if f.estadoLoteFake != "" {
+		return f.estadoLoteFake, true, nil
+	}
 	return LoteAprobado, true, nil
 }
 func (f *fakeRepo) MandarAAprobar(context.Context, string, string, string) (int64, error) {

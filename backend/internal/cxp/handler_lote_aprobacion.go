@@ -10,6 +10,16 @@ import (
 	"github.com/gpvdp/erp/internal/httpx"
 )
 
+// RespuestaMandarAAprobar es el corte mandado y a cuántos se les avisó.
+//
+// El corte no viaja solo porque «mandado» y «avisado» son dos cosas distintas, y hoy pueden
+// diferir: si nadie activo tiene `cxp.aprobar_lote`, el corte queda esperando y no hay a quién
+// escribirle. Un «listo» mudo dejaría a tesorería creyendo que la gerencia ya sabe.
+type RespuestaMandarAAprobar struct {
+	Lote     LotePago `json:"lote"`
+	Avisados int      `json:"avisados"`
+}
+
 // MandarLoteAAprobar POST /v1/cxp/lotes/:id/mandar-a-aprobar (cxp.tesoreria)
 //
 // Lo pide TESORERÍA: es quien armó el corte y quien dice que ya está listo para que lo miren.
@@ -18,12 +28,12 @@ func (h *Handler) MandarLoteAAprobar(c *gin.Context) {
 	if !ok {
 		return
 	}
-	lote, err := h.svc.MandarLoteAAprobar(c.Request.Context(), empresaID, c.Param("id"), usuarioID)
+	lote, avisados, err := h.svc.MandarLoteAAprobar(c.Request.Context(), empresaID, c.Param("id"), usuarioID)
 	if err != nil {
 		h.responderError(c, err, "mandar-lote-a-aprobar")
 		return
 	}
-	c.JSON(http.StatusOK, lote)
+	c.JSON(http.StatusOK, RespuestaMandarAAprobar{Lote: lote, Avisados: avisados})
 }
 
 // AprobarLote POST /v1/cxp/lotes/:id/aprobar (cxp.aprobar_lote)

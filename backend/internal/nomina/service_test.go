@@ -29,6 +29,14 @@ type fakeRepo struct {
 	incaps        []Incapacidad
 	vacs          []Vacacion
 	mesesServicio int // meses de servicio que simula el saldo de vacaciones
+
+	// Estudio de costo de planilla (ver costo_planilla_test.go).
+	costoFilas  []CostoPersonaFila
+	cargasRango []CargaFila
+	mesesRango  int
+	// prefPedidos guarda los prefijos que el servicio mandó a buscar, para comprobar que se
+	// arman desde el CÓDIGO de la carga y no desde su nombre.
+	prefPedidos []string
 }
 
 func newFakeRepo() *fakeRepo {

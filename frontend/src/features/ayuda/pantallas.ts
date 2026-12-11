@@ -50,7 +50,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
   // a una sola pantalla y no conoce el resto del sistema. Son las que más necesitan el «?».
   {
     ruta: "/mi-presupuesto",
-    queEs: "Cómo va el gasto de tu área este mes, contra lo que tiene presupuestado.",
+    queEs: "Ejecución del presupuesto de su área en el mes, contra el monto autorizado.",
     puntos: [
       "El alcance va por persona: ves las áreas de las que sos responsable y ninguna otra.",
       "Si no hay presupuesto cargado, igual ves lo gastado, pero sin semáforo: no hay contra qué compararlo. Lo carga quien administra el presupuesto.",
@@ -60,7 +60,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
   },
   {
     ruta: "/mi-ingreso",
-    queEs: "Cuánto entró por tus partidas de cobro este mes, contra la meta.",
+    queEs: "Ingreso registrado en sus partidas de cobro en el mes, contra la meta declarada.",
     puntos: [
       "El alcance va por persona y por partida: ves tus canales de cobro y ninguno más.",
       "Acá superar la meta es lo bueno: la diferencia en verde es a favor, en rojo es lo que falta.",

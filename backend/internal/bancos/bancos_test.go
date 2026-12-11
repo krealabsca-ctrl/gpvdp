@@ -30,7 +30,7 @@ var gridBN = Grid{
 
 var gridBAC = Grid{
 	{"", "", "", "", "DETALLE DE MOVIMIENTOS DEL PERÍODO"},
-	{"Producto", "CR26010200009038253541", "", "", "", "CRC"},
+	{"Producto", "CR26010200010000000003", "", "", "", "CRC"},
 	{"Fecha", "Referencia", "", "Código", "Descripción", "", "", "Débitos", "Créditos", "Balance*"},
 	{"", "", "", "", "Saldo Inicial", "", "", "", "", "7119622.00"},
 	{"01/06/2026", "37641", "", "TF", "COBRO BAC TOKEN", "", "", "467.00", "0.00", "7119155.00"},
@@ -42,7 +42,7 @@ var gridBCR = Grid{
 	{},
 	{"", "", "Cliente", "FUNERARIA LA RELIGIOSA"},
 	{"Cuenta IBAN", "Tipo de Movimiento", "Fecha Desde", "Fecha Hasta"},
-	{"CC-CR48015201349000020206", "Todos", "06-01-26", "06-30-26"},
+	{"CC-CR48015200010000000004", "Todos", "06-01-26", "06-30-26"},
 	{"", "", "Movimientos de Cuenta"},
 	{"Fecha Contable", "Fecha de Registro", "Hora", "Número Documento", "Descripción", "Oficina", "Débitos", "Créditos"},
 	{"06-01-26", "06-01-26", "05:02", "5020383", "TRANSFERENC // JUNIO", "CONTA", "-", "8,700.00"},
@@ -51,7 +51,7 @@ var gridBCR = Grid{
 
 var gridBP = Grid{
 	{"Movimiento de cuenta", " Banco Popular"},
-	{"Titular", " VALLE DE PAZ", "Cuenta IBAN", " CR62016101008810244232"},
+	{"Titular", " VALLE DE PAZ", "Cuenta IBAN", " CR62016100010000000005"},
 	{"Rango de fecha", "01/06/2026 - 30/06/2026", "Moneda", "Colon Costa Rica"},
 	{"Fecha y Hora", "Descripcion", "Documento", "Debito", "Creditos", "Saldo"},
 	{"", "Saldo Inicial", "", "CRC ", "CRC ", "CRC 2,169,852.12"},
@@ -61,11 +61,11 @@ var gridBP = Grid{
 
 var gridDavivienda = Grid{
 	{"Titular de la cuenta", "VALLE DE PAZ"},
-	{"Número de Cuenta", "CR76010409142215626710"},
+	{"Número de Cuenta", "CR76010400010000000008"},
 	{"Moneda", "Colones"},
 	{"Fecha", "Descripción", "Ref.", "Débitos (DR)", "Créditos (CR)", "Saldo Contable", "Ref2", "Tipo Tran", "Causa", "Sucursal", "D/C", "Cuenta"},
-	{"01/06/2026", "TRF DE CR91..., DESINV OVN (DESINV. OVERNIGHT)", "186132439", "0.00", "7,754,527.33", "7,754,527.33", "", "48", "67", "50 - CASA MATRIZ", "C", "CR76010409142215626710"},
-	{"30/06/2026", "TRF A CR91..., INV. OVERNIGHT", "2142955433", "5,618,392.20", "0.00", "0.00", "", "50", "64", "50 - CASA MATRIZ", "D", "CR76010409142215626710"},
+	{"01/06/2026", "TRF DE CR91..., DESINV OVN (DESINV. OVERNIGHT)", "186132439", "0.00", "7,754,527.33", "7,754,527.33", "", "48", "67", "50 - CASA MATRIZ", "C", "CR76010400010000000008"},
+	{"30/06/2026", "TRF A CR91..., INV. OVERNIGHT", "2142955433", "5,618,392.20", "0.00", "0.00", "", "50", "64", "50 - CASA MATRIZ", "D", "CR76010400010000000008"},
 }
 
 func TestDetectarYParsear(t *testing.T) {
@@ -81,10 +81,10 @@ func TestDetectarYParsear(t *testing.T) {
 	}{
 		{"promerica", gridPromerica, BancoPromerica, 2, "", "CRC", "0", "361600"},
 		{"bn", gridBN, BancoBN, 2, "", "", "15889.69", "0"},
-		{"bac", gridBAC, BancoBAC, 2, "CR26010200009038253541", "CRC", "467", "0"},
-		{"bcr", gridBCR, BancoBCR, 1, "CR48015201349000020206", "", "0", "8700"},
-		{"bp", gridBP, BancoBP, 1, "CR62016101008810244232", "CRC", "0", "6500"},
-		{"davivienda", gridDavivienda, BancoDavivienda, 2, "CR76010409142215626710", "CRC", "0", "7754527.33"},
+		{"bac", gridBAC, BancoBAC, 2, "CR26010200010000000003", "CRC", "467", "0"},
+		{"bcr", gridBCR, BancoBCR, 1, "CR48015200010000000004", "", "0", "8700"},
+		{"bp", gridBP, BancoBP, 1, "CR62016100010000000005", "CRC", "0", "6500"},
+		{"davivienda", gridDavivienda, BancoDavivienda, 2, "CR76010400010000000008", "CRC", "0", "7754527.33"},
 	}
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {

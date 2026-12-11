@@ -36,6 +36,16 @@ export function useDashboardRRHH(anio: number, mes: number) {
   });
 }
 
+/** Estudio de costo de planilla sobre un rango ("YYYY-MM"), por persona y departamento. */
+export function useCostoPlanilla(desde: string, hasta: string) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.rrhh.costoPlanilla(empresaId, desde, hasta),
+    queryFn: () => rrhhApi.costoPlanilla(desde, hasta),
+    placeholderData: (prev) => prev,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Empleados
 // ---------------------------------------------------------------------------

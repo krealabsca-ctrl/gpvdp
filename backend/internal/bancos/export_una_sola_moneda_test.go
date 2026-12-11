@@ -31,7 +31,7 @@ func movsDeDosMonedas() []MovimientoExport {
 			// 469,75 dólares a 452,93 = 212.763,87 colones.
 			Fecha: "2026-09-08", Documento: "DAV-1", Moneda: "USD",
 			Credito: "469.75", MontoCRC: "212763.87",
-			Descripcion: "TRF DE CR89010409142415535328", Banco: "Davivienda", Cuenta: "Davivienda Dólares",
+			Descripcion: "TRF DE CR89010400010000000009", Banco: "Davivienda", Cuenta: "Davivienda Dólares",
 		},
 		{
 			// Un débito en dólares, para que el lado del débito también se convierta.

@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
-import { Bell, ChevronRight, CircleHelp, Search } from "lucide-react";
+import { ChevronRight, CircleHelp, Search } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
-import { Button, Select, useToast } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EmpresaSwitcher } from "@/components/shell/EmpresaSwitcher";
 import { BrandLogo } from "@/components/shell/BrandLogo";
@@ -13,7 +13,6 @@ import { usePeriodosDeLaEmpresa } from "@/features/bancos/hooks";
 /** Barra superior del shell autenticado: marca, breadcrumb, buscador, contexto (período + empresa) y perfil. */
 export function TopBar() {
   const { user, logout } = useAuth();
-  const toast = useToast();
   const { periodo, setPeriodo } = usePeriodoActivo();
   const { pathname } = useLocation();
   // Migas derivadas del REGISTRO de navegación: una lista a mano acá dejaba sin migas a
@@ -76,15 +75,12 @@ export function TopBar() {
         >
           <CircleHelp className="h-[18px] w-[18px]" aria-hidden />
         </Link>
-        <button
-          type="button"
-          onClick={() => toast.info("No tenés notificaciones nuevas.")}
-          aria-label="Notificaciones"
-          title="Notificaciones"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-surface-muted hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Bell className="h-[18px] w-[18px]" aria-hidden />
-        </button>
+        {/* ACÁ NO VA UNA CAMPANA (2-dic-2026). Había una, y su clic decía «No tenés
+            notificaciones nuevas» escrito a mano: no hay tabla, ni endpoint, ni nada que
+            consultar. Una campana que siempre contesta lo mismo enseña a ignorarla, y el día que
+            de verdad haya algo que avisar ya nadie la mira. Vuelve cuando haya qué notificar —y
+            ojo: para enterarse de que el sistema se cayó sirve más el correo, porque justo
+            entonces no hay nadie adentro mirando la pantalla. */}
         <ThemeToggle />
         <span
           className="hidden border-l border-border pl-3 text-sm text-content-muted md:inline"

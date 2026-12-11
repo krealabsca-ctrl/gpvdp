@@ -27,7 +27,6 @@
  * partida, que dice QUÉ se gastó. Meter el lugar dentro del nombre de la partida —como pasó con las
  * 22 «Caja Chica - X»— multiplica el catálogo y hace imposible sumar por área.
  */
-
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -52,7 +51,6 @@ import {
   TR,
   useToast,
 } from "@/components/ui";
-import type { BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   componerPeriodo,
@@ -71,58 +69,51 @@ import {
   useControl,
   useDepartamentosDeBancos,
   useGuardarPresupuesto,
+  useGuardarPresupuestoEnRango,
   usePartidasDeDimension,
   usePresupuesto,
   useSedes,
 } from "@/features/bancos/hooks";
 import { PeriodoSelector } from "@/features/bancos/components/PeriodoSelector";
+import {
+  avisoDeGuardado,
+  rangoDelAlcance,
+  type AlcancePresupuesto,
+} from "@/features/bancos/presupuestoAlcance";
 import { AdminDepartamentos } from "@/features/bancos/components/AdminDepartamentos";
 import { PresupuestoIngresoPanel } from "@/features/bancos/components/PresupuestoIngresoPanel";
+import { PoliticaPresupuestoPanel } from "@/features/bancos/components/PoliticaPresupuestoPanel";
+import { AdminGerencias } from "@/features/bancos/components/AdminGerencias";
+import {
+  AGRUPAR_POR,
+  ETIQUETA_ESTADO,
+  ETIQUETA_ESTADO_CORTA,
+  FILTROS_ESTADO,
+  TONO_ESTADO,
+} from "@/features/bancos/presupuestoTextos";
 import type {
-  EstadoControl,
+  AgruparControlPor,
   FilaControl,
   GastoMes,
   GastoPartidaDimension,
   OrigenDimension,
 } from "@/api/bancos";
-
 const TRAMOS = [
   { meses: 1, label: "Este mes" },
   { meses: 3, label: "Trimestre" },
   { meses: 6, label: "Semestre" },
   { meses: 12, label: "12 meses" },
 ];
-
-const TONO_ESTADO: Record<EstadoControl, BadgeTone> = {
-  SIN_PRESUPUESTO: "neutral",
-  EN_RANGO: "positivo",
-  ALERTA: "pendiente",
-  EXCEDIDO: "negativo",
-};
-
-const ETIQUETA_ESTADO: Record<EstadoControl, string> = {
-  SIN_PRESUPUESTO: "sin presupuesto",
-  EN_RANGO: "en rango",
-  ALERTA: "cerca del tope",
-  EXCEDIDO: "se pasó",
-};
-
-/** Los estados por los que se puede filtrar, con el nombre que usa el usuario. */
-const FILTROS_ESTADO = [
-  { id: "", label: "Todos" },
-  { id: "EXCEDIDO", label: "Se pasaron" },
-  { id: "ALERTA", label: "Cerca del tope" },
-  { id: "EN_RANGO", label: "En rango" },
-  { id: "SIN_PRESUPUESTO", label: "Sin presupuesto" },
-] as const;
-
+// Los rótulos de los estados viven en `presupuestoTextos`: los comparte con «Mi presupuesto»,
+// que antes tenía su propia copia. Dos listas con los mismos valores no se notan mientras digan
+// lo mismo; en cuanto una cambia, el jefe de área y el gerente leen la misma fila con dos
+// palabras distintas y discuten sobre cuál es la buena.
 /** Resta meses a un período YYYY-MM sin pasar por Date (que arrastra la zona horaria). */
 function restarMeses(periodo: string, n: number): string {
   const { anio, mes } = partesPeriodo(periodo);
   const total = anio * 12 + (mes - 1) - n;
   return componerPeriodo(Math.floor(total / 12), (total % 12) + 1);
 }
-
 /** Compara ignorando tildes y mayúsculas: se busca «logistica» y aparece «Logística». */
 function normalizar(s: string): string {
   return s
@@ -130,54 +121,59 @@ function normalizar(s: string): string {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "");
 }
-
 export function ControlPage() {
   const { periodo } = usePeriodoActivo();
   const toast = useToast();
-
   const [hasta, setHasta] = useState(periodo);
   const [meses, setMeses] = useState(1);
-  const [agruparPor, setAgruparPor] = useState<"departamento" | "sede">("departamento");
-  const [umbral, setUmbral] = useState("90");
+  // Arranca en GERENCIA: es la lectura que pidió la Gerencia General, y la que responde «¿cómo
+  // va cada gerencia?» antes de bajar al departamento. El detalle sigue a un clic.
+  const [agruparPor, setAgruparPor] = useState<AgruparControlPor>("gerencia");
   const [abierta, setAbierta] = useState<string | null>(null);
+  // Qué gerencias están desplegadas. Es un mapa y no un solo id: el GG compara dos gerencias
+  // entre sí, y un acordeón que cierra la anterior al abrir la siguiente lo obliga a recordar
+  // los números de la primera.
+  const [expandidas, setExpandidas] = useState<Record<string, boolean>>({});
   // Filtros de la tabla principal.
   const [busca, setBusca] = useState("");
   const [estado, setEstado] = useState<string>("");
-
   const desde = useMemo(() => restarMeses(hasta, meses - 1), [hasta, meses]);
-  const q = useControl(desde, hasta, agruparPor, umbral);
+  const q = useControl(desde, hasta, agruparPor);
   const deptos = useDepartamentosDeBancos();
   const sedes = useSedes();
   const data = q.data;
-
   // Las partidas de la fila abierta. `abierta === ""` es la fila «sin asignar», que es donde se
   // arranca a atribuir: por eso se pide igual que cualquier otra.
-  const detalle = usePartidasDeDimension(desde, hasta, agruparPor, abierta ?? "", abierta !== null, umbral);
-
+  // Al detalle se entra por DEPARTAMENTO o por sede, nunca por gerencia: una gerencia no tiene
+  // partidas propias, y pedirlas con su id devolvería las de toda la empresa.
+  const dimDetalle = agruparPor === "gerencia" ? "departamento" : agruparPor;
+  const detalle = usePartidasDeDimension(desde, hasta, dimDetalle, abierta ?? "", abierta !== null);
   // Blindaje: un arreglo vacío puede llegar como null desde el backend y `null.map()` rompe la
   // pantalla entera. El servidor ya manda `[]`, pero una pantalla no se cae por eso.
   const filas = data?.filas ?? [];
   const mesesSalud = data?.meses ?? [];
-
   const conPresupuesto = useMemo(() => filas.filter((f) => f.presupuesto !== "").length, [filas]);
-
+  // El rótulo de la dimensión, en un solo lugar: estaba escrito a mano en seis sitios con un
+  // ternario «departamento : sede», y agregar la gerencia habría dejado la mitad diciendo «sede».
+  const dim = AGRUPAR_POR.find((o) => o.id === agruparPor) ?? AGRUPAR_POR[0]!;
+  const etiquetaDimension = dim.label.toLowerCase();
   // El filtrado es del CLIENTE: son 14 departamentos, no 14.000, y filtrar en el servidor obligaría
   // a recargar el cruce con el presupuesto en cada tecla.
   const filasVisibles = useMemo(() => {
     const t = normalizar(busca.trim());
     return filas.filter(
       (f) =>
-        (t === "" || normalizar(f.departamento).includes(t)) && (estado === "" || f.estado === estado),
+        (t === "" ||
+          normalizar(agruparPor === "gerencia" ? f.gerencia : f.departamento).includes(t)) &&
+        (estado === "" || f.estado === estado),
     );
-  }, [filas, busca, estado]);
-
+  }, [filas, busca, estado, agruparPor]);
   const filtroActivo = busca.trim() !== "" || estado !== "";
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Control por departamento"
-        description="Quién gastó, dónde, y cuánto le queda de su presupuesto."
+        title="Control presupuestario"
+        description="Ejecución del presupuesto por gerencia, departamento y sede."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <div className="flex items-end gap-1">
@@ -201,25 +197,26 @@ export function ControlPage() {
           </div>
         }
       />
-
       {/* LAS DOS MITADES DE LA META, arriba del control de gasto. Es la pregunta de la que
           cuelga todo lo demás —«¿vamos a cerrar como dijimos?»— y el gasto solo contesta la
           mitad. Va fuera del `q` del gasto: cada una carga por su cuenta, así que un error en
           una no deja la otra en blanco. */}
+      {/* EL CRITERIO, antes que los números. Un semáforo sin el criterio al lado es un color
+          que nadie puede discutir: «rojo» no dice si es rojo desde el 90 % o desde el 100 %. */}
+      <PoliticaPresupuestoPanel />
       <PresupuestoIngresoPanel desde={desde} hasta={hasta} />
-
       {q.isLoading && <LoadingState label="Cruzando el gasto con el presupuesto…" />}
       {q.isError && <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />}
-
       {data && (
         <>
           {data.aviso && (
             <div className="rounded-lg border border-pendiente/40 bg-pendiente/10 px-4 py-3">
-              <p className="text-sm font-medium text-content">Ojo con estos números</p>
+              <p className="text-sm font-medium text-content">
+                Advertencias sobre la confiabilidad de estos datos
+              </p>
               <p className="mt-0.5 text-sm text-content-muted">{data.aviso}</p>
             </div>
           )}
-
           {/* Semáforo de datos: el mismo criterio del análisis de partidas. */}
           <Card>
             <CardHeader>
@@ -229,8 +226,8 @@ export function ControlPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <p className="text-sm text-content-muted">
-                Un mes a medio clasificar muestra menos gasto del que tuvo, así que el presupuesto
-                parece menos consumido de lo que está.
+                Un mes parcialmente clasificado muestra menos gasto del real, por lo que el consumo
+                del presupuesto aparece menor de lo que es.
               </p>
               <div className="flex flex-wrap gap-2">
                 {mesesSalud.map((m) => (
@@ -258,34 +255,30 @@ export function ControlPage() {
               </div>
             </CardContent>
           </Card>
-
           {/*
             Filtros.
-
             Alineados por ARRIBA (`items-start`) y con todos los labels de UNA línea: alinear por
             abajo hacía que un texto de ayuda de dos líneas empujara su campo hacia arriba y la
             barra quedara escalonada. Por lo mismo el grupo de botones lleva su propio label
             («Agrupar por»): sin él, era el único control sin encabezado y no calzaba con los otros.
-            Los textos de ayuda que repetían lo obvio («por nombre», con el placeholder al lado) se
-            fueron: la unidad del umbral vive en el label y el «%» se dibuja dentro del campo.
+            El campo «Avisar al consumir __ %» YA NO ESTÁ. Era un ajuste de pantalla que no se
+            guardaba: cada quien lo movía y volvía a 90 al salir, así que dos personas miraban la
+            misma empresa con criterios distintos sin saberlo. Ahora el criterio es de la empresa
+            y se ve —y se cambia, con permiso— en «Criterio de evaluación», arriba.
           */}
           <Card>
             <CardContent className="flex flex-wrap items-start gap-4 pt-6">
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-content">Agrupar por</span>
                 <div className="flex h-10 items-stretch gap-1">
-                  {(
-                    [
-                      { id: "departamento", label: "Departamento" },
-                      { id: "sede", label: "Sede" },
-                    ] as const
-                  ).map((o) => (
+                  {AGRUPAR_POR.map((o) => (
                     <button
                       key={o.id}
                       type="button"
                       onClick={() => {
                         setAgruparPor(o.id);
                         setAbierta(null);
+                        setExpandidas({});
                       }}
                       className={cn(
                         "rounded-lg border px-3 text-sm font-medium shadow-sm transition-colors",
@@ -301,13 +294,19 @@ export function ControlPage() {
               </div>
               <div className="w-56">
                 <Input
-                  label={agruparPor === "departamento" ? "Buscar departamento" : "Buscar sede"}
+                  label={`Buscar ${etiquetaDimension}`}
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder={agruparPor === "departamento" ? "Logística" : "Cartago"}
+                  placeholder={
+                    agruparPor === "gerencia"
+                      ? "Operacional"
+                      : agruparPor === "departamento"
+                        ? "Logística"
+                        : "Cartago"
+                  }
                 />
               </div>
-              <div className="w-48">
+              <div className="w-56">
                 <Select
                   label="Estado"
                   value={estado}
@@ -315,23 +314,8 @@ export function ControlPage() {
                   options={FILTROS_ESTADO.map((f) => ({ value: f.id, label: f.label }))}
                 />
               </div>
-              <div className="w-40">
-                <div className="relative">
-                  <Input
-                    label="Avisar al consumir"
-                    value={umbral}
-                    onChange={(e) => setUmbral(e.target.value)}
-                    inputMode="decimal"
-                    className="pr-8"
-                  />
-                  <span className="pointer-events-none absolute bottom-0 right-3 flex h-10 items-center text-sm text-content-muted">
-                    %
-                  </span>
-                </div>
-              </div>
             </CardContent>
           </Card>
-
           <div className="grid gap-4 sm:grid-cols-3">
             <Card>
               <CardContent className="pt-6">
@@ -341,8 +325,8 @@ export function ControlPage() {
                 </p>
                 <p className="mt-0.5 text-xs text-content-muted">
                   {conPresupuesto === 0
-                    ? "todavía no se cargó ningún presupuesto"
-                    : `${conPresupuesto} departamento(s) con monto definido`}
+                    ? "Aún no se ha cargado ningún presupuesto"
+                    : `${conPresupuesto} ${etiquetaDimension}(s) con monto definido`}
                 </p>
               </CardContent>
             </Card>
@@ -353,7 +337,7 @@ export function ControlPage() {
                   {formatMoneda(data.total_gasto)}
                 </p>
                 <p className="mt-0.5 text-xs text-content-muted">
-                  todo el gasto, con dueño y sin dueño
+                  Incluye el gasto con y sin departamento asignado
                 </p>
               </CardContent>
             </Card>
@@ -369,18 +353,17 @@ export function ControlPage() {
                   {formatMoneda(data.sin_asignar)}
                 </p>
                 <p className="mt-0.5 text-xs text-content-muted">
-                  {data.sin_asignar_movs.toLocaleString("es-CR")} movimiento(s) que no se le cobran a
-                  nadie
+                  {data.sin_asignar_movs.toLocaleString("es-CR")} movimiento(s) sin departamento
+                  asignado
                 </p>
               </CardContent>
             </Card>
           </div>
-
           {/* La tabla */}
           <Card>
             <CardHeader>
               <CardTitle>
-                {agruparPor === "departamento" ? "Departamentos" : "Sedes"} · gasto contra
+                {dim.titulo} · gasto contra
                 presupuesto
               </CardTitle>
               {/* El «limpiar» vive acá y no en la barra de filtros: junto al aviso de que hay un
@@ -388,8 +371,8 @@ export function ControlPage() {
               {filtroActivo && (
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-content-muted">
                   <span>
-                    Mostrando {filasVisibles.length} de {filas.length}. Los totales de arriba son
-                    del rango completo, no de lo filtrado.
+                    Mostrando {filasVisibles.length} de {filas.length}. Los totales corresponden al
+                    rango completo, no al resultado filtrado.
                   </span>
                   <button
                     type="button"
@@ -399,7 +382,7 @@ export function ControlPage() {
                     }}
                     className="font-medium text-accent underline"
                   >
-                    Quitar el filtro
+                    Limpiar filtros
                   </button>
                 </p>
               )}
@@ -407,20 +390,20 @@ export function ControlPage() {
             <CardContent className="flex flex-col gap-3">
               {agruparPor === "sede" && (
                 <p className="text-sm text-content-muted">
-                  El presupuesto se define por <strong>departamento</strong>, no por sede: acá se ve
-                  el gasto real de cada lugar, sin comparación.
+                  El presupuesto se define por <strong>departamento</strong>, no por sede. Aquí se
+                  muestra el gasto real de cada lugar, sin comparación contra un presupuesto.
                 </p>
               )}
               {filas.length === 0 && toNumber(data.sin_asignar) === 0 ? (
-                <EmptyState message="No hay gasto en el rango elegido." />
+                <EmptyState message="No hay gasto registrado en el rango seleccionado." />
               ) : filasVisibles.length === 0 && filtroActivo ? (
-                <EmptyState message="Ningún departamento calza con el filtro." />
+                <EmptyState message={`Ningún ${etiquetaDimension} coincide con el filtro.`} />
               ) : (
                 <TableContainer>
                   <Table>
                     <THead>
                       <TR>
-                        <TH>{agruparPor === "departamento" ? "Departamento" : "Sede"}</TH>
+                        <TH>{dim.label}</TH>
                         <TH className="text-right">Movs</TH>
                         <TH className="text-right">Presupuesto</TH>
                         <TH className="text-right">Gasto</TH>
@@ -428,53 +411,25 @@ export function ControlPage() {
                         <TH className="text-right">Consumido</TH>
                         <TH>Estado</TH>
                         {agruparPor === "departamento" && <TH>Desglose por partida</TH>}
+                        {agruparPor === "gerencia" && <TH />}
                       </TR>
                     </THead>
                     <TBody>
                       {filasVisibles.map((f) => (
-                        <TR key={f.departamento_id}>
-                          <TD>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAbierta(abierta === f.departamento_id ? null : f.departamento_id)
-                              }
-                              className="text-left font-medium text-accent underline"
-                            >
-                              {f.departamento}
-                            </button>
-                          </TD>
-                          <TD className="text-right tabular-nums text-content-muted">{f.movs}</TD>
-                          <TD className="text-right tabular-nums">
-                            {f.presupuesto === "" ? "—" : formatMonto(f.presupuesto)}
-                          </TD>
-                          <TD className="text-right font-medium tabular-nums">
-                            {formatMonto(f.gasto)}
-                          </TD>
-                          <TD
-                            className={cn(
-                              "text-right tabular-nums",
-                              f.disponible !== "" && toNumber(f.disponible) < 0
-                                ? "font-medium text-negativo"
-                                : "",
-                            )}
-                          >
-                            {f.disponible === "" ? "—" : formatMonto(f.disponible)}
-                          </TD>
-                          <TD className="text-right tabular-nums">
-                            {f.consumido_pct === "" ? "—" : `${f.consumido_pct} %`}
-                          </TD>
-                          <TD>
-                            <Badge tone={TONO_ESTADO[f.estado] ?? "neutral"}>
-                              {ETIQUETA_ESTADO[f.estado] ?? f.estado}
-                            </Badge>
-                          </TD>
-                          {agruparPor === "departamento" && (
-                            <TD>
-                              <CeldaDesglose fila={f} />
-                            </TD>
-                          )}
-                        </TR>
+                        <FilaDeControl
+                          key={claveDeFila(f)}
+                          fila={f}
+                          agruparPor={agruparPor}
+                          expandida={expandidas[claveDeFila(f)] === true}
+                          abierta={abierta}
+                          onExpandir={() =>
+                            setExpandidas((prev) => ({
+                              ...prev,
+                              [claveDeFila(f)]: !prev[claveDeFila(f)],
+                            }))
+                          }
+                          onAbrirPartidas={(id) => setAbierta(abierta === id ? null : id)}
+                        />
                       ))}
                       {toNumber(data.sin_asignar) > 0 && !filtroActivo && (
                         <TR className="bg-negativo/5">
@@ -487,7 +442,7 @@ export function ControlPage() {
                               (sin asignar)
                             </button>
                             <span className="block text-xs text-content-muted">
-                              acá se empieza: abrilo y asigná el departamento de cada partida
+                              comience aquí: ábralo y asigne el departamento de cada partida
                             </span>
                           </TD>
                           <TD className="text-right tabular-nums text-content-muted">
@@ -511,7 +466,6 @@ export function ControlPage() {
               )}
             </CardContent>
           </Card>
-
           {/* El detalle de la fila abierta: en qué partidas, y el selector que atribuye */}
           {abierta !== null && (
             <DetallePartidas
@@ -533,26 +487,191 @@ export function ControlPage() {
               onError={(m) => toast.error(m)}
             />
           )}
-
           <PanelPresupuesto desde={desde} hasta={hasta} />
+          {/* La configuración del organigrama va al pie: se toca una vez y después casi nunca,
+              mientras que los números de arriba se leen todos los días. */}
+          <AdminGerencias />
           <AdminDepartamentos />
         </>
       )}
     </div>
   );
 }
-
 /**
  * La celda que muestra si el presupuesto del departamento está repartido por partida.
  *
  * `sin_repartir` negativo es lo que hay que ver: el desglose asigna más de lo que el departamento
  * tiene autorizado, y eso NO lo detecta el semáforo del consumo (el gasto todavía no llegó).
  */
+/**
+ * La clave de una fila. Agrupando por gerencia no hay `departamento_id` —la fila ES la gerencia—,
+ * y la fila de «sin gerencia» no tiene id de ninguna clase: se cae al nombre, que el servidor
+ * garantiza único dentro de la empresa.
+ */
+function claveDeFila(f: FilaControl): string {
+  return f.departamento_id !== "" ? f.departamento_id : f.gerencia_id !== "" ? f.gerencia_id : f.gerencia;
+}
+/**
+ * Una fila del control, que sirve para los tres niveles: gerencia, departamento y departamento
+ * dentro de una gerencia.
+ *
+ * Es UN componente y no tres porque las columnas son las mismas y los números se leen comparando
+ * entre niveles: si la fila de la gerencia formateara el consumo distinto de la de su
+ * departamento, nadie podría ver de un vistazo cuál de las dos arrastra a la otra.
+ *
+ * El clic hace cosas distintas según el nivel, y por una razón: una gerencia no tiene partidas
+ * propias —su gasto está en sus departamentos—, así que al tocarla se despliegan sus áreas. Un
+ * departamento sí las tiene, y al tocarlo se abre el detalle de sus partidas.
+ */
+function FilaDeControl({
+  fila,
+  agruparPor,
+  expandida,
+  abierta,
+  onExpandir,
+  onAbrirPartidas,
+  esHijo = false,
+}: {
+  fila: FilaControl;
+  agruparPor: AgruparControlPor;
+  expandida: boolean;
+  abierta: string | null;
+  onExpandir: () => void;
+  onAbrirPartidas: (id: string) => void;
+  esHijo?: boolean;
+}) {
+  const esGerencia = agruparPor === "gerencia" && !esHijo;
+  const hijos = fila.hijos ?? [];
+  const nombre = esGerencia ? fila.gerencia : fila.departamento;
+  return (
+    <>
+      <TR className={cn(esGerencia && "bg-surface-muted/40", esHijo && "bg-surface")}>
+        <TD>
+          <div className={cn("flex items-center gap-2", esHijo && "pl-6")}>
+            {esGerencia ? (
+              <button
+                type="button"
+                onClick={onExpandir}
+                className="flex items-center gap-2 text-left font-semibold text-content"
+                aria-expanded={expandida}
+              >
+                <span
+                  className={cn(
+                    "inline-block text-xs text-content-muted transition-transform",
+                    expandida && "rotate-90",
+                  )}
+                  aria-hidden
+                >
+                  ▶
+                </span>
+                {nombre}
+                <span className="text-xs font-normal text-content-muted">
+                  ({hijos.length} departamento{hijos.length === 1 ? "" : "s"})
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onAbrirPartidas(fila.departamento_id)}
+                className={cn(
+                  "text-left underline",
+                  esHijo ? "text-content" : "font-medium text-accent",
+                  abierta === fila.departamento_id && "font-semibold text-accent",
+                )}
+              >
+                {nombre}
+              </button>
+            )}
+          </div>
+        </TD>
+        <TD className="text-right tabular-nums text-content-muted">{fila.movs}</TD>
+        <TD className="text-right tabular-nums">
+          {fila.presupuesto === "" ? "—" : formatMonto(fila.presupuesto)}
+          {/* CUÁNTOS MESES CUBRE. Sin esto, un presupuesto de 3 meses se lee como si fuera el del
+              rango entero, que es de donde salía el «658 %»: nueve meses de gasto entre tres de
+              presupuesto. */}
+          {fila.presupuesto !== "" && fila.meses_sin_presupuesto > 0 && (
+            <span className="block text-[11px] font-normal text-content-muted">
+              Cubre {fila.meses_con_presupuesto} de{" "}
+              {fila.meses_con_presupuesto + fila.meses_sin_presupuesto} mes(es)
+            </span>
+          )}
+        </TD>
+        <TD className="text-right font-medium tabular-nums">
+          {/* Con cobertura parcial se muestra el gasto COMPARABLE, que es el que se divide entre
+              el presupuesto de la columna anterior; el total del rango va debajo para que no se
+              pierda. */}
+          {fila.presupuesto !== "" && fila.meses_sin_presupuesto > 0 ? (
+            <>
+              {formatMonto(fila.gasto_comparable)}
+              <span className="block text-[11px] font-normal text-content-muted">
+                {formatMonto(fila.gasto)} en todo el rango
+              </span>
+            </>
+          ) : (
+            formatMonto(fila.gasto)
+          )}
+        </TD>
+        <TD
+          className={cn(
+            "text-right tabular-nums",
+            fila.disponible !== "" && toNumber(fila.disponible) < 0
+              ? "font-medium text-negativo"
+              : "",
+          )}
+        >
+          {fila.disponible === "" ? "—" : formatMonto(fila.disponible)}
+        </TD>
+        <TD className="text-right tabular-nums">
+          {fila.consumido_pct === "" ? "—" : `${fila.consumido_pct} %`}
+        </TD>
+        <TD>
+          <Badge tone={TONO_ESTADO[fila.estado] ?? "neutral"}>
+            {ETIQUETA_ESTADO_CORTA[fila.estado] ?? fila.estado}
+          </Badge>
+        </TD>
+        {agruparPor === "departamento" && (
+          <TD>
+            <CeldaDesglose fila={fila} />
+          </TD>
+        )}
+        {agruparPor === "gerencia" && <TD />}
+      </TR>
+      {/* Los departamentos de la gerencia, desplegados. Llegaron en la MISMA respuesta que su
+          madre: pedirlos aparte podría traer otro total y entonces ninguna de las dos lecturas
+          sirve. */}
+      {esGerencia &&
+        expandida &&
+        (hijos.length === 0 ? (
+          <TR className="bg-surface">
+            <TD colSpan={8}>
+              <span className="pl-6 text-sm text-content-muted">
+                Esta gerencia no tiene departamentos atribuidos.
+              </span>
+            </TD>
+          </TR>
+        ) : (
+          hijos.map((h) => (
+            <FilaDeControl
+              key={claveDeFila(h)}
+              fila={h}
+              agruparPor={agruparPor}
+              expandida={false}
+              abierta={abierta}
+              onExpandir={() => undefined}
+              onAbrirPartidas={onAbrirPartidas}
+              esHijo
+            />
+          ))
+        ))}
+    </>
+  );
+}
 function CeldaDesglose({ fila }: { fila: FilaControl }) {
   if (fila.subpresupuestos === 0) {
     return (
       <span className="text-xs text-content-muted">
-        {fila.presupuesto === "" ? "—" : "sin desglosar"}
+        {fila.presupuesto === "" ? "—" : "Sin desglosar"}
       </span>
     );
   }
@@ -570,7 +689,6 @@ function CeldaDesglose({ fila }: { fila: FilaControl }) {
     </div>
   );
 }
-
 /** El detalle de una fila: sus partidas, con filtro propio y el subpresupuesto de cada una. */
 function DetallePartidas({
   esSinAsignar,
@@ -601,7 +719,6 @@ function DetallePartidas({
 }) {
   const [busca, setBusca] = useState("");
   const [estado, setEstado] = useState("");
-
   const lista = partidas ?? [];
   const visibles = useMemo(() => {
     const t = normalizar(busca.trim());
@@ -613,9 +730,7 @@ function DetallePartidas({
         (estado === "" || p.estado === estado),
     );
   }, [lista, busca, estado]);
-
   const filtroActivo = busca.trim() !== "" || estado !== "";
-
   return (
     <Card>
       <CardHeader>
@@ -625,7 +740,7 @@ function DetallePartidas({
         <p className="mb-3 text-sm text-content-muted">
           {esSinAsignar ? (
             <>
-              Elegí el departamento (y la sede) de cada partida:{" "}
+              Asigne el departamento (y la sede) de cada partida:{" "}
               <strong>queda atribuida toda su historia y todo su futuro</strong>, sin reclasificar ni
               volver a importar nada. Para la excepción de un movimiento puntual se usa la pantalla
               de{" "}
@@ -638,7 +753,6 @@ function DetallePartidas({
             "«De dónde salió» dice si la atribución la escribió alguien en el movimiento, si la heredó de la factura de CxP o si viene del default de la partida — que es donde hay que corregirla. En «Subpresupuesto» se le fija a cada partida cuánto puede gastar."
           )}
         </p>
-
         {lista.length > 8 && (
           <div className="mb-3 flex flex-wrap items-start gap-3">
             <div className="w-56">
@@ -688,7 +802,6 @@ function DetallePartidas({
             </div>
           </div>
         )}
-
         {cargando && <LoadingState label="Buscando las partidas…" />}
         {error !== "" && <ErrorState message={error} onRetry={onReintentar} />}
         {partidas && lista.length === 0 && (
@@ -807,7 +920,6 @@ function DetallePartidas({
     </Card>
   );
 }
-
 /**
  * El monto que esta partida puede gastar dentro del departamento.
  *
@@ -817,12 +929,11 @@ function DetallePartidas({
  */
 /** «set 26» — el mes en la forma corta que cabe debajo de una barra. */
 function mesCorto(periodo: string): string {
-  const largo = etiquetaPeriodo(periodo); // «Septiembre 2026»
+  const largo = etiquetaPeriodo(periodo); // «Setiembre 2026»
   const [nombre, anio] = largo.split(" ");
   if (!nombre || !anio) return periodo;
   return `${nombre.slice(0, 3).toLowerCase()} ${anio.slice(-2)}`;
 }
-
 /**
  * La forma del gasto de una partida a lo largo del rango.
  *
@@ -839,18 +950,15 @@ function mesCorto(periodo: string): string {
  */
 function CuandoSeGasto({ meses, pico }: { meses: GastoMes[]; pico: string }) {
   if (!meses || meses.length === 0) return <span className="text-xs text-content-muted">—</span>;
-
   // Un solo mes: no hay forma que mostrar y una barra sola engaña (se vería siempre «llena»).
   if (meses.length === 1) {
     return <span className="whitespace-nowrap text-xs text-content-muted">{mesCorto(meses[0]!.periodo)}</span>;
   }
-
   const valores = meses.map((m) => Math.abs(toNumber(m.gasto)));
   const mayor = Math.max(...valores);
   const detalle = meses
     .map((m, i) => `${mesCorto(m.periodo)}: ${formatMonto(m.gasto)} (${m.movs} mov.)${valores[i] === mayor ? " ← el más alto" : ""}`)
     .join("\n");
-
   return (
     <div className="whitespace-nowrap" title={detalle}>
       <div className="flex h-7 items-end gap-[2px]">
@@ -873,7 +981,6 @@ function CuandoSeGasto({ meses, pico }: { meses: GastoMes[]; pico: string }) {
     </div>
   );
 }
-
 function SubpresupuestoDePartida({
   departamentoID,
   partida,
@@ -891,12 +998,10 @@ function SubpresupuestoDePartida({
   const borrar = useBorrarPresupuesto();
   const [editando, setEditando] = useState(false);
   const [monto, setMonto] = useState("");
-
   // Sin partida (movimientos sin clasificar) no hay a qué ponerle un subpresupuesto.
   if (partida.clasificacion_id === "") {
     return <span className="text-xs text-content-muted">hay que clasificarlo primero</span>;
   }
-
   if (!editando) {
     return (
       <button
@@ -914,10 +1019,9 @@ function SubpresupuestoDePartida({
       </button>
     );
   }
-
   function enviar() {
     if (monto.trim() === "") {
-      onError("Escribí el monto o quitá el subpresupuesto.");
+      onError("Indique el monto o elimine el subpresupuesto.");
       return;
     }
     guardar.mutate(
@@ -936,7 +1040,6 @@ function SubpresupuestoDePartida({
       },
     );
   }
-
   return (
     <div className="flex items-center justify-end gap-1">
       <div className="w-28">
@@ -982,7 +1085,6 @@ function SubpresupuestoDePartida({
     </div>
   );
 }
-
 /**
  * El selector que atribuye una partida.
  *
@@ -1025,7 +1127,6 @@ function AsignarPartida({
   // guardar con la sede vacía se la BORRARÍA a la partida sin que nadie lo haya pedido.
   const [deptoID, setDeptoID] = useState(departamentoActual);
   const [sedeID, setSedeID] = useState(sedeActual);
-
   // Sin partida no hay nada que atribuir: pasa con «(sin clasificar)», que es un movimiento sin
   // partida todavía. Ahí el trabajo es clasificarlo, no atribuirlo.
   if (clasificacionID === "") {
@@ -1035,7 +1136,6 @@ function AsignarPartida({
       </span>
     );
   }
-
   if (!editando) {
     return (
       <div className="flex items-center gap-2">
@@ -1054,12 +1154,11 @@ function AsignarPartida({
       </div>
     );
   }
-
   function guardar(vaciar = false) {
     const depto = vaciar ? "" : deptoID;
     const sede = vaciar ? "" : sedeID;
     if (!vaciar && !depto && !sede) {
-      onError("Elegí un departamento o una sede. Para dejarla sin atribuir, usá «Quitar».");
+      onError("Seleccione un departamento o una sede. Para dejarla sin atribuir, use «Quitar».");
       return;
     }
     asignar.mutate(
@@ -1078,9 +1177,7 @@ function AsignarPartida({
       },
     );
   }
-
   const yaAtribuida = departamentoActual !== "" || sedeActual !== "";
-
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-end gap-2">
@@ -1118,7 +1215,6 @@ function AsignarPartida({
           </Button>
         )}
       </div>
-
       {/* Cambiar el default de la PARTIDA no mueve los movimientos que tienen la atribución
           escrita encima. Decirlo acá evita el peor final: cambiar, ver que la fila sigue igual, y
           concluir que el sistema no guardó. */}
@@ -1132,41 +1228,47 @@ function AsignarPartida({
     </div>
   );
 }
-
-/** El panel para cargar el presupuesto del mes: el total del departamento y su desglose. */
+/** El año de hoy, para proponer el que se está presupuestando. */
+function anioDeHoy(): string {
+  return String(new Date().getFullYear());
+}
+/** El panel para cargar el presupuesto: el total del departamento y su desglose. */
 function PanelPresupuesto({ desde, hasta }: { desde: string; hasta: string }) {
   const toast = useToast();
   const deptos = useDepartamentosDeBancos();
   const lineas = usePresupuesto(desde, hasta);
-  const guardar = useGuardarPresupuesto();
+  const guardar = useGuardarPresupuestoEnRango();
   const borrar = useBorrarPresupuesto();
-
   const [deptoID, setDeptoID] = useState("");
-  const [periodo, setPeriodo] = useState(hasta);
+  const [alcance, setAlcance] = useState<AlcancePresupuesto>("ANIO");
+  const [anio, setAnio] = useState(anioDeHoy);
+  // Los meses NO salen de PeriodoSelector: ese ofrece hasta el mes en curso, porque sirve para
+  // consultar lo cargado. Un presupuesto se declara HACIA ADELANTE, así que acá va la entrada de
+  // mes del navegador, que no tiene tope.
+  const [mesDesde, setMesDesde] = useState(hasta);
+  const [mesHasta, setMesHasta] = useState(hasta);
   const [monto, setMonto] = useState("");
   const [soloTotales, setSoloTotales] = useState(false);
-
   function enviar() {
-    if (!deptoID || monto.trim() === "") {
-      toast.error("Elegí el departamento y escribí el monto.");
+    const rango = rangoDelAlcance(alcance, anio, mesDesde, mesHasta);
+    if (!deptoID || monto.trim() === "" || !rango) {
+      toast.error("Seleccione el departamento y el período, e indique el monto.");
       return;
     }
     guardar.mutate(
-      { departamento_id: deptoID, periodo, monto: montoParaApi(monto) },
+      { departamento_id: deptoID, ...rango, monto: montoParaApi(monto) },
       {
-        onSuccess: () => {
-          toast.success("Presupuesto guardado.");
+        onSuccess: (r) => {
+          toast.success(avisoDeGuardado(r.meses, r.reemplazados));
           setMonto("");
         },
         onError: (err) => toast.error(mensajeError(err)),
       },
     );
   }
-
   const todas = lineas.data ?? [];
   const visibles = soloTotales ? todas.filter((l) => l.clasificacion_id === "") : todas;
   const cuantosSub = todas.filter((l) => l.clasificacion_id !== "").length;
-
   return (
     <Card>
       <CardHeader>
@@ -1189,10 +1291,54 @@ function PanelPresupuesto({ desde, hasta }: { desde: string; hasta: string }) {
             ]}
             className="min-w-48"
           />
-          <PeriodoSelector label="Mes" value={periodo} onChange={setPeriodo} id="presu-periodo" />
+          <Select
+            label="Aplica a"
+            value={alcance}
+            onChange={(e) => setAlcance(e.target.value as AlcancePresupuesto)}
+            options={[
+              { value: "ANIO", label: "Todo el año" },
+              { value: "RANGO", label: "Un rango de meses" },
+              { value: "MES", label: "Un solo mes" },
+            ]}
+            className="min-w-44"
+          />
+          {alcance === "ANIO" ? (
+            <div className="w-28">
+              <Input
+                label="Año"
+                id="presu-anio"
+                inputMode="numeric"
+                value={anio}
+                onChange={(e) => setAnio(e.target.value)}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="w-44">
+                <Input
+                  label={alcance === "MES" ? "Mes" : "Desde"}
+                  id="presu-desde"
+                  type="month"
+                  value={mesDesde}
+                  onChange={(e) => setMesDesde(e.target.value)}
+                />
+              </div>
+              {alcance === "RANGO" && (
+                <div className="w-44">
+                  <Input
+                    label="Hasta"
+                    id="presu-hasta"
+                    type="month"
+                    value={mesHasta}
+                    onChange={(e) => setMesHasta(e.target.value)}
+                  />
+                </div>
+              )}
+            </>
+          )}
           <div className="w-40">
             <Input
-              label="Monto del mes"
+              label="Monto por mes"
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
               inputMode="decimal"
@@ -1203,7 +1349,16 @@ function PanelPresupuesto({ desde, hasta }: { desde: string; hasta: string }) {
             Guardar
           </Button>
         </div>
-
+        {/* El monto es MENSUAL, no el total del período: decirlo acá evita el error de escribir el
+            presupuesto anual completo en una casilla que lo va a repetir doce veces. */}
+        {alcance !== "MES" && (
+          <p className="-mt-2 text-xs text-content-muted">
+            El monto es <strong>de cada mes</strong>: se escribe igual en todos los meses del
+            período elegido
+            {alcance === "ANIO" && /^\d{4}$/.test(anio) ? ` (enero a diciembre de ${anio})` : ""}.
+            Los meses que ya tuvieran un monto se reemplazan, y el aviso dice cuántos.
+          </p>
+        )}
         {cuantosSub > 0 && (
           <label className="flex w-fit items-center gap-2 text-sm text-content-muted">
             <input
@@ -1215,7 +1370,6 @@ function PanelPresupuesto({ desde, hasta }: { desde: string; hasta: string }) {
             Ver solo los totales por departamento (esconder los {cuantosSub} desglose(s) por partida)
           </label>
         )}
-
         {visibles.length > 0 && (
           <TableContainer>
             <Table>

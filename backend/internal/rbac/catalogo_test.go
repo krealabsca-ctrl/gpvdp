@@ -134,8 +134,12 @@ func TestCatalogoSinDuplicados(t *testing.T) {
 	// → 110 con la mitad de INGRESO de «Mi presupuesto» (16-nov-2026, mig 0125). Va separado del
 	// de gasto porque «en algunos casos aplica solo para gastos, en otras ingresos también»: con
 	// un permiso único no habría forma de dar uno sin el otro.
-	if len(Catalogo) != 110 {
-		t.Errorf("catálogo tiene %d permisos, se esperaban 110", len(Catalogo))
+	// → 113 con las gerencias y los umbrales del presupuesto (11-dic-2026, mig 0130). Son DOS y
+	// no uno: armar el organigrama es administración, mientras que fijar a partir de qué
+	// porcentaje se da por excedida un área es una decisión de Finanzas o del GG. El GG puede
+	// querer mover el umbral sin poder tocar quién cuelga de quién.
+	if len(Catalogo) != 113 {
+		t.Errorf("catálogo tiene %d permisos, se esperaban 113", len(Catalogo))
 	}
 }
 

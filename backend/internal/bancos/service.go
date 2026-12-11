@@ -302,7 +302,7 @@ type Repository interface {
 	BuscarMovimientosPorTupla(ctx context.Context, empresaID string, cuentas, fechas, debitos, creditos, documentos []string) ([]MovimientoCalzado, error)
 	AplicarClasificacionesEnBloque(ctx context.Context, empresaID string, asigs []AsignacionClasif) (int, error)
 	MovimientosPlantillaClasif(ctx context.Context, empresaID, desde, hasta string, soloSinClasificar bool, limite int) ([]MovimientosParaPlantilla, error)
-	SeriePorPartida(ctx context.Context, empresaID, desde, hasta string) ([]TendenciaPartida, error)
+	SeriePorPartida(ctx context.Context, empresaID, desde, hasta string, ventana VentanaDeDias) ([]TendenciaPartida, error)
 	// CarteraPendiente: lo que se debe a proveedores, partido en vencido y por vencer. El flujo
 	// proyectado lo informa APARTE de la proyección: es un stock que se arrastra, no un flujo
 	// del mes que viene, y sumarlo haría que el próximo mes pareciera catastrófico.
@@ -314,6 +314,12 @@ type Repository interface {
 	AreasDelUsuario(ctx context.Context, empresaID, usuarioID string) ([]AreaDelUsuario, error)
 	PartidasDeIngresoDelUsuario(ctx context.Context, empresaID, usuarioID string) ([]PartidaDelUsuario, error)
 	PeriodosConMovimiento(ctx context.Context, empresaID string) ([]string, error)
+	MarcaDeLaEmpresa(ctx context.Context, empresaID string) (MarcaDeEmpresa, error)
+	LogoDeLaEmpresa(ctx context.Context, empresaID string) (LogoDeEmpresa, error)
+	GuardarColorMarca(ctx context.Context, empresaID, color string) error
+	GuardarLogo(ctx context.Context, empresaID, tipo, nombre string, contenido []byte) error
+	BorrarLogo(ctx context.Context, empresaID string) error
+	GastoPorDimensionYMes(ctx context.Context, empresaID, desde, hasta, agruparPor string) ([]GastoDimensionMes, error)
 	UsuarioDeLaEmpresa(ctx context.Context, empresaID, usuarioID string) (string, string, bool, error)
 	PermisosDeAlcanceDelUsuario(ctx context.Context, empresaID, usuarioID string) (bool, bool, error)
 	GuardarAreasDelUsuario(ctx context.Context, empresaID, usuarioID string, areas []AreaAsignada) error
@@ -329,12 +335,24 @@ type Repository interface {
 	CambiarActivoDepartamento(ctx context.Context, empresaID, deptoID string, activo bool) error
 	UsoDeDepartamento(ctx context.Context, empresaID, deptoID string) (UsoDepartamento, error)
 	EliminarDepartamento(ctx context.Context, empresaID, deptoID string) error
+
+	// Gerencias: el nivel con el que lee la Gerencia General (migración 0130).
+	GerenciasDeLaEmpresa(ctx context.Context, empresaID string, soloActivas bool) ([]Gerencia, error)
+	CrearGerencia(ctx context.Context, empresaID, nombre, codigo string) (Gerencia, error)
+	ActualizarGerencia(ctx context.Context, empresaID, gerenciaID, nombre, codigo string, orden int) error
+	CambiarActivoGerencia(ctx context.Context, empresaID, gerenciaID string, activo bool) error
+	DepartamentosDeGerencia(ctx context.Context, empresaID, gerenciaID string) (int, error)
+	EliminarGerencia(ctx context.Context, empresaID, gerenciaID string) error
+	AtribuirDepartamento(ctx context.Context, empresaID, deptoID, gerenciaID string) error
+	PoliticaDePresupuesto(ctx context.Context, empresaID string) (PoliticaPresupuesto, error)
+	GuardarPoliticaDePresupuesto(ctx context.Context, empresaID, aviso, critico, nota, usuarioID string) error
+	GerenciaDeCadaDepartamento(ctx context.Context, empresaID string) (map[string]GerenciaBreve, error)
 	UsoDeSede(ctx context.Context, empresaID, sedeID string) (UsoDepartamento, error)
 	EliminarSede(ctx context.Context, empresaID, sedeID string) error
 	AsignarDimensionesClasificacion(ctx context.Context, empresaID, clasifID, deptoID, sedeID string) (int, error)
 	AsignarDimensionesMovimiento(ctx context.Context, empresaID, movID, deptoID, sedeID string) error
 	GastoPorDimension(ctx context.Context, empresaID, desde, hasta, agruparPor string) ([]GastoDimension, error)
-	PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID string) ([]GastoPartidaDimension, error)
+	PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID string, ventana VentanaDeDias) ([]GastoPartidaDimension, error)
 	PresupuestoDelRango(ctx context.Context, empresaID, desde, hasta string) ([]PresupuestoLinea, error)
 
 	// Presupuesto de INGRESO (mig 0116): la otra mitad de la meta. Va en el mismo repositorio que
@@ -353,6 +371,8 @@ type Repository interface {
 	RealPorMesDelAnio(ctx context.Context, empresaID string, anio int) (map[string][2]decimal.Decimal, error)
 	MetasPorMesDelAnio(ctx context.Context, empresaID string, anio int) (map[string][2]decimal.Decimal, error)
 	GuardarPresupuesto(ctx context.Context, empresaID, deptoID, clasifID, periodo, monto, nota, usuarioID string) error
+	// GuardarPresupuestoEnMeses escribe el mismo monto en varios meses y devuelve (creados, reemplazados).
+	GuardarPresupuestoEnMeses(ctx context.Context, empresaID, deptoID, clasifID string, periodos []string, monto, nota, usuarioID string) (int, int, error)
 	BorrarPresupuesto(ctx context.Context, empresaID, deptoID, clasifID, periodo string) error
 	CalendarioDiario(ctx context.Context, empresaID, periodo string) ([]DiaCalendario, error)
 	ResumenPorCuenta(ctx context.Context, empresaID, periodo string) ([]CuentaResumen, error)
@@ -361,6 +381,9 @@ type Repository interface {
 	SendaIngresos(ctx context.Context, empresaID, periodo string) ([]DiaMonto, error)
 	SendasIngresosRango(ctx context.Context, empresaID string, periodos []string) ([]SendaMes, error)
 	IngresosPorClasificacion(ctx context.Context, empresaID, periodo string) ([]LineaIngreso, error)
+	// CreditoNoContadoDelMes: la plata que entró y NO cuenta como ingreso (sin clasificar, o en un
+	// concepto que no es de ingreso). Es el aviso que acompaña al desglose por línea.
+	CreditoNoContadoDelMes(ctx context.Context, empresaID, periodo string) (CreditoNoContado, error)
 	GuardarEscenario(ctx context.Context, empresaID string, e EscenarioNuevo) (string, error)
 	ListarEscenarios(ctx context.Context, empresaID, periodo string) ([]EscenarioGuardado, error)
 

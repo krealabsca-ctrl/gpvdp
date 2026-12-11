@@ -151,7 +151,7 @@ describe("«Falta un movimiento» usa la MISMA fecha que la regla de esperar", (
       expect(avisoFechaSinCargar(fecha, SETIEMBRE) !== "").toBe(esperar);
       const vacio = mensajeVacio({
         hayFiltro: true,
-        mesActivo: "Septiembre 2026",
+        mesActivo: "Setiembre 2026",
         desde: fecha,
         carga: SETIEMBRE,
       });
@@ -188,10 +188,10 @@ describe("cargaDeLaBusqueda", () => {
 
 describe("mensajeVacio", () => {
   it("la partida vacía dice el mes, o que fue el filtro", () => {
-    expect(mensajeVacio({ hayFiltro: false, mesActivo: "Septiembre 2026", carga: SETIEMBRE })).toBe(
-      "Todavía no entró nada de tu partida en Septiembre 2026.",
+    expect(mensajeVacio({ hayFiltro: false, mesActivo: "Setiembre 2026", carga: SETIEMBRE })).toBe(
+      "Todavía no entró nada de tu partida en Setiembre 2026.",
     );
-    expect(mensajeVacio({ hayFiltro: true, mesActivo: "Septiembre 2026", carga: SETIEMBRE })).toMatch(
+    expect(mensajeVacio({ hayFiltro: true, mesActivo: "Setiembre 2026", carga: SETIEMBRE })).toMatch(
       /^Ningún movimiento de tu partida coincide/,
     );
   });
@@ -199,7 +199,7 @@ describe("mensajeVacio", () => {
   // Y nunca habla de lo que nadie clasificó: esa lista se quitó de la pantalla el 23-set-2026.
   it("no menciona créditos sin partida", () => {
     for (const hayFiltro of [true, false]) {
-      const t = mensajeVacio({ hayFiltro, mesActivo: "Septiembre 2026", carga: SETIEMBRE });
+      const t = mensajeVacio({ hayFiltro, mesActivo: "Setiembre 2026", carga: SETIEMBRE });
       expect(t).not.toMatch(/sin partida|nadie clasificó/i);
     }
   });

@@ -26,7 +26,7 @@ import {
   TableContainer,
   TR,
 } from "@/components/ui";
-import { formatFecha, formatMoneda } from "@/lib/format";
+import { etiquetaPeriodo, formatFecha, formatMoneda } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { useMisResponsabilidades } from "@/features/cxp/hooks";
 import { useTienePermiso } from "@/features/auth/permisos";
@@ -34,7 +34,6 @@ import {
   ETIQUETA_RESPALDO,
   SEMAFORO,
   correrPeriodo,
-  etiquetaPeriodo,
   tonoRespaldo,
 } from "@/features/cxp/dominioResponsabilidad";
 

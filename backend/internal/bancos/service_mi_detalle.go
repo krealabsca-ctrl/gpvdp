@@ -9,7 +9,7 @@ import "context"
 // Tres guardas, en orden: sin alcance corta, el área pedida tiene que ser suya, y recién entonces
 // se reusa el cálculo de Finanzas. La segunda es la nueva y la que importa: acá el id del área
 // viaja en el pedido, así que es lo único que impide pedir el desglose del área de otro.
-func (s *Service) MisPartidasDeArea(ctx context.Context, empresaID, usuarioID, desde, hasta, departamentoID, umbral string) ([]GastoPartidaDimension, error) {
+func (s *Service) MisPartidasDeArea(ctx context.Context, empresaID, usuarioID, desde, hasta, departamentoID string, ventana VentanaDeDias) ([]GastoPartidaDimension, error) {
 	areas, err := s.repo.AreasDelUsuario(ctx, empresaID, usuarioID)
 	if err != nil {
 		return nil, err
@@ -20,14 +20,14 @@ func (s *Service) MisPartidasDeArea(ctx context.Context, empresaID, usuarioID, d
 	if !EsAreaDeLaPersona(areas, departamentoID) {
 		return nil, ErrAreaFueraDeMiAlcance
 	}
-	return s.PartidasDeDimension(ctx, empresaID, desde, hasta, "departamento", departamentoID, umbral)
+	return s.PartidasDeDimension(ctx, empresaID, desde, hasta, "departamento", departamentoID, ventana)
 }
 
 // MiSerieDeIngreso devuelve el mes a mes de las partidas de la persona.
 //
 // Trae todas de una vez y no una por una: quien tiene este permiso maneja dos o tres canales de
 // cobro, no treinta, y una llamada por partida convertiría abrir la pantalla en cinco viajes.
-func (s *Service) MiSerieDeIngreso(ctx context.Context, empresaID, usuarioID, desde, hasta string) (MiIngresoSerie, error) {
+func (s *Service) MiSerieDeIngreso(ctx context.Context, empresaID, usuarioID, desde, hasta string, ventana VentanaDeDias) (MiIngresoSerie, error) {
 	partidas, err := s.repo.PartidasDeIngresoDelUsuario(ctx, empresaID, usuarioID)
 	if err != nil {
 		return MiIngresoSerie{}, err
@@ -36,7 +36,7 @@ func (s *Service) MiSerieDeIngreso(ctx context.Context, empresaID, usuarioID, de
 		return MiIngresoSerie{}, ErrSinPartidasDeIngreso
 	}
 
-	series, err := s.repo.SeriePorPartida(ctx, empresaID, desde, hasta)
+	series, err := s.repo.SeriePorPartida(ctx, empresaID, desde, hasta, ventana)
 	if err != nil {
 		return MiIngresoSerie{}, err
 	}

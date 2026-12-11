@@ -6,7 +6,24 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/gpvdp/erp/internal/httpx"
 )
+
+// ventanaDeDias lee el recorte por días del mes: `dia_desde` y `dia_hasta`.
+//
+// Se llama DESPUÉS de `rangoDeMeses` y se corta igual que él, con 400: una ventana inválida que se
+// ignorara en silencio mostraría el mes entero mientras la pantalla dice que está filtrando, y esa
+// es la peor forma de equivocarse acá —un número correcto bajo un rótulo que miente—.
+func ventanaDeDias(c *gin.Context) (VentanaDeDias, bool) {
+	v, err := LeerVentanaDeDias(c.Query("dia_desde"), c.Query("dia_hasta"))
+	if err != nil {
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
+			"el rango de días tiene que ser dos números del 1 al 31, y el primero no mayor que el segundo")
+		return VentanaDeDias{}, false
+	}
+	return v, true
+}
 
 // MiPresupuesto GET /v1/bancos/mi-presupuesto (bancos.ver_mi_presupuesto)
 //
@@ -26,7 +43,7 @@ func (h *Handler) MiPresupuesto(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.MiPresupuestoDeArea(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(),
-		desde, hasta, c.Query("umbral"))
+		desde, hasta)
 	if err != nil {
 		h.responderError(c, err, "mi-presupuesto")
 		return
@@ -68,8 +85,12 @@ func (h *Handler) MisPartidasDeArea(c *gin.Context) {
 	if !ok {
 		return
 	}
+	ventana, ok := ventanaDeDias(c)
+	if !ok {
+		return
+	}
 	res, err := h.svc.MisPartidasDeArea(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(),
-		desde, hasta, c.Query("departamento_id"), c.Query("umbral"))
+		desde, hasta, c.Query("departamento_id"), ventana)
 	if err != nil {
 		h.responderError(c, err, "mis-partidas-de-area")
 		return
@@ -87,9 +108,62 @@ func (h *Handler) MiSerieDeIngreso(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.MiSerieDeIngreso(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(), desde, hasta)
+	ventana, ok := ventanaDeDias(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.MiSerieDeIngreso(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(), desde, hasta, ventana)
 	if err != nil {
 		h.responderError(c, err, "mi-serie-de-ingreso")
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// MiPresupuestoMesAMes GET /v1/bancos/mi-presupuesto/meses (bancos.ver_mi_presupuesto)
+//
+// La tabla que hace que el número signifique algo: cada mes contra SU propio presupuesto. El
+// agregado del rango no se puede comparar mientras el presupuesto no cubra el rango, y así fue
+// como una cifra de 3 meses contra un gasto de 9 salía como «658 %, se pasó».
+func (h *Handler) MiPresupuestoMesAMes(c *gin.Context) {
+	claims, ok := claimsDe(c)
+	if !ok {
+		return
+	}
+	desde, hasta, ok := rangoDeMeses(c)
+	if !ok {
+		return
+	}
+	ventana, ok := ventanaDeDias(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.MiPresupuestoMesAMes(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(),
+		desde, hasta, c.Query("departamento_id"), ventana)
+	if err != nil {
+		h.responderError(c, err, "mi-presupuesto-meses")
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// MiIngresoMesAMes GET /v1/bancos/mi-ingreso/meses (bancos.ver_mi_ingreso)
+func (h *Handler) MiIngresoMesAMes(c *gin.Context) {
+	claims, ok := claimsDe(c)
+	if !ok {
+		return
+	}
+	desde, hasta, ok := rangoDeMeses(c)
+	if !ok {
+		return
+	}
+	ventana, ok := ventanaDeDias(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.MiIngresoMesAMes(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(), desde, hasta, ventana)
+	if err != nil {
+		h.responderError(c, err, "mi-ingreso-meses")
 		return
 	}
 	c.JSON(http.StatusOK, res)

@@ -31,7 +31,14 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { descargarBlob } from "@/lib/csv";
-import { formatFecha, formatMoneda, montoLegible, montoParaApi, toNumber } from "@/lib/format";
+import {
+  formatFecha,
+  formatMoneda,
+  MESES,
+  montoLegible,
+  montoParaApi,
+  toNumber,
+} from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { rrhhApi } from "@/api/rrhh";
 import { useTienePermiso } from "@/features/auth/permisos";
@@ -59,11 +66,6 @@ import type {
 } from "@/api/rrhh";
 
 const ANIO_BASE = 2026;
-
-const MESES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-];
 
 const TONO_ESTADO: Record<string, BadgeTone> = {
   BORRADOR: "pendiente",

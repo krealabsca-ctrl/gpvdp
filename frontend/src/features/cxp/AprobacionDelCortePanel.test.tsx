@@ -92,6 +92,33 @@ describe("AprobacionDelCortePanel", () => {
     } as unknown as ReturnType<typeof useExcluidasDelLote>);
   });
 
+  // EL AVISO A LA GERENCIA (7-dic-2026): mandar el corte le escribe a quien puede aprobarlo, y lo
+  // que la pantalla contesta tiene que decir si le llegó a alguien. Hoy, en producción, ninguna
+  // cuenta activa tiene `cxp.aprobar_lote`: el caso de cero es el que va a pasar.
+  it("después de mandar el corte dice a cuántos se les avisó", async () => {
+    comoUsuarioCon("cxp.tesoreria");
+    mandar.mockImplementation((_id: string, opts: { onSuccess: (r: unknown) => void }) =>
+      opts.onSuccess({ lote: lote({ estado: "EN_APROBACION" }), avisados: 2 }),
+    );
+    render(envolver(<AprobacionDelCortePanel lote={lote({ estado: "ABIERTO" })} />));
+
+    await userEvent.click(screen.getByRole("button", { name: "Generar definitivo" }));
+    await waitFor(() => expect(screen.getByText(/se le avisó por correo a 2 personas/i)).toBeInTheDocument());
+  });
+
+  it("si no hay a quién avisarle lo dice, en vez de cantar victoria", async () => {
+    comoUsuarioCon("cxp.tesoreria");
+    mandar.mockImplementation((_id: string, opts: { onSuccess: (r: unknown) => void }) =>
+      opts.onSuccess({ lote: lote({ estado: "EN_APROBACION" }), avisados: 0 }),
+    );
+    render(envolver(<AprobacionDelCortePanel lote={lote({ estado: "ABIERTO" })} />));
+
+    await userEvent.click(screen.getByRole("button", { name: "Generar definitivo" }));
+    await waitFor(() => expect(screen.getByText(/no se le avisó a nadie/i)).toBeInTheDocument());
+    // Y el corte SÍ quedó mandado: sin esto, tesorería lo volvería a mandar.
+    expect(screen.getByText(/quedó esperando a la gerencia/i)).toBeInTheDocument();
+  });
+
   it("a quien arma el corte NO le ofrece aprobarlo", async () => {
     comoUsuarioCon("cxp.tesoreria");
     render(envolver(<AprobacionDelCortePanel lote={lote({ estado: "EN_APROBACION" })} />));
@@ -107,20 +134,20 @@ describe("AprobacionDelCortePanel", () => {
 
     expect(screen.getByRole("button", { name: "Aprobar el corte" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Devolver" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Mandar a aprobar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generar definitivo" })).not.toBeInTheDocument();
   });
 
   it("cada acción solo aparece en su estado", async () => {
     comoUsuarioCon("cxp.tesoreria", "cxp.aprobar_lote");
 
     const { unmount } = render(envolver(<AprobacionDelCortePanel lote={lote({ estado: "ABIERTO" })} />));
-    expect(screen.getByRole("button", { name: "Mandar a aprobar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generar definitivo" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Aprobar el corte" })).not.toBeInTheDocument();
     unmount();
 
     render(envolver(<AprobacionDelCortePanel lote={lote({ estado: "APROBADO" })} />));
     // Ya aprobado: no hay nada más que hacer acá.
-    expect(screen.queryByRole("button", { name: "Mandar a aprobar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generar definitivo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Aprobar el corte" })).not.toBeInTheDocument();
   });
 

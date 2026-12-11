@@ -9,41 +9,56 @@ import (
 	"go.uber.org/zap"
 )
 
-func TestMacroDescripcionLlevaLaHuella(t *testing.T) {
+// Estos casos van contra `descripcionDePago`, que es lo que llama `escribirMacroTxt`. Antes
+// probaban una función aparte (`macroDescripcion`), y cuando el detalle cambió el 8-dic esa función
+// quedó sin usar: las pruebas seguían verdes sobre un camino que la macro ya no recorría.
+//
+// Lo que cubren acá son los bordes con algo VACÍO; el formato normal está en `detalle_banco_test.go`.
+func TestLoQueViajaAlBancoLlevaLaHuella(t *testing.T) {
 	casos := []struct {
 		nombre, consecutivo, huella, quiere string
 	}{
-		// Nomenclatura del usuario (2026-08-17): «FC» + los 6 dígitos + la huella.
+		// Nomenclatura del usuario (2026-08-17, compactada el 8-dic): «FC»+6 dígitos y la huella.
 		{
 			"consecutivo largo + huella",
 			"00100001010000025786", "CXP-A1B2C3D4E5F6",
-			"FC 025786 CXPA1B2C3D4E5F6",
+			"FC025786 CXPA1B2C3D4E5F6",
 		},
 		{
 			"consecutivo corto se rellena a 6",
 			"1000", "CXP-0123456789AB",
-			"FC 001000 CXP0123456789AB",
+			"FC001000 CXP0123456789AB",
 		},
 		{
 			// Sin programar no hay huella: el pago sigue siendo legible para el proveedor.
+			// Pasa de verdad: 1 de los 99 documentos en lote de la base no tiene huella.
 			"sin huella queda legible",
 			"00100001010000025786", "",
-			"FC 025786",
+			"FC025786",
 		},
-		{"sin consecutivo ni huella", "", "", "FC"},
-		{"solo huella", "", "CXP-A1B2C3D4E5F6", "FC CXPA1B2C3D4E5F6"},
+		// SIN NADA QUE DECIR EL CAMPO VA VACÍO, y antes decía «FC» —un prefijo que anunciaba un
+		// número que no venía—. Para llegar acá hacen falta las tres vacías (consecutivo, huella y
+		// referencia de remesa) y hoy no hay ninguna así: medido el 8-dic, de 99 documentos en lote
+		// hay 1 sin huella y 7 sin consecutivo, pero 0 sin las dos. Si algún banco llegara a
+		// rechazar el campo vacío, se arregla acá.
+		{"sin consecutivo ni huella", "", "", ""},
+		{"solo huella", "", "CXP-A1B2C3D4E5F6", "CXPA1B2C3D4E5F6"},
 	}
 	for _, c := range casos {
-		if got := macroDescripcion(c.consecutivo, c.huella); got != c.quiere {
+		got := descripcionDePago(PagoRow{Consecutivo: c.consecutivo, Descripcion: c.huella})
+		if got != c.quiere {
 			t.Errorf("%s: %q, quiere %q", c.nombre, got, c.quiere)
 		}
 	}
 }
 
-func TestMacroDescripcionSeReconoceASiMisma(t *testing.T) {
+func TestLoQueViajaAlBancoSeReconoceASiMismo(t *testing.T) {
 	// La prueba que importa: lo que el sistema emite tiene que poder volver a leerse. Si esto
 	// se rompe, la conciliación automática deja de funcionar sin que nada más falle.
-	desc := macroDescripcion("00100001010000025786", "CXP-A1B2C3D4E5F6")
+	desc := descripcionDePago(PagoRow{
+		Consecutivo: "00100001010000025786",
+		Descripcion: "CXP-A1B2C3D4E5F6",
+	})
 	huella, ok := extraerHuella(desc)
 	if !ok || huella != "CXP-A1B2C3D4E5F6" {
 		t.Errorf("extraerHuella(%q) = (%q, %v)", desc, huella, ok)

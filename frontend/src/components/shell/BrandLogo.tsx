@@ -11,6 +11,7 @@
  */
 
 import { cn } from "@/lib/cn";
+import { useLogoDeEmpresa, useMarcaDeEmpresa } from "@/features/bancos/hooks";
 
 interface BrandLogoProps {
   className?: string;
@@ -31,7 +32,7 @@ interface BrandLogoProps {
 export function BrandLogo({ className, tagline = false, size = 32 }: BrandLogoProps) {
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
-      <BrandMark size={size} />
+      <LogoDeLaEmpresa size={size} />
       <span className="flex flex-col leading-tight">
         <span className="text-base font-semibold tracking-tight text-content">Finance Group VDP</span>
         {tagline && (
@@ -41,6 +42,45 @@ export function BrandLogo({ className, tagline = false, size = 32 }: BrandLogoPr
         )}
       </span>
     </span>
+  );
+}
+
+/**
+ * El logotipo de la empresa activa, o la insignia del grupo si no tiene uno cargado (mig 0126).
+ *
+ * ── SIEMPRE DENTRO DE UN <img> ───────────────────────────────────────────────────────────────
+ *
+ * El logotipo puede ser un .svg subido por una persona, y un SVG es XML que puede traer
+ * `<script>`. Dentro de un <img> el navegador NO ejecuta scripts; incrustarlo en línea (por
+ * ejemplo con `dangerouslySetInnerHTML` para poder re-tintarlo) sí los ejecutaría. Es uno de los
+ * tres candados —los otros dos son encabezados del servidor— y el único que vive en la pantalla.
+ *
+ * ── EL NOMBRE DEL SISTEMA SE QUEDA ───────────────────────────────────────────────────────────
+ *
+ * Decisión del Director Financiero (18-nov-2026): el logo reemplaza la insignia, no el nombre.
+ * Cada empresa se ve como ella misma sin perder de vista en qué sistema está.
+ */
+function LogoDeLaEmpresa({ size }: { size: number }) {
+  const { data: marca } = useMarcaDeEmpresa();
+  // El logotipo se baja con el cliente autenticado: el endpoint exige el token y un <img> no
+  // manda encabezados, así que una URL directa devolvería 401.
+  const url = useLogoDeEmpresa();
+
+  // Sin logotipo —o mientras se baja— va la insignia del grupo. Es el estado normal de cualquier
+  // empresa recién instalada, no un error, y evita el hueco en blanco en la barra.
+  if (!url) {
+    return <BrandMark size={size} />;
+  }
+  return (
+    <img
+      src={url}
+      alt={marca?.empresa ?? ""}
+      width={size}
+      height={size}
+      // `object-contain` y no `cover`: un logotipo recortado dejaría de ser el logotipo.
+      className="shrink-0 rounded-lg object-contain"
+      style={{ width: size, height: size }}
+    />
   );
 }
 

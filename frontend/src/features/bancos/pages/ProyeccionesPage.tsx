@@ -168,6 +168,7 @@ export function ProyeccionesPage() {
                 Sin cierre del mes anterior todavía — la meta se activa cuando haya un mes previo con ingresos.
               </p>
             )}
+            {p && <AvisoMeta p={p} />}
             <Button onClick={guardarEscenario} loading={guardar.isPending} disabled={!p || p.sin_datos}>
               Guardar escenario
             </Button>
@@ -261,10 +262,101 @@ export function ProyeccionesPage() {
   );
 }
 
+/**
+ * ¿La meta sale de un mes que sirve para compararse?
+ *
+ * La decide el servidor con la misma regla que el resto del módulo (90 % clasificado); acá solo se
+ * lee. Se calcula en un solo lugar porque la usan tres cosas —el rótulo de la meta, el color de la
+ * brecha y el aviso— y si una quedara desfasada la pantalla se contradiría a sí misma.
+ */
+function metaNoComparable(p: ProyeccionResultado): boolean {
+  return toNumber(p.meta_monto) > 0 && p.meta_confiable === false;
+}
+
+/**
+ * El aviso de la meta: por qué el número de al lado no se puede tomar como vara.
+ *
+ * Explica el mes y el porcentaje en vez de decir «no confiable»: lo que el lector necesita saber es
+ * QUÉ hacer —clasificar ese mes— y que mientras tanto la meta está baja, no alta. El ingreso sale
+ * de la naturaleza del concepto, así que cada movimiento sin clasificar es ingreso que no se contó.
+ */
+/**
+ * El porcentaje de clasificación, que viene 0..100 del servidor.
+ *
+ * NO se usa `formatPct`: esa función interpreta un valor ≤ 1 como fracción y lo multiplica por 100,
+ * así que un mes con 0,9 % clasificado —el caso más grave que existe— saldría dibujado como 90 % y
+ * el aviso diría justo lo contrario de lo que pasa.
+ */
+function pctClasificado(v: string | undefined): string {
+  const n = toNumber(v ?? "0");
+  if (!Number.isFinite(n)) return "—";
+  return `${n.toLocaleString("es-CR", { maximumFractionDigits: 1 })} %`;
+}
+
+function AvisoMeta({ p }: { p: ProyeccionResultado }) {
+  if (!metaNoComparable(p)) return null;
+  const mes = etiquetaPeriodo(p.mes_meta ?? "");
+  return (
+    <p className="rounded-md border border-pendiente/40 bg-pendiente/10 px-3 py-2 text-xs text-content">
+      {p.meta_mes_vacio ? (
+        <>
+          La meta sale de <strong>{mes}</strong>, un mes sin movimientos cargados: no hay contra qué
+          compararse todavía.
+        </>
+      ) : (
+        <>
+          La meta sale de <strong>{mes}</strong>, que está{" "}
+          <strong>{pctClasificado(p.meta_pct_clasificado)} clasificado</strong> — el sistema pide{" "}
+          {pctClasificado(p.meta_umbral ?? "90")} para comparar un mes. Lo que falta por clasificar no
+          cuenta como ingreso, así que ese mes está medido por debajo y la meta sale baja: la brecha
+          a favor es en buena parte la diferencia entre un mes medido y uno sin medir.
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * Lo que entró en el mes y NO está en el desglose: aviso, no corrección.
+ *
+ * La tabla ya solo muestra ingreso de verdad —el que sale de la naturaleza que el usuario declaró
+ * en el concepto—. Antes mostraba «todo crédito que no sea traslado» y por eso sumaba más que su
+ * propio total, con los traslados y el overnight encabezando el desglose DE INGRESO. Sacarlos sin
+ * decir nada sería el otro error: un mes sin clasificar se leería como un mes flojo. Por eso se
+ * nombra lo que quedó afuera, separando lo que hay que trabajar de lo que ya se decidió.
+ */
+function AvisoNoContado({ p }: { p: ProyeccionResultado }) {
+  const sinClasificar = toNumber(p.no_contado?.sin_clasificar_monto ?? "0");
+  const noIngreso = toNumber(p.no_contado?.no_ingreso_monto ?? "0");
+  if (sinClasificar <= 0 && noIngreso <= 0) return null;
+  return (
+    <p className="mb-3 rounded-md border border-border bg-surface-muted/50 px-3 py-2 text-xs text-content-muted">
+      Fuera de este desglose entró plata que no cuenta como ingreso:
+      {sinClasificar > 0 && (
+        <>
+          {" "}
+          <strong className="text-pendiente">{formatMoneda(p.no_contado.sin_clasificar_monto)}</strong>{" "}
+          en {p.no_contado.sin_clasificar_movs} movimiento(s) <strong>sin clasificar</strong> — esos
+          sí podrían ser ingreso, y hasta que se clasifiquen el mes está medido por debajo.
+        </>
+      )}
+      {noIngreso > 0 && (
+        <>
+          {" "}
+          {formatMoneda(p.no_contado.no_ingreso_monto)} en {p.no_contado.no_ingreso_movs}{" "}
+          movimiento(s) en conceptos que no son de ingreso (traslados, overnight, ahorro): esos están
+          afuera a propósito.
+        </>
+      )}
+    </p>
+  );
+}
+
 function ResultadoView({ p }: { p: ProyeccionResultado }) {
   const meta = toNumber(p.meta_monto);
   const brecha = toNumber(p.brecha);
   const restantes = p.dias_mes - p.dia_calculo;
+  const metaFloja = metaNoComparable(p);
 
   return (
     <>
@@ -281,14 +373,31 @@ function ResultadoView({ p }: { p: ProyeccionResultado }) {
         <Kpi
           label={`Meta (+${p.meta_pct}%)`}
           valor={meta > 0 ? formatMoneda(p.meta_monto) : "—"}
-          detalle={meta > 0 ? "sobre el mes anterior" : "sin mes anterior aún"}
+          detalle={
+            meta === 0
+              ? "sin mes anterior aún"
+              : metaFloja
+                ? `sobre ${etiquetaPeriodo(p.mes_meta ?? "")}, que está a medio clasificar`
+                : `sobre ${etiquetaPeriodo(p.mes_meta ?? "")}`
+          }
           tono="gold"
         />
+        {/* La brecha NO se pinta en verde cuando la meta sale de un mes a medio clasificar: el
+            color es la lectura, y un «+₡225,7 M por encima de la meta» en verde dice «lo lograste»
+            sobre una comparación que no existe. Pasó con julio 2026 al 31,9 % clasificado. */}
         <Kpi
           label="Brecha vs meta"
           valor={meta > 0 ? `${brecha >= 0 ? "+" : "−"}${formatMoneda(String(Math.abs(brecha)))}` : "—"}
-          detalle={meta > 0 ? (brecha >= 0 ? "por encima de la meta" : "falta para la meta") : ""}
-          tono={meta === 0 ? "neutral" : brecha >= 0 ? "positivo" : "negativo"}
+          detalle={
+            meta === 0
+              ? ""
+              : metaFloja
+                ? "no comparable: mirá el aviso de la meta"
+                : brecha >= 0
+                  ? "por encima de la meta"
+                  : "falta para la meta"
+          }
+          tono={meta === 0 || metaFloja ? "neutral" : brecha >= 0 ? "positivo" : "negativo"}
         />
         <Kpi
           label={`Real al día ${p.dia_calculo}`}
@@ -317,11 +426,12 @@ function ResultadoView({ p }: { p: ProyeccionResultado }) {
         <CardHeader>
           <CardTitle>Cierre proyectado por línea de ingreso</CardTitle>
           <p className="mt-0.5 text-xs text-content-muted">
-            La participación de cada línea en el mes se aplica al cierre y a la meta. Los movimientos sin
-            clasificar aparecen como su propia línea — clasificalos en la Bandeja para afinar el desglose.
+            La participación de cada línea en el mes se aplica al cierre y a la meta. Las líneas suman
+            exactamente el cierre de arriba: son el mismo ingreso, repartido.
           </p>
         </CardHeader>
         <CardContent>
+          <AvisoNoContado p={p} />
           <TableContainer>
             <Table>
               <THead>

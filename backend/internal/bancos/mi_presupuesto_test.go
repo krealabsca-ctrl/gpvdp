@@ -123,6 +123,79 @@ func TestMiPresupuestoConservaLaSaludDelMes(t *testing.T) {
 	}
 }
 
+// ── El aviso NO se hereda del control de Finanzas (27-nov-2026) ─────────────────────────────
+
+// LA PROSA DE FINANZAS NO PASA. Reusar el cálculo no autoriza a reusar la frase: el jefe de área
+// leía «651 movimiento(s) de gasto no tienen departamento asignado» —plata de toda la empresa— y
+// «2 mes(es) del rango están a medio clasificar», que el mes a mes ya dice nombrando los meses.
+func TestMiPresupuestoNoCopiaLaProsaDeFinanzas(t *testing.T) {
+	ctrl := controlDeMuestra()
+	ctrl.Aviso = "2 mes(es) del rango están a medio clasificar: el gasto que se ve es MENOR que el " +
+		"real · 651 movimiento(s) de gasto no tienen departamento asignado: esa plata no se le " +
+		"cobra a nadie."
+
+	mp := RecortarAMisAreas(ctrl, []AreaDelUsuario{
+		{DepartamentoID: "d-mer", Departamento: "Mercadeo", Rol: "TITULAR"},
+	})
+
+	for _, ajeno := range []string{"651", "mes(es)", "medio clasificar", "no se le cobra a nadie"} {
+		if strings.Contains(mp.Aviso, ajeno) {
+			t.Errorf("se coló la prosa de Finanzas (%q) en una pantalla recortada: %s", ajeno, mp.Aviso)
+		}
+	}
+}
+
+// LO QUE SÍ SE DICE: un desglose por partida que reparte más de lo autorizado al área. Es un
+// problema del PRESUPUESTO, no del gasto: mirando el consumo no se descubre nunca.
+func TestMiPresupuestoAvisaDelSubpresupuestoSobregirado(t *testing.T) {
+	ctrl := controlDeMuestra()
+	for i := range ctrl.Filas {
+		if ctrl.Filas[i].DepartamentoID == "d-mer" {
+			ctrl.Filas[i].SinRepartir = "-1200000.00"
+		}
+	}
+
+	mp := RecortarAMisAreas(ctrl, []AreaDelUsuario{
+		{DepartamentoID: "d-mer", Departamento: "Mercadeo", Rol: "TITULAR"},
+	})
+
+	if !strings.Contains(mp.Aviso, "En una de tus áreas") {
+		t.Errorf("con un área sobregirada tiene que ir en singular: %q", mp.Aviso)
+	}
+	if !strings.Contains(mp.Aviso, "promete plata que el total no tiene") {
+		t.Errorf("el aviso no dice qué está mal: %q", mp.Aviso)
+	}
+}
+
+// Y EL SOBREGIRO DE UN ÁREA AJENA NO ME AVISA: el aviso se cuenta sobre MIS filas, no sobre las
+// del control completo. Contarlo sobre `ctrl` sería la misma fuga por otra puerta.
+func TestElSobregiroDeOtraAreaNoMeAvisa(t *testing.T) {
+	ctrl := controlDeMuestra()
+	for i := range ctrl.Filas {
+		if ctrl.Filas[i].DepartamentoID == "d-ope" {
+			ctrl.Filas[i].SinRepartir = "-9000000.00"
+		}
+	}
+
+	mp := RecortarAMisAreas(ctrl, []AreaDelUsuario{
+		{DepartamentoID: "d-mer", Departamento: "Mercadeo", Rol: "TITULAR"},
+	})
+
+	if mp.Aviso != "" {
+		t.Errorf("Operaciones no es suya y aun así se le avisó: %q", mp.Aviso)
+	}
+}
+
+// SIN NADA QUE DECIR, NO SE DICE NADA. Un aviso que aparece siempre deja de leerse.
+func TestMiPresupuestoSinProblemasNoAvisa(t *testing.T) {
+	mp := RecortarAMisAreas(controlDeMuestra(), []AreaDelUsuario{
+		{DepartamentoID: "d-mer", Departamento: "Mercadeo", Rol: "TITULAR"},
+	})
+	if mp.Aviso != "" {
+		t.Errorf("aviso = %q; no hay nada que avisar", mp.Aviso)
+	}
+}
+
 // Con un alcance vacío NO sale ni una fila. Es la segunda guarda: el servicio ya corta antes, pero
 // si alguien reordena eso, acá no pasa nada igual.
 func TestMiPresupuestoConAlcanceVacioNoDevuelveNada(t *testing.T) {

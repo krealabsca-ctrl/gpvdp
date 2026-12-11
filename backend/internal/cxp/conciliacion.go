@@ -127,4 +127,11 @@ type PagoRow struct {
 	// y va PRIMERO en la descripción. Vacío cuando el gasto no tiene código, o cuando un pago
 	// agrupado mezcla rubros con códigos distintos.
 	CodigoPago string `json:"codigo_pago,omitempty"`
+	// Consecutivos son los de TODAS las facturas que cubre esta transferencia (8-dic-2026). Solo
+	// lo llena el pago agrupado; en el pago por factura alcanza con `Consecutivo`.
+	//
+	// Es lo que le permite a la línea del banco decir «FC000671 FC000672 +6» en vez de «REM
+	// 024801»: el proveedor necesita reconocer SUS facturas, no nuestro número de remesa. Ver
+	// `detalle_banco.go`.
+	Consecutivos []string `json:"-"`
 }

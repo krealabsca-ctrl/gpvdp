@@ -94,6 +94,14 @@ const referenciaRemesaSQL = `('REM ' ||
 
 // LineaDeAviso es una factura dentro del aviso de pago que se le manda al proveedor.
 type LineaDeAviso struct {
+	// DocumentoID NO se le muestra al proveedor: va para que la pantalla del corte pueda sacar
+	// esta factura del borrador o excluirla (7-dic-2026). Sin él, la única vista donde se ven las
+	// facturas del corte no podía operar sobre ninguna, y por eso el verbo de excluir —que existe
+	// desde la mig 0123— no tenía botón en ningún lado.
+	//
+	// Los papeles que salen de acá (el correo al proveedor, el .xlsx) eligen sus columnas una por
+	// una, así que agregar el campo no lo publica.
+	DocumentoID string `json:"documento_id"`
 	Consecutivo string `json:"consecutivo"`
 	// Gasto es la ruta del catálogo («Servicios · Mantenimiento»), para que el proveedor y el
 	// área reconozcan contra qué se aplicó el pago.
@@ -113,7 +121,9 @@ type LineaDeAviso struct {
 // por este lado. Sirve para dos cosas distintas: mandárselo al proveedor para que sepa qué le
 // pagaron, y conservarlo como respaldo de qué cubrió esa transferencia.
 type AvisoDePago struct {
-	// Referencia es lo que aparece en el banco («REM 0043-07», o «FC 000487» si se pagó suelta).
+	// Referencia es lo que aparece en el banco, sin la huella (que va en el campo de al lado):
+	// «FC000487» si se pagó suelta, «FC000671 FC000672 +6» si la transferencia cubre varias, y
+	// «REM 0043-07» solo cuando ninguna de esas facturas tiene consecutivo.
 	Referencia string `json:"referencia"`
 	// Huella es el código interno del pago, el que permite buscarlo en el estado de cuenta.
 	Huella      string `json:"huella"`

@@ -34,6 +34,18 @@ type Config struct {
 	SMTPFrom string
 	SMTPUser string
 	SMTPPass string
+	// IncidentesAvisoA es la dirección que recibe el aviso cuando el sistema se cae (2-dic-2026).
+	//
+	// UNA SOLA, de configuración, y no el correo de cada empresa: el error que más importa ver es
+	// un 500 en el login, y ese ocurre ANTES de que exista empresa —no hay buzón de empresa al que
+	// mandárselo—. Además la alarma es del SISTEMA, no del negocio de ninguna de las tres.
+	//
+	// VACÍA POR DEFECTO = la función está apagada. Es deliberado: un valor de fábrica mandaría los
+	// avisos de todas las instalaciones a una dirección que no es de su dueño.
+	//
+	// Sale por el SMTP global (`SMTP_ADDR`), no por el correo saliente de una empresa, por lo
+	// mismo: el sobre tiene que existir aunque ninguna empresa haya configurado el suyo.
+	IncidentesAvisoA string
 	// CifradoSecret es la clave con la que se cifran los secretos que el sistema tiene que volver a
 	// USAR —hoy, la contraseña del correo saliente de cada empresa (mig 0084)—. Vive acá, en el
 	// proceso, y NO en la base: un respaldo de Postgres que alguien se lleve trae texto inútil.
@@ -84,6 +96,7 @@ func Load() (Config, error) {
 		CierreBloqueante: getbool("CIERRE_PERIODO_BLOQUEANTE", true),
 		SMTPAddr:         getenv("SMTP_ADDR", "mailhog:1025"),
 		SMTPFrom:         getenv("SMTP_FROM", "cxp@valledepazcr.com"),
+		IncidentesAvisoA: getenv("INCIDENTES_AVISO_A", ""),
 		SMTPUser:         os.Getenv("SMTP_USER"),
 		SMTPPass:         os.Getenv("SMTP_PASS"),
 		CifradoSecret:    strings.TrimSpace(os.Getenv("CIFRADO_SECRET")),

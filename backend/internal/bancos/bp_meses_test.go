@@ -68,7 +68,7 @@ func TestFechaBPRechazaLoQueNoEsFecha(t *testing.T) {
 // junio, y la única diferencia es el mes en inglés.
 var gridBPAgosto = Grid{
 	{"Movimiento de cuenta", " Banco Popular"},
-	{"    Titular             ", " VALLE DE PAZ SERVICIOS FUNERARIOS S", "Cuenta IBAN", "      CR62016101008810244232"},
+	{"    Titular             ", " VALLE DE PAZ SERVICIOS FUNERARIOS S", "Cuenta IBAN", "      CR62016100010000000005"},
 	{"    Rango de fecha      ", " 01/08/2026 - 07/08/2026        ", "Moneda", "           Colon Costa Rica"},
 	{"Fecha y Hora", "Descripcion", "Documento", "Debito", "Creditos", "Saldo"},
 	{"    ", "Saldo Inicial", "", "CRC ", "CRC ", "CRC 1,485,296.57"},
@@ -98,7 +98,7 @@ func TestBPParseaElArchivoDeAgosto(t *testing.T) {
 	if got := res.Movimientos[1].Debito.String(); got != "580638.5" {
 		t.Errorf("débito[1] = %s, quiere 580638.5", got)
 	}
-	if res.IBAN != "CR62016101008810244232" {
+	if res.IBAN != "CR62016100010000000005" {
 		t.Errorf("IBAN = %q", res.IBAN)
 	}
 }

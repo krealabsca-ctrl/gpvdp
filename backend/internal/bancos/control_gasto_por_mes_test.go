@@ -90,7 +90,7 @@ func TestElDesgloseDeUnaPartidaTraeSuGastoMesAMes(t *testing.T) {
 	_, svc := baseControlGasto(t)
 
 	filas, err := svc.PartidasDeDimension(context.Background(), empresaPrueba,
-		"2026-07", "2026-09", AgruparPorDepartamento, cgDepto, "")
+		"2026-07", "2026-09", AgruparPorDepartamento, cgDepto, VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("partidas de la dimensión: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestElMesPicoSeñalaDondeSeConcentroElGasto(t *testing.T) {
 	_, svc := baseControlGasto(t)
 
 	filas, err := svc.PartidasDeDimension(context.Background(), empresaPrueba,
-		"2026-07", "2026-09", AgruparPorDepartamento, cgDepto, "")
+		"2026-07", "2026-09", AgruparPorDepartamento, cgDepto, VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("partidas de la dimensión: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestConUnSoloMesNoSeHablaDeMesPico(t *testing.T) {
 	_, svc := baseControlGasto(t)
 
 	filas, err := svc.PartidasDeDimension(context.Background(), empresaPrueba,
-		"2026-08", "2026-08", AgruparPorDepartamento, cgDepto, "")
+		"2026-08", "2026-08", AgruparPorDepartamento, cgDepto, VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("partidas de la dimensión: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestElDesgloseMensualRespetaElRango(t *testing.T) {
 	_, svc := baseControlGasto(t)
 
 	filas, err := svc.PartidasDeDimension(context.Background(), empresaPrueba,
-		"2026-08", "2026-09", AgruparPorDepartamento, cgDepto, "")
+		"2026-08", "2026-09", AgruparPorDepartamento, cgDepto, VentanaDeDias{})
 	if err != nil {
 		t.Fatalf("partidas de la dimensión: %v", err)
 	}

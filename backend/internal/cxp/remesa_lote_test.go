@@ -180,11 +180,20 @@ func TestLaMacroDeUnLotePorProveedorTraeUnaLineaPorProveedor(t *testing.T) {
 		t.Errorf("ZETA cobra %s, se esperaba 777000.00", zeta.MontoNeto)
 	}
 
-	// Y lo que viaja escrito al banco. La referencia legible va primero y el código al final: así,
-	// si el banco truncara el campo, se pierde el automatismo pero no el sentido del pago.
+	// Y lo que viaja escrito al banco. Desde el 8-dic-2026 arranca con los códigos de LAS FACTURAS
+	// que cubre, no con nuestro número de remesa: el proveedor se quejaba de que «REM 024801» no le
+	// decía qué se le estaba pagando. La huella sigue al final.
 	desc := descripcionDePago(alfa)
-	if !strings.HasPrefix(desc, "REM ") {
-		t.Errorf("la descripción %q no arranca con la referencia legible de la remesa", desc)
+	if !strings.HasPrefix(desc, "FC") {
+		t.Errorf("la descripción %q no arranca con el código de factura que el proveedor reconoce", desc)
+	}
+	// Las tres facturas de ALFA están declaradas: las que entran, por código, y el resto como «+N».
+	// Sin el «+N», un pago de tres facturas se leería como el pago de las dos que caben.
+	if !strings.Contains(desc, "FC000001") || !strings.Contains(desc, "+1") {
+		t.Errorf("la descripción %q no declara las tres facturas del débito", desc)
+	}
+	if len(desc) > MaxDetalleBanco {
+		t.Errorf("la descripción %q mide %d, el presupuesto es %d", desc, len(desc), MaxDetalleBanco)
 	}
 	// Termina con el código interno tal como VIAJA (sin guion: el banco lo borra igual), no con
 	// la forma canónica que guarda la base.
@@ -196,6 +205,75 @@ func TestLaMacroDeUnLotePorProveedorTraeUnaLineaPorProveedor(t *testing.T) {
 	if !ok || h != alfa.Descripcion || !EsRemesa(h) {
 		t.Errorf("extraerHuella(%q) = (%q, %v, remesa=%v): el pago no se podría conciliar",
 			desc, h, ok, EsRemesa(h))
+	}
+}
+
+// EL AVISO AL PROVEEDOR Y EL ESTADO DE CUENTA TIENEN QUE DECIR LO MISMO (8-dic-2026).
+//
+// Son los dos papeles del mismo pago y el proveedor los lee uno al lado del otro —ese cruce es
+// literalmente el pedido: «para las conciliaciones bancarias»—. Si no coinciden, el aviso lo manda
+// a buscar en el banco algo que el banco no dice.
+//
+// No es hipotético: al cambiar el detalle de la macro, el aviso quedó armándose por su lado y
+// siguió diciendo «REM 0043-07», un número que desde ese mismo cambio ya no aparece en ningún
+// estado de cuenta. Nada falló, porque las dos mitades se probaban por separado.
+//
+// Las dos trampas que esto agarra, y que una comparación «¿arranca con FC?» no agarraría:
+//   - EL ORDEN. La macro trae los consecutivos de un `array_agg(DISTINCT …)` y el aviso los trae
+//     ordenados por vencimiento. Con más facturas de las que caben, el «+N» deja afuera OTRAS: los
+//     dos papeles nombrarían facturas distintas del mismo débito.
+//   - EL PRESUPUESTO. La huella ocupa 17 de los 40 caracteres. Si el aviso se armara sin ella (que
+//     es lo natural, porque la muestra aparte), le entrarían el doble de códigos y el «+N» sería
+//     otro.
+func TestElAvisoAlProveedorDiceLoMismoQueElBanco(t *testing.T) {
+	repo := baseDeLotes(t)
+	ctx := context.Background()
+	proveedorExtra(t, repo, provUno, "ALFA SOCIEDAD ANONIMA")
+
+	// Tres facturas en un solo débito: más de las que caben en el campo, que es donde aparecen el
+	// «+N» y el orden. Con una sola, cualquier implementación coincidiría por casualidad.
+	a1 := facturaDe(t, repo, provUno, "F-A1", "100000")
+	a2 := facturaDe(t, repo, provUno, "F-A2", "250000.50")
+	a3 := facturaDe(t, repo, provUno, "F-A3", "49999.50")
+
+	lote, err := repo.CrearLote(ctx, empresaLote, "2026-10-02", ModoProveedor,
+		[]string{a1, a2, a3}, usuarioLote)
+	if err != nil {
+		t.Fatalf("crear lote: %v", err)
+	}
+
+	filas, err := repo.DocumentosParaPagoPorLote(ctx, empresaLote, lote.ID)
+	if err != nil {
+		t.Fatalf("macro del lote: %v", err)
+	}
+	if len(filas) != 1 {
+		t.Fatalf("la macro trae %d línea(s), se esperaba 1", len(filas))
+	}
+	enElBanco := descripcionDePago(filas[0])
+
+	remesas, err := repo.RemesasDeLote(ctx, empresaLote, lote.ID)
+	if err != nil {
+		t.Fatalf("remesas del lote: %v", err)
+	}
+	if len(remesas) != 1 {
+		t.Fatalf("el lote tiene %d remesa(s), se esperaba 1", len(remesas))
+	}
+	aviso, err := repo.AvisoDeRemesa(ctx, empresaLote, remesas[0].ID)
+	if err != nil {
+		t.Fatalf("aviso de la remesa: %v", err)
+	}
+
+	// El aviso es el renglón del banco sin la huella, que muestra en su propio campo. Comparar
+	// contra el texto COMPLETO —y no «¿está contenido?»— es lo que cierra las dos trampas de
+	// arriba: un orden distinto o un «+N» distinto no pasan esta igualdad.
+	quiere := strings.TrimSpace(strings.TrimSuffix(enElBanco, ParaElBanco(aviso.Huella)))
+	if aviso.Referencia != quiere {
+		t.Errorf("el aviso dice %q y el banco dice %q (el renglón completo es %q)",
+			aviso.Referencia, quiere, enElBanco)
+	}
+	// Y que de verdad nombre facturas, no sea que las dos mitades coincidan en estar vacías.
+	if !strings.HasPrefix(aviso.Referencia, "FC") || !strings.Contains(aviso.Referencia, "+1") {
+		t.Errorf("el aviso dice %q: no nombra las facturas del pago", aviso.Referencia)
 	}
 }
 

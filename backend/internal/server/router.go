@@ -57,7 +57,7 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 	// sistema SIRVE: base, esquema sin marca de error y al menos una empresa. Ver readyz.go.
 	v1.GET("/readyz", readyz(estado))
 
-	// Públicos. Con límite de frecuencia por IP para frenar fuerza bruta / credential stuffing.
+	// Públicos
 	// login: 10/min; refresh: 30/min (el cliente lo llama al vencer el access token).
 	v1.POST("/auth/login", rateLimit(10, time.Minute), authH.Login)
 	v1.POST("/auth/refresh", rateLimit(30, time.Minute), authH.Refresh)
@@ -99,6 +99,17 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// no tiene nada de Bancos, y un 403 acá le rompe la barra. Devuelve etiquetas «YYYY-MM»
 			// y nada más: ni montos, ni cuentas, ni partidas.
 			scoped.GET("/bancos/periodos", bancosH.Periodos)
+
+			// La marca de la empresa activa (mig 0126). Las dos lecturas van SIN permiso de
+			// módulo, por lo mismo que los períodos: las pide el shell en cada carga para
+			// pintarse, también para quien solo tiene «Mi ingreso».
+			scoped.GET("/bancos/marca", bancosH.Marca)
+			scoped.GET("/bancos/marca/logo", bancosH.LogoMarca)
+			// Editarla pide `admin.marca` (Configuración › Marca) y no `bancos.ajustes`: la marca
+			// se ve en TODAS las pantallas, no es un parámetro de conciliación (mig 0127).
+			scoped.PUT("/bancos/marca/color", P("admin.marca"), bancosH.GuardarColorMarca)
+			scoped.POST("/bancos/marca/logo", P("admin.marca"), bancosH.SubirLogoMarca)
+			scoped.DELETE("/bancos/marca/logo", P("admin.marca"), bancosH.QuitarLogoMarca)
 
 			// Lectura (bancos.ver)
 			scoped.GET("/bancos/cuentas", P("bancos.ver"), bancosH.Cuentas)
@@ -170,6 +181,10 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// Finanzas (Control y presupuesto / Análisis) recortado al alcance de la persona.
 			scoped.GET("/bancos/mi-presupuesto/partidas", P("bancos.ver_mi_presupuesto"), bancosH.MisPartidasDeArea)
 			scoped.GET("/bancos/mi-ingreso/serie", P("bancos.ver_mi_ingreso"), bancosH.MiSerieDeIngreso)
+			// El mes a mes: cada mes contra SU propio presupuesto (o su meta). Es lo que hace que
+			// el número signifique algo cuando el presupuesto no cubre todo el rango.
+			scoped.GET("/bancos/mi-presupuesto/meses", P("bancos.ver_mi_presupuesto"), bancosH.MiPresupuestoMesAMes)
+			scoped.GET("/bancos/mi-ingreso/meses", P("bancos.ver_mi_ingreso"), bancosH.MiIngresoMesAMes)
 			// «Qué ve» una persona, desde su ficha en Usuarios. Mismo permiso que esa pantalla:
 			// decir qué datos alcanza cada quien ES administrar usuarios. OJO: las áreas escriben
 			// `departamento_validador`, la MISMA tabla con la que CxP decide quién valida las
@@ -192,9 +207,26 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			scoped.PATCH("/bancos/catalogo/departamentos/:id", P("bancos.catalogo"), bancosH.ActualizarDepartamento)
 			scoped.POST("/bancos/catalogo/departamentos/:id/activo", P("bancos.catalogo"), bancosH.CambiarActivoDepartamento)
 			scoped.DELETE("/bancos/catalogo/departamentos/:id", P("bancos.catalogo"), bancosH.EliminarDepartamento)
+
+			// Gerencias: el nivel con el que lee la Gerencia General (migración 0130).
+			//
+			// Listarlas va con `bancos.ver` y no con `bancos.gerencias`: el selector de la pantalla
+			// del jefe de área las necesita para mostrarle a cuál pertenece, y eso no es administrar.
+			scoped.GET("/bancos/gerencias", P("bancos.ver"), bancosH.Gerencias)
+			scoped.POST("/bancos/gerencias", P("bancos.gerencias"), bancosH.CrearGerencia)
+			scoped.PATCH("/bancos/gerencias/:id", P("bancos.gerencias"), bancosH.ActualizarGerencia)
+			scoped.POST("/bancos/gerencias/:id/activo", P("bancos.gerencias"), bancosH.CambiarActivoGerencia)
+			scoped.DELETE("/bancos/gerencias/:id", P("bancos.gerencias"), bancosH.EliminarGerencia)
+			scoped.POST("/bancos/catalogo/departamentos/:id/gerencia", P("bancos.gerencias"), bancosH.AtribuirDepartamento)
+
+			// Los umbrales: leerlos lo puede todo el que ve el control —necesita saber contra qué
+			// porcentaje se lo está juzgando—; fijarlos es una decisión de Finanzas o del GG.
+			scoped.GET("/bancos/politica-presupuesto", P("bancos.ver_control"), bancosH.PoliticaPresupuesto)
+			scoped.PUT("/bancos/politica-presupuesto", P("bancos.politica_presupuesto"), bancosH.GuardarPoliticaPresupuesto)
 			scoped.PATCH("/bancos/clasificaciones/:id/dimensiones", P("bancos.catalogo"), bancosH.AsignarDimensionesPartida)
 			scoped.PATCH("/bancos/movimientos/:id/dimensiones", P("bancos.clasificar"), bancosH.AsignarDimensionesMovimiento)
 			scoped.PUT("/bancos/presupuesto", P("bancos.ajustes"), bancosH.GuardarPresupuesto)
+			scoped.PUT("/bancos/presupuesto/rango", P("bancos.ajustes"), bancosH.GuardarPresupuestoEnRango)
 			scoped.DELETE("/bancos/presupuesto", P("bancos.ajustes"), bancosH.BorrarPresupuesto)
 			scoped.GET("/bancos/proyecciones", P("bancos.ver_proyecciones"), bancosH.Proyeccion)
 			scoped.POST("/bancos/proyecciones", P("bancos.ver_proyecciones"), bancosH.GuardarEscenario)
@@ -500,6 +532,16 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			scoped.POST("/cxp/lotes/:id/excluir/:documentoId", P("cxp.aprobar_lote"), cxpH.ExcluirFacturaDelLote)
 			scoped.GET("/cxp/lotes/:id/excluidas", P("cxp.ver"), cxpH.ExcluidasDelLote)
 			scoped.POST("/cxp/lotes/:id/cerrar", P("cxp.tesoreria"), cxpH.CerrarLoteHandler)
+			// Botar un corte que todavía no salió de tesorería (mig 0129). Va con `cxp.tesoreria` y
+			// no con `cxp.aprobar_lote`: excluir y devolver son la respuesta de la gerencia al corte
+			// que le llegó; descartar es quien lo armó diciendo que no va.
+			scoped.POST("/cxp/lotes/:id/descartar", P("cxp.tesoreria"), cxpH.DescartarLoteHandler)
+			// Trabajar el borrador (7-dic-2026). Los tres son de quien ARMA el corte, así que van
+			// con `cxp.tesoreria`: quitar del borrador NO es excluir —ese sigue siendo el verbo de
+			// la gerencia, con su informe de control—, es ordenar lo propio antes de mandarlo.
+			scoped.POST("/cxp/lotes/:id/agregar", P("cxp.tesoreria"), cxpH.AgregarAlLoteHandler)
+			scoped.DELETE("/cxp/lotes/:id/facturas/:documentoId", P("cxp.tesoreria"), cxpH.QuitarDelLoteHandler)
+			scoped.PUT("/cxp/lotes/:id/fecha-corte", P("cxp.tesoreria"), cxpH.CambiarFechaDeCorteHandler)
 			// REABRIR sí lleva permiso propio: es levantar un control, no ejercerlo. Mismo
 			// criterio que `cxp.liberar_pago`.
 			scoped.POST("/cxp/lotes/:id/reabrir", P("cxp.reabrir_lote"), cxpH.ReabrirLoteHandler)
@@ -604,6 +646,8 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// ── Módulo RRHH / Nómina ──
 			// Dashboard del mes (costo real, ciclo, alertas)
 			scoped.GET("/rrhh/dashboard", P("rrhh.ver"), nominaH.DashboardRRHH)
+			// Estudio de costo de planilla: el mismo costo, por persona y sobre un rango
+			scoped.GET("/rrhh/costo-planilla", P("rrhh.ver"), nominaH.EstudioCostoPlanilla)
 			// Empleados y deducciones recurrentes
 			scoped.GET("/rrhh/empleados", P("rrhh.ver"), nominaH.ListarEmpleados)
 			scoped.GET("/rrhh/empleados/:id", P("rrhh.ver"), nominaH.EmpleadoPorID)

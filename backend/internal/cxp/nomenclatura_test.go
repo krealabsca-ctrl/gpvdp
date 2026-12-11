@@ -64,6 +64,10 @@ func TestLaFormaDelCodigoSeValida(t *testing.T) {
 }
 
 // Lo que de verdad viaja al banco. Si el código no llega acá, el catálogo entero no sirve de nada.
+//
+// El 8-dic-2026 el «FC 000487» pasó a «FC000487», sin espacio: con varias facturas en una sola
+// transferencia, un espacio por código decide si entra uno más (ver `detalle_banco.go`). Los casos
+// de pago agrupado SIN consecutivo siguen igual —no hay código de factura que mostrar—.
 func TestLaNomenclaturaViajaAlBancoAdelante(t *testing.T) {
 	casos := []struct {
 		nombre string
@@ -73,13 +77,13 @@ func TestLaNomenclaturaViajaAlBancoAdelante(t *testing.T) {
 		{
 			"una factura con su rubro codificado",
 			PagoRow{CodigoPago: "A8", Consecutivo: "00100001010000000487", Descripcion: "CXP-54A4281AE49A"},
-			"A8 FC 000487 CXP54A4281AE49A",
+			"A8 FC000487 CXP54A4281AE49A",
 		},
 		{
 			// Sin código el pago sale igual: la nomenclatura ayuda a leer, no es un requisito.
 			"la misma factura sin código",
 			PagoRow{Consecutivo: "00100001010000000487", Descripcion: "CXP-54A4281AE49A"},
-			"FC 000487 CXP54A4281AE49A",
+			"FC000487 CXP54A4281AE49A",
 		},
 		{
 			"un pago agrupado, todas del mismo rubro",
@@ -96,7 +100,7 @@ func TestLaNomenclaturaViajaAlBancoAdelante(t *testing.T) {
 		{
 			"minúsculas: al banco va en mayúsculas, como vuelve",
 			PagoRow{CodigoPago: "a8", Consecutivo: "1000", Descripcion: "CXP-0123456789AB"},
-			"A8 FC 001000 CXP0123456789AB",
+			"A8 FC001000 CXP0123456789AB",
 		},
 	}
 	for _, c := range casos {

@@ -209,6 +209,31 @@ func run(migrateOnly bool) error {
 	// sirve para consulta. Un solo servicio para los dos lados: si el que guarda y el que lee se
 	// separaran, nada garantizaría que lo que se muestra sea lo que se guardó.
 	sistemaSvc := sistema.NewService(sistema.NewRepository(pool), logger)
+	// El aviso por correo de las caídas (2-dic-2026). Apagado mientras no haya dirección: una
+	// instalación nueva no tiene a quién avisarle, y un valor de fábrica mandaría los avisos de
+	// todas a un buzón que no es de su dueño.
+	//
+	// Sale por el SMTP GLOBAL y no por el correo saliente de una empresa: el incidente que más
+	// importa —un 500 en el login— no tiene empresa, así que no hay buzón de empresa que usar.
+	switch {
+	case cfg.IncidentesAvisoA == "":
+		logger.Info("aviso de incidentes apagado: falta INCIDENTES_AVISO_A")
+	case !shared.EmailValido(cfg.IncidentesAvisoA):
+		logger.Warn("aviso de incidentes apagado: INCIDENTES_AVISO_A no es un correo válido",
+			zap.String("valor", cfg.IncidentesAvisoA))
+	case !smtpGlobal.Configurado():
+		logger.Warn("aviso de incidentes apagado: el SMTP global no está configurado (SMTP_ADDR/SMTP_FROM)")
+	default:
+		para := cfg.IncidentesAvisoA
+		sistemaSvc.SetAviso(sistema.NewAviso(para, func(asunto, cuerpo string) error {
+			// Contexto propio y acotado: este envío NO cuelga del contexto de la petición que
+			// falló, que para cuando el correo sale ya está cancelado.
+			ctxAviso, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return shared.Enviar(ctxAviso, smtpGlobal, shared.Sobre{Para: para, Asunto: asunto, Cuerpo: cuerpo})
+		}, logger))
+		logger.Info("aviso de incidentes encendido", zap.String("para", para))
+	}
 	sistemaH := sistema.NewHandler(sistemaSvc, logger)
 	// Las consultas lentas del motor (mig 0120): lee `pg_stat_statements` para que «el sistema
 	// está lento» deje de ser una conjetura.
@@ -235,15 +260,9 @@ func run(migrateOnly bool) error {
 	router := server.NewRouter(cfg, logger, authH, bancosH, cxpH, cxcH, nominaH, rbacH, plantillasH, correoH, inventarioH, grupoH, preciosH, sistemaH, rendimientoH, contaH, flujoCajaH, ratiosH, rbacSvc, estadoDelSistema{pool}, registroDeIncidentes{sistemaSvc})
 
 	srv := &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: router,
-		// Timeouts finitos contra conexiones lentas/colgadas (Slowloris). Los valores dejan aire
-		// a los caminos legítimamente largos: subir un .xlsx grande (ReadTimeout) y clasificar
-		// decenas de miles de filas (WriteTimeout, por encima de los 300 s de Caddy).
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       120 * time.Second,
-		WriteTimeout:      310 * time.Second,
-		IdleTimeout:       120 * time.Second,
 	}
 
 	go func() {

@@ -14,6 +14,7 @@ import { PagosExternosPage } from "@/features/bancos/pages/PagosExternosPage";
 import { ClasificarPage } from "@/features/bancos/pages/ClasificarPage";
 import { CatalogoPage } from "@/features/bancos/pages/CatalogoPage";
 import { MiSegmentoPage } from "@/features/bancos/pages/MiSegmentoPage";
+import { MarcaPage } from "@/features/bancos/pages/MarcaPage";
 import { MiIngresoPage } from "@/features/bancos/pages/MiIngresoPage";
 import { MiPresupuestoPage } from "@/features/bancos/pages/MiPresupuestoPage";
 import { TipoCambioPage } from "@/features/bancos/pages/TipoCambioPage";
@@ -81,6 +82,7 @@ import { AusenciasPage } from "@/features/rrhh/pages/AusenciasPage";
 import { MisVacacionesPage } from "@/features/rrhh/pages/MisVacacionesPage";
 import { VacacionesEquipoPage } from "@/features/rrhh/pages/VacacionesEquipoPage";
 import { DashboardRRHHPage } from "@/features/rrhh/pages/DashboardRRHHPage";
+import { CostoPlanillaPage } from "@/features/rrhh/pages/CostoPlanillaPage";
 import { ExistenciasPage } from "@/features/inventario/pages/ExistenciasPage";
 import { EntradasPage } from "@/features/inventario/pages/EntradasPage";
 import { ServiciosPage } from "@/features/inventario/pages/ServiciosPage";
@@ -159,6 +161,7 @@ export const router = createBrowserRouter([
           { path: "ajustes", element: <AjustesPage /> },
           { path: "seguridad", element: <SeguridadPage /> },
           { path: "usuarios", element: <UsuariosPage /> },
+          { path: "marca", element: <MarcaPage /> },
           { path: "notificaciones", element: <NotificacionesPage /> },
           { path: "correo-saliente", element: <CorreoSalientePage /> },
           // Donde se canjea la referencia que un usuario dicta por la causa exacta (mig 0107).
@@ -215,6 +218,7 @@ export const router = createBrowserRouter([
           { path: "cxc", element: <Navigate to="/cxc/cartera" replace /> },
           // Módulo RRHH / Nómina (Fase 3 — Etapas 1 y 2).
           { path: "rrhh", element: <DashboardRRHHPage /> },
+          { path: "rrhh/costo-planilla", element: <CostoPlanillaPage /> },
           { path: "rrhh/empleados", element: <EmpleadosPage /> },
           { path: "rrhh/corridas", element: <CorridasPage /> },
           { path: "rrhh/ausencias", element: <AusenciasPage /> },

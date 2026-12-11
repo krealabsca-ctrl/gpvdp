@@ -9,13 +9,22 @@ import (
 
 // Service aplica las reglas de la consulta y escribe los incidentes.
 type Service struct {
-	repo Repository
-	log  *zap.Logger
+	repo  Repository
+	log   *zap.Logger
+	aviso *Aviso
 }
 
 // NewService construye el servicio.
 func NewService(repo Repository, log *zap.Logger) *Service {
 	return &Service{repo: repo, log: log}
+}
+
+// SetAviso engancha el aviso por correo. Va aparte del constructor porque es OPCIONAL: sin
+// dirección configurada el sistema funciona igual, solo que sin avisar (ver `config.IncidentesAvisoA`).
+func (s *Service) SetAviso(a *Aviso) {
+	if s != nil {
+		s.aviso = a
+	}
 }
 
 // Registrar escribe el incidente y NO devuelve error, a propósito.
@@ -40,6 +49,13 @@ func (s *Service) Registrar(ctx context.Context, in Incidente) {
 	if err := s.repo.Registrar(ctx, in); err != nil && s.log != nil {
 		s.log.Error("sistema: no se pudo registrar el incidente",
 			zap.String("ref", in.Referencia), zap.String("ruta", in.Ruta), zap.Error(err))
+	}
+	// El aviso por correo va APARTE y en su propia goroutine: esto corre en el camino de una
+	// petición que ya falló, y un servidor de correo lento la dejaría colgada más tiempo del que
+	// tardó en romperse. Tampoco se encadena al resultado de guardar: que no se haya podido
+	// escribir el incidente no es razón para callarse que el sistema se está cayendo.
+	if s.aviso != nil {
+		go s.aviso.Considerar(in)
 	}
 }
 

@@ -122,11 +122,19 @@ func (h *Handler) ResultadoPresupuestado(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// PropuestaDeMeta GET /v1/bancos/presupuesto-ingreso/propuesta?desde=&hasta=&ajuste_pct=
+// PropuestaDeMeta GET /v1/bancos/presupuesto-ingreso/propuesta?desde=&hasta=&base=&ajuste_pct=
 // (bancos.ver_control)
 //
-// Propone, no guarda: devuelve lo que entró en el mismo rango del año anterior, ajustado por el
-// porcentaje pedido. Con 41 líneas de ingreso, una planilla vacía se queda vacía.
+// Propone, no guarda. Con 41 líneas de ingreso, una planilla vacía se queda vacía.
+//
+// `base` elige de dónde sale el número: «promedio» (el default, decisión del Director Financiero),
+// «mediana», «minimo» o «anio_anterior». Las tres primeras salen del histórico CARGADO y funcionan
+// desde el primer mes; la cuarta es la propuesta original —el mismo mes del año pasado— que solo
+// sirve donde hay un año de historia. Ver propuesta_meta.go.
+//
+// EL DEFAULT CAMBIÓ A «promedio» A PROPÓSITO: con «anio_anterior», dos de las tres empresas no
+// tienen año anterior y el botón contestaba siempre «cargá la meta a mano». Por eso había cero
+// metas cargadas.
 func (h *Handler) PropuestaDeMeta(c *gin.Context) {
 	claims, ok := claimsDe(c)
 	if !ok {
@@ -134,6 +142,21 @@ func (h *Handler) PropuestaDeMeta(c *gin.Context) {
 	}
 	desde, hasta, ok := rangoDeMeses(c)
 	if !ok {
+		return
+	}
+	base := c.DefaultQuery("base", BaseMetaPromedio)
+	if !BaseDeMetaValida(base) {
+		h.responderError(c, ErrBaseDeMetaInvalida, "propuesta-de-meta")
+		return
+	}
+	if base != BaseMetaAnioAnterior {
+		prop, err := h.svc.PropuestaDeMetasPorBase(c.Request.Context(), claims.EmpresaID,
+			desde, hasta, base, c.DefaultQuery("ajuste_pct", "0"))
+		if err != nil {
+			h.responderError(c, err, "propuesta-de-meta")
+			return
+		}
+		c.JSON(http.StatusOK, prop)
 		return
 	}
 	filas, err := h.svc.PropuestaDeMeta(c.Request.Context(), claims.EmpresaID, desde, hasta,

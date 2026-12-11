@@ -57,7 +57,7 @@ const (
 	hConceptoGas = "cc000000-0000-4000-8000-000000000002"
 	hPartidaDep  = "dd000000-0000-4000-8000-000000000001" // Ingresos › Depósito de Clientes
 	hPartidaServ = "dd000000-0000-4000-8000-000000000002" // Gastos › Servicios Públicos
-	hIBANDavi    = "CR73015201001026284066"
+	hIBANDavi    = "CR73015200010000000006"
 )
 
 // baseDelHistorico levanta el esquema temporal y devuelve el repositorio que apunta a él.
@@ -271,7 +271,7 @@ func archivoDeTresCuentas() libroPrueba {
 		[]any{},
 		[]any{"Sin clasificar"})
 	// Davivienda Dólares: nombrada por el IBAN, con espacios (como se pega del banco).
-	ibanConEspacios := "CR73 0152 0100 1026 2840 66"
+	ibanConEspacios := "CR73 0152 0001 0000 0000 06"
 	for i, mes := range []int{1, 2, 3, 4} {
 		filas = append(filas, filaExport(
 			time.Date(2025, time.Month(mes), 20, 0, 0, 0, 0, time.UTC),
@@ -811,7 +811,7 @@ func TestElAliasGanaSobreLaGrafiaCompuestaQueInventaElIndice(t *testing.T) {
 		{"Jardines Colones", "cuenta-compuesta"},     // el otro alias, intacto
 		{"Banco Popular · BP Negocios", "cuenta-bp"}, // lo que escribe el export
 		{"BP Negocios", "cuenta-bp"},
-		{"CR73 0152 0100 1026 2840 66", "cuenta-iban"}, // IBAN con espacios, como se pega del banco
+		{"CR73 0152 0001 0000 0000 06", "cuenta-iban"}, // IBAN con espacios, como se pega del banco
 	}
 	for _, c := range casos {
 		got, motivo := idx.resolver(c.texto)

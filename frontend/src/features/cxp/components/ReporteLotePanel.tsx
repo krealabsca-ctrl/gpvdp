@@ -14,11 +14,19 @@ import { Badge, Button, LoadingState, ErrorState } from "@/components/ui";
 import { formatFecha, formatMoneda } from "@/lib/format";
 import { AprobacionDelCortePanel } from "@/features/cxp/components/AprobacionDelCortePanel";
 import { AvisoDeCortePanel } from "@/features/cxp/components/AvisoDeCortePanel";
+import { CierreDelCortePanel } from "@/features/cxp/components/CierreDelCortePanel";
 import { CronogramaPanel } from "@/features/cxp/components/CronogramaPanel";
 import { mensajeError } from "@/lib/apiError";
 import { cxpApi } from "@/api/cxp";
-import { useLotes, useReporteLote } from "@/features/cxp/hooks";
+import {
+  useCambiarFechaDeCorte,
+  useExcluirDelLote,
+  useLotes,
+  useQuitarDelLote,
+  useReporteLote,
+} from "@/features/cxp/hooks";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useTienePermiso } from "@/features/auth/permisos";
 import { abrirReporteLoteImprimible } from "@/features/cxp/components/ReporteLoteImprimible";
 
 export function ReporteLotePanel({
@@ -36,6 +44,48 @@ export function ReporteLotePanel({
   // corte que alguien abre.
   const lotesQ = useLotes();
   const lote = lotesQ.data?.find((l) => l.id === loteId);
+
+  // ── SACAR UNA FACTURA DEL CORTE: DOS VERBOS, SEGÚN QUIÉN LO TENGA (7-dic-2026) ─────────────
+  //
+  // Esta es la ÚNICA pantalla donde se ven las facturas de un corte, y hasta hoy no se podía
+  // operar sobre ninguna. El endpoint de excluir existe desde la mig 0123 y su hook también,
+  // pero **nadie lo llamaba**: la gerencia podía aprobar y devolver, y no sacar una factura.
+  //
+  //   · ABIERTO  → lo tiene tesorería: QUITAR. Es ordenar el borrador, no deja huella de
+  //                control y no pide motivo.
+  //   · EN_APROBACION → lo tiene la gerencia: EXCLUIR, con motivo, y queda en el informe.
+  //
+  // Aprobado o cerrado no se toca: ahí hay una firma o un pago.
+  const tienePermiso = useTienePermiso();
+  const quitar = useQuitarDelLote();
+  const excluir = useExcluirDelLote();
+  const fecha = useCambiarFechaDeCorte();
+  const [sacando, setSacando] = useState<{ id: string; consecutivo: string } | null>(null);
+  const esBorrador = lote?.estado === "ABIERTO";
+  const enAprobacion = lote?.estado === "EN_APROBACION";
+  const puedeQuitar = esBorrador && tienePermiso("cxp.tesoreria");
+  const puedeExcluir = enAprobacion && tienePermiso("cxp.aprobar_lote");
+
+  /** Quitar del borrador: sin motivo y sin confirmación, porque es reversible —se vuelve a agregar—. */
+  function sacarDelBorrador(documentoId: string) {
+    setAviso("");
+    quitar.mutate(
+      { loteId, documentoId },
+      { onError: (err) => setAviso("No se pudo quitar: " + mensajeError(err)) },
+    );
+  }
+
+  /** Excluir: la respuesta de la gerencia, con motivo, y queda en el informe de control. */
+  function excluirConMotivo(documentoId: string, motivo: string) {
+    setAviso("");
+    excluir.mutate(
+      { loteId, documentoId, motivo },
+      {
+        onSuccess: () => setSacando(null),
+        onError: (err) => setAviso("No se pudo excluir: " + mensajeError(err)),
+      },
+    );
+  }
   const { empresaActiva } = useAuth();
   const [bajando, setBajando] = useState(false);
   // Un solo aviso para las dos acciones del encabezado (bajar la planilla, abrir el documento):
@@ -80,8 +130,32 @@ export function ReporteLotePanel({
           <div>
             <h2 className="text-base font-semibold text-content">Lote #{numero} — lo que se va a pagar</h2>
             {r && (
-              <p className="text-sm text-content-muted">
-                Corte del {formatFecha(r.fecha_corte)} ·{" "}
+              <p className="flex flex-wrap items-center gap-x-1 text-sm text-content-muted">
+                {/* LA FECHA SE PUEDE CORREGIR MIENTRAS SEA BORRADOR (7-dic-2026). Antes no se
+                    podía: equivocarse de viernes obligaba a rehacer el corte entero. Cambiarla
+                    REPROGRAMA las facturas, o el papel diría una fecha y la Recepción otra. */}
+                {puedeQuitar ? (
+                  <>
+                    Corte del{" "}
+                    <input
+                      type="date"
+                      value={r.fecha_corte}
+                      disabled={fecha.isPending}
+                      onChange={(e) =>
+                        e.target.value &&
+                        fecha.mutate(
+                          { loteId, fechaCorte: e.target.value },
+                          { onError: (err) => setAviso("No se pudo mover la fecha: " + mensajeError(err)) },
+                        )
+                      }
+                      className="rounded border border-border bg-surface px-1.5 py-0.5 text-sm text-content"
+                      title="Mover la fecha del corte reprograma sus facturas"
+                    />
+                  </>
+                ) : (
+                  <>Corte del {formatFecha(r.fecha_corte)}</>
+                )}{" "}
+                ·{" "}
                 <b className="text-content">{r.facturas} factura(s)</b> en{" "}
                 <b className="text-content">{r.transferencias} transferencia(s)</b> ·{" "}
                 {formatMoneda(r.total_crc, "CRC")}
@@ -145,6 +219,7 @@ export function ReporteLotePanel({
                         <th className="px-3 py-1.5 font-semibold">Vence</th>
                         <th className="px-3 py-1.5 text-right font-semibold">Total</th>
                         <th className="px-3 py-1.5 text-right font-semibold">Neto</th>
+                        {(puedeQuitar || puedeExcluir) && <th className="px-3 py-1.5" />}
                       </tr>
                     </thead>
                     <tbody>
@@ -161,6 +236,22 @@ export function ReporteLotePanel({
                           <td className="px-3 py-1.5 text-right tabular-nums">
                             {formatMoneda(l.neto_crc, "CRC")}
                           </td>
+                          {(puedeQuitar || puedeExcluir) && (
+                            <td className="px-3 py-1.5 text-right">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  puedeQuitar
+                                    ? sacarDelBorrador(l.documento_id)
+                                    : setSacando({ id: l.documento_id, consecutivo: l.consecutivo })
+                                }
+                                loading={quitar.isPending || excluir.isPending}
+                              >
+                                {puedeQuitar ? "Quitar" : "Excluir"}
+                              </Button>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -183,12 +274,71 @@ export function ReporteLotePanel({
               pagar, y el cronograma es justamente el documento que la gerencia mira para
               decidirlo. Abajo se leería después de haber bajado media pantalla. */}
           {lote && <AprobacionDelCortePanel lote={lote} />}
+
+          {/* El motivo de la exclusión. Va acá adentro y no en un diálogo global porque solo tiene
+              sentido con una factura elegida de ESTE corte. */}
+          {sacando && (
+            <MotivoDeExclusion
+              consecutivo={sacando.consecutivo}
+              pendiente={excluir.isPending}
+              onCancelar={() => setSacando(null)}
+              onConfirmar={(motivo) => excluirConMotivo(sacando.id, motivo)}
+            />
+          )}
           <CronogramaPanel loteId={loteId} />
+          {/* El cierre va DESPUÉS del cronograma: es el último paso, cuando el banco ya aplicó. */}
+          {lote && <CierreDelCortePanel lote={lote} />}
 
           {/* El respaldo del pago va DENTRO del panel del corte y no en una pantalla aparte: es
               el mismo corte visto de otra forma, y quien lo necesita ya está acá mirándolo. */}
           <AvisoDeCortePanel loteId={loteId} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * El motivo con que la gerencia saca una factura del corte.
+ *
+ * EXCLUIR PIDE MOTIVO Y QUITAR NO, y la diferencia no es de forma: la factura vuelve a la bandeja
+ * y alguien la va a volver a cortar la semana entrante. Sin el motivo la mete en el mismo corte y
+ * la gerencia la vuelve a sacar — el viaje perdido que esta frase evita.
+ */
+function MotivoDeExclusion({
+  consecutivo,
+  pendiente,
+  onConfirmar,
+  onCancelar,
+}: {
+  consecutivo: string;
+  pendiente: boolean;
+  onConfirmar: (motivo: string) => void;
+  onCancelar: () => void;
+}) {
+  const [motivo, setMotivo] = useState("");
+  return (
+    <div className="rounded-lg border border-pendiente/40 bg-pendiente/5 p-3">
+      <p className="mb-1 text-sm font-medium text-content">
+        Sacar del corte la factura {consecutivo || "(sin consecutivo)"}
+      </p>
+      <p className="mb-2 text-xs text-content-muted">
+        Vuelve a «Por pagar» con su aprobación intacta, lista para el próximo corte. No se deniega.
+      </p>
+      <textarea
+        value={motivo}
+        onChange={(e) => setMotivo(e.target.value)}
+        autoFocus
+        placeholder="Por qué sale de este corte (ej. «el área pidió revisar el monto antes de pagarla»)"
+        className="mb-2 min-h-20 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-content placeholder:text-content-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      />
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="secondary" onClick={onCancelar}>
+          Cancelar
+        </Button>
+        <Button size="sm" loading={pendiente} onClick={() => onConfirmar(motivo.trim())}>
+          Excluir del corte
+        </Button>
       </div>
     </div>
   );

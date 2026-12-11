@@ -40,6 +40,10 @@ var tablasDelIncidente = []string{
 	"departamento", "sede", "presupuesto_departamento",
 	// El sello «aplicado en el sistema anterior» (mig 0091).
 	"pago_aplicado_externo",
+	// La gerencia y los umbrales (mig 0130): `joinDimensiones` sube del departamento a su gerencia,
+	// y el semáforo lee la política de la empresa. Sin estas dos, el esquema temporal da
+	// «relation gerencia does not exist», que es la señal correcta y no un dato leído de la real.
+	"gerencia", "politica_presupuesto",
 }
 
 // baseDelIncidente levanta el esquema temporal y devuelve el repositorio que apunta a él.

@@ -505,6 +505,77 @@ export interface DashboardRRHH {
 }
 
 // ---------------------------------------------------------------------------
+// Estudio de costo de planilla (/rrhh/costo-planilla)
+// ---------------------------------------------------------------------------
+
+/** Montos de un recorte: la empresa, un departamento o una persona. Texto decimal, nunca number. */
+export interface EstudioMontos {
+  bruto: string;
+  base_ccss: string;
+  patronal: string;
+  provisiones: string;
+  prov_aguinaldo: string;
+  prov_vacaciones: string;
+  prov_cesantia: string;
+  costo_total: string;
+  ccss_obrero: string;
+  renta: string;
+  neto: string;
+  /** Colones de costo total por cada ₡100 de salario bruto. */
+  costo_por_100: string;
+  /** Costo total ÷ meses CON corrida (no los del calendario). */
+  promedio_mensual: string;
+}
+
+/** Lo que la persona lleva ganado: la otra cara de cada colón del costo. */
+export interface DerechosAcumulados {
+  /** Provisionado EN EL RANGO. No es la liquidación legal: esa la calcula el finiquito. */
+  aguinaldo_provisionado: string;
+  cesantia_provisionada: string;
+  vacaciones_dias_acumulados: string;
+  vacaciones_dias_disfrutados: string;
+  vacaciones_dias_pendientes: string;
+  aporte_pension: string;
+  aporte_fcl: string;
+  /** false = no se pudo resolver el renglón; la pantalla dice "no identificado", no ₡0. */
+  identificado: boolean;
+}
+
+export interface EstudioCarga extends Record<string, unknown> {
+  lado: "PATRONAL" | "OBRERO";
+  nombre: string;
+  monto: string;
+  pct_del_bruto: string;
+}
+
+export interface EstudioDepartamento extends EstudioMontos {
+  departamento: string;
+  personas: number;
+  pct_del_costo: string;
+}
+
+export interface EstudioPersona extends EstudioMontos {
+  empleado_id: string;
+  nombre: string;
+  identificacion: string;
+  departamento: string;
+  puesto: string;
+  salario_base: string;
+  derechos: DerechosAcumulados;
+}
+
+export interface EstudioCostoPlanilla {
+  desde: string;
+  hasta: string;
+  /** Meses del rango que DE VERDAD tienen corrida: es el divisor de todo promedio. */
+  meses: number;
+  total: EstudioMontos & { personas: number };
+  cargas: EstudioCarga[];
+  departamentos: EstudioDepartamento[];
+  personas: EstudioPersona[];
+}
+
+// ---------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------
 
@@ -514,6 +585,14 @@ export const rrhhApi = {
     return apiFetch<DashboardRRHH>("/rrhh/dashboard", {
       method: "GET",
       query: { anio: String(anio), mes: String(mes) },
+    });
+  },
+
+  /** Estudio de costo de planilla por persona. `desde`/`hasta` en "YYYY-MM". */
+  costoPlanilla(desde: string, hasta: string): Promise<EstudioCostoPlanilla> {
+    return apiFetch<EstudioCostoPlanilla>("/rrhh/costo-planilla", {
+      method: "GET",
+      query: { desde, hasta },
     });
   },
 

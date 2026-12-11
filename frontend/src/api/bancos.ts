@@ -1078,6 +1078,9 @@ export interface DepartamentoRef {
   nombre: string;
   codigo: string;
   activo: boolean;
+  /** A qué gerencia sube (mig 0130). Vacío = sin atribuir, que es un estado legítimo. */
+  gerencia_id: string;
+  gerencia: string;
 }
 
 /** De dónde salió la atribución de un gasto a un departamento. */
@@ -1154,6 +1157,20 @@ export interface GastoMes {
   gasto: string;
 }
 
+/**
+ * Qué hizo una declaración de presupuesto por rango.
+ *
+ * `reemplazados` viene aparte de `creados` porque es la sorpresa posible: quien carga el año
+ * encima de un mes ya ajustado a mano lo pisa. El número no impide nada, lo pone a la vista.
+ */
+export interface ResumenPresupuestoGuardado {
+  desde: string;
+  hasta: string;
+  meses: number;
+  creados: number;
+  reemplazados: number;
+}
+
 /** Estado de un departamento frente a su presupuesto. */
 export type EstadoControl = "SIN_PRESUPUESTO" | "EN_RANGO" | "ALERTA" | "EXCEDIDO";
 
@@ -1188,14 +1205,36 @@ export interface MiPresupuesto {
 export interface FilaControl {
   departamento_id: string;
   departamento: string;
+  /** A qué gerencia sube. Vacío = sin atribuir. Agrupando POR gerencia, es la fila misma. */
+  gerencia_id: string;
+  gerencia: string;
   /** Vacío = no se definió presupuesto: no hay contra qué comparar. */
   presupuesto: string;
   meses_con_presupuesto: number;
+  /**
+   * Gasto de los meses que SÍ tienen presupuesto: lo único comparable contra él.
+   *
+   * `gasto` es el del rango completo y no miente por sí solo; lo que mentía era dividirlo entre
+   * un presupuesto que cubre menos meses. Con Logística —₡1 M mensual en 3 de 11 meses— eso daba
+   * «658 %, se pasó», que no es un exceso sino una división entre períodos distintos. Cuando el
+   * presupuesto cubre todo el rango con gasto, es idéntico a `gasto`.
+   */
+  gasto_comparable: string;
+  /** Lo que queda FUERA de la comparación. Las dos partes suman `gasto`. */
+  meses_sin_presupuesto: number;
+  gasto_sin_presupuesto: string;
   gasto: string;
   movs: number;
   disponible: string;
   consumido_pct: string;
   estado: EstadoControl;
+  /**
+   * Los departamentos de adentro. Solo vienen agrupando por GERENCIA.
+   *
+   * El global y el detalle llegan juntos a propósito: una segunda vuelta al servidor para pedir
+   * el detalle podría traer otro total, y entonces ninguna de las dos lecturas sirve.
+   */
+  hijos?: FilaControl[];
   /** Cuántas partidas de este departamento tienen monto propio definido. */
   subpresupuestos: number;
   /** Lo repartido por partida. Vacío si no hay ninguna. */
@@ -1204,12 +1243,42 @@ export interface FilaControl {
   sin_repartir: string;
 }
 
+/** Cómo se puede agrupar el control. `gerencia` es la vista de la Gerencia General. */
+export type AgruparControlPor = "departamento" | "sede" | "gerencia";
+
+/**
+ * Los dos umbrales con los que la empresa juzga su presupuesto (mig 0130).
+ *
+ * Los fija Finanzas o la Gerencia General y rigen para todas las áreas. Antes eran un campo de
+ * pantalla con 90 % de default: cada quien lo movía y se perdía al salir, así que dos personas
+ * leían la misma empresa con criterios distintos sin saberlo.
+ */
+export interface PoliticaPresupuesto {
+  umbral_aviso: string;
+  umbral_critico: string;
+  nota: string;
+  /** `true` = la empresa todavía no declaró la suya y se están leyendo los valores de fábrica. */
+  por_defecto: boolean;
+}
+
+/** Una gerencia del catálogo, con cuántos departamentos le suben. */
+export interface Gerencia {
+  id: string;
+  nombre: string;
+  codigo: string;
+  orden: number;
+  activo: boolean;
+  departamentos: number;
+}
+
 /** La respuesta completa del control presupuestario. */
 export interface ControlPresupuestario {
   desde: string;
   hasta: string;
-  agrupar_por: "departamento" | "sede";
+  agrupar_por: AgruparControlPor;
   umbral_alerta_pct: string;
+  umbral_critico_pct: string;
+  politica: PoliticaPresupuesto;
   filas: FilaControl[];
   total_presupuesto: string;
   total_gasto: string;
@@ -1687,9 +1756,29 @@ export interface ProyeccionResultado {
   meta_pct: string;
   meta_monto: string;
   brecha: string;
+  /** El período del que sale la meta (el mes anterior). */
+  mes_meta?: string;
+  /**
+   * false cuando ese mes está tan a medio clasificar que compararse contra él engaña. Es la misma
+   * regla que el análisis de partidas: un mes que no entra a un promedio tampoco puede ser la vara
+   * de una meta. La cifra se sigue mostrando, pero rotulada.
+   */
+  meta_confiable: boolean;
+  meta_pct_clasificado?: string;
+  meta_umbral?: string;
+  meta_mes_vacio?: boolean;
+  /** Lo que entró y NO cuenta como ingreso. Aviso, no corrección: no cambia ninguna cifra. */
+  no_contado: CreditoNoContado;
   senda_real: PuntoSenda[];
   senda_proyeccion: PuntoSenda[];
   por_linea: LineaProyeccion[];
+}
+
+export interface CreditoNoContado {
+  sin_clasificar_monto: string;
+  sin_clasificar_movs: number;
+  no_ingreso_monto: string;
+  no_ingreso_movs: number;
 }
 
 export interface EscenarioGuardado {
@@ -1736,6 +1825,41 @@ export interface PeriodoEstado {
   anio: number;
   mes: number;
   cerrado: boolean;
+}
+
+/**
+ * El rango de DÍAS DEL MES de «Mi presupuesto» y «Mi ingreso» (8-dic-2026).
+ *
+ * Se aplica ADENTRO de cada mes del rango: «del 15 al 20» sobre enero-abril son cuatro tramos, no
+ * uno corrido. El recorte lo hace el servidor, en el SQL; acá solo viaja.
+ */
+export interface RangoDias {
+  desde: string;
+  hasta: string;
+}
+
+/**
+ * Las dos puntas del rango como van en la consulta, o NADA si está a medias o mal escrito.
+ *
+ * El servidor rechaza media ventana con un 400, y hace bien: «del 15 en adelante» no es lo que
+ * alguien quiso decir al dejar un campo sin llenar. Pero el rechazo le rompería la pantalla a quien
+ * apenas está escribiendo el primer número, así que el filtro NO SE MANDA hasta estar completo y
+ * mientras tanto se sigue viendo el mes entero. La guarda va acá, en la capa que arma la consulta,
+ * y no solo en el control: así ninguna pantalla nueva puede mandar media ventana por descuido.
+ */
+function diasEnLaConsulta(r?: RangoDias): { dia_desde?: string; dia_hasta?: string } {
+  if (!r) return {};
+  const d = Number(r.desde);
+  const h = Number(r.hasta);
+  const ok =
+    r.desde !== "" &&
+    r.hasta !== "" &&
+    Number.isInteger(d) &&
+    Number.isInteger(h) &&
+    d >= 1 &&
+    h <= 31 &&
+    d <= h;
+  return ok ? { dia_desde: r.desde, dia_hasta: r.hasta } : {};
 }
 
 // ---------------------------------------------------------------------------
@@ -2513,10 +2637,10 @@ export const bancosApi = {
   },
 
   /** El control recortado a MIS áreas. Endpoint propio: no es `/bancos/control` con un filtro. */
-  miPresupuesto(desde: string, hasta: string, umbral: string): Promise<MiPresupuesto> {
+  miPresupuesto(desde: string, hasta: string): Promise<MiPresupuesto> {
     return apiFetch<MiPresupuesto>("/bancos/mi-presupuesto", {
       method: "GET",
-      query: { desde, hasta, umbral },
+      query: { desde, hasta },
     });
   },
 
@@ -2533,24 +2657,81 @@ export const bancosApi = {
     return apiFetch<PeriodosDeLaEmpresa>("/bancos/periodos", { method: "GET" });
   },
 
+  /** La marca de la empresa activa: su color y si tiene logotipo. */
+  marca(): Promise<MarcaDeEmpresa> {
+    return apiFetch<MarcaDeEmpresa>("/bancos/marca", { method: "GET" });
+  },
+  /**
+   * Los bytes del logotipo, como blob.
+   *
+   * NO se puede poner la URL directa en un `<img src>`: el endpoint exige el token y una etiqueta
+   * `<img>` no manda encabezados, así que devolvería 401. Se baja con el cliente autenticado y la
+   * pantalla lo muestra con `URL.createObjectURL`.
+   */
+  logoMarca(): Promise<Blob> {
+    return apiFetch<Blob>("/bancos/marca/logo", { method: "GET", blob: true });
+  },
+  /** Guarda el color de marca. Vacío lo quita y la empresa vuelve al verde del grupo. */
+  guardarColorMarca(color: string): Promise<MarcaDeEmpresa> {
+    return apiFetch<MarcaDeEmpresa>("/bancos/marca/color", { method: "PUT", json: { color } });
+  },
+  /** Sube el logotipo (PNG, JPG, WEBP o SVG, hasta 512 KB). */
+  subirLogoMarca(archivo: File): Promise<MarcaDeEmpresa> {
+    const fd = new FormData();
+    fd.append("archivo", archivo);
+    return apiFetch<MarcaDeEmpresa>("/bancos/marca/logo", { method: "POST", raw: fd });
+  },
+  quitarLogoMarca(): Promise<MarcaDeEmpresa> {
+    return apiFetch<MarcaDeEmpresa>("/bancos/marca/logo", { method: "DELETE" });
+  },
+
   /** El desglose de MI área: en qué partidas se fue el gasto y en qué meses. */
   misPartidasDeArea(
     desde: string,
     hasta: string,
     departamentoId: string,
-    umbral: string,
+    dia?: RangoDias,
   ): Promise<GastoPartidaDimension[]> {
     return apiFetch<GastoPartidaDimension[]>("/bancos/mi-presupuesto/partidas", {
       method: "GET",
-      query: { desde, hasta, departamento_id: departamentoId, umbral },
+      query: { desde, hasta, departamento_id: departamentoId, ...diasEnLaConsulta(dia) },
     });
   },
 
   /** El mes a mes de MIS partidas de ingreso. */
-  miSerieDeIngreso(desde: string, hasta: string): Promise<MiIngresoSerie> {
+  miSerieDeIngreso(
+    desde: string,
+    hasta: string,
+    dia?: RangoDias,
+  ): Promise<MiIngresoSerie> {
     return apiFetch<MiIngresoSerie>("/bancos/mi-ingreso/serie", {
       method: "GET",
-      query: { desde, hasta },
+      query: { desde, hasta, ...diasEnLaConsulta(dia) },
+    });
+  },
+
+  /** Mi área mes a mes: cada mes contra SU propio presupuesto. */
+  miPresupuestoMeses(
+    desde: string,
+    hasta: string,
+    departamentoId: string,
+    dia?: RangoDias,
+  ): Promise<MiPresupuestoMensual> {
+    return apiFetch<MiPresupuestoMensual>("/bancos/mi-presupuesto/meses", {
+      method: "GET",
+      query: { desde, hasta, departamento_id: departamentoId, ...diasEnLaConsulta(dia) },
+    });
+  },
+
+  /** Mis partidas de ingreso mes a mes: cada mes contra SU propia meta. */
+  miIngresoMeses(
+    desde: string,
+    hasta: string,
+    dia?: RangoDias,
+  ): Promise<MiIngresoMensual> {
+    return apiFetch<MiIngresoMensual>("/bancos/mi-ingreso/meses", {
+      method: "GET",
+      query: { desde, hasta, ...diasEnLaConsulta(dia) },
     });
   },
 
@@ -2575,12 +2756,59 @@ export const bancosApi = {
   control(
     desde: string,
     hasta: string,
-    agruparPor: "departamento" | "sede",
-    umbral: string,
+    agruparPor: AgruparControlPor,
   ): Promise<ControlPresupuestario> {
+    // El umbral ya no viaja: el semáforo sale de la política de la empresa (mig 0130), que el
+    // servidor lee solo y devuelve en la respuesta para que la pantalla pueda mostrarla.
     return apiFetch<ControlPresupuestario>("/bancos/control", {
       method: "GET",
-      query: { desde, hasta, agrupar_por: agruparPor, ...(umbral ? { umbral } : {}) },
+      query: { desde, hasta, agrupar_por: agruparPor },
+    });
+  },
+
+  // ── Gerencias y umbrales (mig 0130) ──────────────────────────────────────
+
+  /** El catálogo de gerencias. `soloActivas` es lo que necesita un selector. */
+  gerencias(soloActivas = false): Promise<{ gerencias: Gerencia[] }> {
+    return apiFetch<{ gerencias: Gerencia[] }>("/bancos/gerencias", {
+      method: "GET",
+      query: soloActivas ? { activas: "1" } : {},
+    });
+  },
+  crearGerencia(nombre: string, codigo = ""): Promise<Gerencia> {
+    return apiFetch<Gerencia>("/bancos/gerencias", { method: "POST", json: { nombre, codigo } });
+  },
+  actualizarGerencia(id: string, nombre: string, codigo = "", orden = 0): Promise<void> {
+    return apiFetch<void>(`/bancos/gerencias/${id}`, {
+      method: "PATCH",
+      json: { nombre, codigo, orden },
+    });
+  },
+  cambiarActivoGerencia(id: string, activo: boolean): Promise<void> {
+    return apiFetch<void>(`/bancos/gerencias/${id}/activo`, { method: "POST", json: { activo } });
+  },
+  eliminarGerencia(id: string): Promise<void> {
+    return apiFetch<void>(`/bancos/gerencias/${id}`, { method: "DELETE" });
+  },
+  /** Decide a qué gerencia sube un departamento. Vacío lo deja sin atribuir. */
+  atribuirDepartamento(departamentoId: string, gerenciaId: string): Promise<void> {
+    return apiFetch<void>(`/bancos/catalogo/departamentos/${departamentoId}/gerencia`, {
+      method: "POST",
+      json: { gerencia_id: gerenciaId },
+    });
+  },
+  /** Los umbrales vigentes. Los lee cualquiera que vea el control: es contra qué se lo juzga. */
+  politicaPresupuesto(): Promise<PoliticaPresupuesto> {
+    return apiFetch<PoliticaPresupuesto>("/bancos/politica-presupuesto", { method: "GET" });
+  },
+  guardarPoliticaPresupuesto(
+    umbralAviso: string,
+    umbralCritico: string,
+    nota: string,
+  ): Promise<PoliticaPresupuesto> {
+    return apiFetch<PoliticaPresupuesto>("/bancos/politica-presupuesto", {
+      method: "PUT",
+      json: { umbral_aviso: umbralAviso, umbral_critico: umbralCritico, nota },
     });
   },
 
@@ -2590,17 +2818,10 @@ export const bancosApi = {
     hasta: string,
     agruparPor: "departamento" | "sede",
     id: string,
-    umbral = "",
   ): Promise<GastoPartidaDimension[]> {
     return apiFetch<GastoPartidaDimension[]>("/bancos/control/partidas", {
       method: "GET",
-      query: {
-        desde,
-        hasta,
-        agrupar_por: agruparPor,
-        ...(id ? { id } : {}),
-        ...(umbral ? { umbral } : {}),
-      },
+      query: { desde, hasta, agrupar_por: agruparPor, ...(id ? { id } : {}) },
     });
   },
 
@@ -2619,6 +2840,25 @@ export const bancosApi = {
     clasificacion_id?: string;
   }): Promise<void> {
     return apiFetch<void>("/bancos/presupuesto", { method: "PUT", json: v });
+  },
+  /**
+   * Declara el MISMO monto mensual en todos los meses del rango, en una sola operación.
+   *
+   * No reemplaza a `guardarPresupuesto`: ese sigue siendo el camino para corregir un mes suelto.
+   * Devuelve el resumen porque la pantalla tiene que poder decir cuántos meses PISÓ.
+   */
+  guardarPresupuestoEnRango(v: {
+    departamento_id: string;
+    desde: string;
+    hasta: string;
+    monto: string;
+    nota?: string;
+    clasificacion_id?: string;
+  }): Promise<ResumenPresupuestoGuardado> {
+    return apiFetch<ResumenPresupuestoGuardado>("/bancos/presupuesto/rango", {
+      method: "PUT",
+      json: v,
+    });
   },
   borrarPresupuesto(departamentoId: string, periodo: string, clasificacionId = ""): Promise<void> {
     return apiFetch<void>("/bancos/presupuesto", {
@@ -3068,6 +3308,27 @@ export interface ControlIngreso {
 }
 
 /**
+ * La marca de una empresa: su color y su logotipo (mig 0126).
+ *
+ * Antes el color salía de leer el NOMBRE de la empresa en el frontend —tres colores escritos a
+ * mano para tres empresas conocidas— y el logotipo era un SVG en código, el mismo para todas.
+ */
+export interface MarcaDeEmpresa {
+  empresa_id: string;
+  empresa: string;
+  /** «#RRGGBB». Vacío = sin marca propia: se usa el verde del grupo. */
+  color_marca: string;
+  tiene_logo: boolean;
+  logo_nombre?: string;
+  logo_tipo?: string;
+  /**
+   * Marca de tiempo de la última edición. Va en la URL del logotipo para romper la caché del
+   * navegador: sin esto, cambiar el logo no se vería hasta vaciarla a mano.
+   */
+  actualizada_en?: string;
+}
+
+/**
  * Qué meses tiene cargados la empresa, para que los selectores dejen de inventarlos.
  *
  * `con_movimiento` puede tener huecos, y el hueco es información: ese mes no se cargó. No se
@@ -3078,6 +3339,113 @@ export interface PeriodosDeLaEmpresa {
   /** Extremos. Vacíos si la empresa no tiene nada cargado todavía. */
   primero: string;
   ultimo: string;
+}
+
+/**
+ * Un mes del área: su presupuesto contra su gasto, comparables entre sí.
+ *
+ * ESTO ES LO QUE ARREGLA EL NÚMERO. El agregado del rango dividía el gasto de todos los meses
+ * entre el presupuesto de los pocos que lo tenían cargado: con 3 meses de ₡1 M y 9 meses de
+ * gasto, salía «658 %, se pasó». Mes contra su propio mes, se ve que se pasó en julio y agosto y
+ * que SE CORRIGIÓ en setiembre.
+ */
+export interface MesDeMiArea {
+  periodo: string;
+  /** Vacío = no se cargó presupuesto para ese mes. Distinto de cero. */
+  presupuesto: string;
+  gasto: string;
+  movs: number;
+  /** Vacíos sin presupuesto: un porcentaje sin denominador no significa nada. */
+  disponible: string;
+  consumido_pct: string;
+  estado: EstadoControl;
+  /** El mes corriente va a medias y no se juzga como uno cerrado. */
+  en_curso: boolean;
+  /**
+   * Mes CERRADO cargado pero sin clasificar del todo: lo que no tiene partida no tiene
+   * departamento, así que su gasto sale por debajo del real y el consumido se ve bajo.
+   */
+  a_medias?: boolean;
+  /** Solo en el mes en curso y con presupuesto: a dónde llega al ritmo de hoy. */
+  proyectado?: string;
+  estado_proyectado?: EstadoControl;
+}
+
+/** Mi área mes a mes, con el único total que se puede comparar. */
+export interface MiPresupuestoMensual {
+  departamento_id: string;
+  departamento: string;
+  desde: string;
+  hasta: string;
+  meses: MesDeMiArea[];
+  /** El total compara SOLO los meses con presupuesto cargado. */
+  meses_comparables: number;
+  presupuesto_comparable: string;
+  gasto_comparable: string;
+  consumido_pct: string;
+  estado: EstadoControl;
+  /** Lo que queda fuera del total, para que no desaparezca. */
+  meses_sin_presupuesto: number;
+  gasto_sin_presupuesto: string;
+  /** Los meses cerrados a medio clasificar, NOMBRADOS. «Comparables» acá es «con presupuesto». */
+  meses_a_medias?: string[];
+  aviso?: string;
+  /** Va aparte: `aviso` dice qué MIRA el total; este, que falta dato. */
+  aviso_clasificacion?: string;
+
+  /**
+   * El rango de días que se aplicó, si se pidió uno. Presente = los meses traen SOLO esos días y
+   * vienen SIN presupuesto: es lo que le dice a la pantalla qué columnas esconder.
+   */
+  ventana?: VentanaDeDias;
+  /** Todo lo gastado en el rango (con la ventana aplicada, si la hay). */
+  total: string;
+}
+
+/** El rango de días aplicado, tal como lo devuelve el servidor. */
+export interface VentanaDeDias {
+  desde: number;
+  hasta: number;
+}
+
+/** Un mes de las partidas de la persona: su meta contra lo que entró. */
+export interface MesDeMiIngreso {
+  periodo: string;
+  meta: string;
+  real: string;
+  movs: number;
+  /** real − meta. POSITIVO ES BUENO. */
+  diferencia: string;
+  cumplido_pct: string;
+  estado: EstadoIngreso;
+  en_curso: boolean;
+  /** Mes cerrado a medio clasificar: lo que entró sale por debajo y el cumplido se ve corto. */
+  a_medias?: boolean;
+  proyectado?: string;
+  estado_proyectado?: EstadoIngreso;
+}
+
+/** Mis partidas de ingreso mes a mes. */
+export interface MiIngresoMensual {
+  desde: string;
+  hasta: string;
+  meses: MesDeMiIngreso[];
+  meses_comparables: number;
+  meta_comparable: string;
+  real_comparable: string;
+  cumplido_pct: string;
+  estado: EstadoIngreso;
+  meses_sin_meta: number;
+  real_sin_meta: string;
+  /** Los meses cerrados a medio clasificar, nombrados. «Comparables» acá es «con meta». */
+  meses_a_medias?: string[];
+  aviso?: string;
+  aviso_clasificacion?: string;
+
+  /** El rango de días aplicado, si se pidió uno. Presente = los meses vienen SIN meta. */
+  ventana?: VentanaDeDias;
+  /** Todo lo que entró en el rango (con la ventana aplicada, si la hay). */
+  total: string;
 }
 
 /** El mes a mes de las partidas de la persona. Reusa el cálculo de Análisis y tendencias. */
@@ -3167,6 +3535,49 @@ export interface PropuestaDeMeta {
   aviso?: string;
 }
 
+/** Sobre qué se construye la meta. «promedio» es el default. */
+export type BaseDeMeta = "promedio" | "mediana" | "minimo" | "anio_anterior";
+
+/** Una línea de ingreso con sus tres bases y la meta que sale de la elegida. */
+export interface LineaPropuesta {
+  clasificacion_id: string;
+  clasificacion: string;
+  concepto: string;
+  /** La base elegida por el ajuste: es lo que se propone guardar. */
+  meta: string;
+  /** Todo lo que entró por esta línea en el rango mirado. */
+  real: string;
+  /** Las tres van siempre, para poder cambiar de base sin volver a preguntar. */
+  promedio: string;
+  mediana: string;
+  minimo: string;
+  /** Sobre cuántos meses comparables se calcularon. */
+  meses: number;
+  /** En cuántos de ellos esta línea cobró. La diferencia es lo que hace que un promedio
+   *  mensual signifique algo o no. */
+  meses_con_ingreso: number;
+  recurrencia: string;
+  confiable: boolean;
+}
+
+/**
+ * La propuesta construida desde el histórico cargado.
+ *
+ * `meses_comparables` NO es el largo del rango: un mes a medio clasificar no sirve de base y queda
+ * afuera. Es el número que dice si la cifra se puede creer.
+ */
+export interface PropuestaPorBase {
+  base: BaseDeMeta;
+  desde: string;
+  hasta: string;
+  meses_comparables: number;
+  meses_descartados: number;
+  items: LineaPropuesta[];
+  /** La suma de las metas propuestas: lo que se carga como meta del mes sin desglosar. */
+  total: string;
+  aviso?: string;
+}
+
 export const presupuestoIngresoApi = {
   metas: (desde: string, hasta: string) =>
     apiFetch<{ items: MetaIngreso[] }>("/bancos/presupuesto-ingreso", { query: { desde, hasta } }),
@@ -3181,9 +3592,20 @@ export const presupuestoIngresoApi = {
     apiFetch<ControlIngreso>("/bancos/control-ingreso", { query: { desde, hasta } }),
   resultado: (desde: string, hasta: string) =>
     apiFetch<ResultadoPresupuestado>("/bancos/resultado-presupuestado", { query: { desde, hasta } }),
+  /** La propuesta original: el mismo mes del año anterior. Solo sirve donde hay un año cargado. */
   propuesta: (desde: string, hasta: string, ajustePct: string) =>
     apiFetch<PropuestaDeMeta>("/bancos/presupuesto-ingreso/propuesta", {
-      query: { desde, hasta, ajuste_pct: ajustePct },
+      query: { desde, hasta, ajuste_pct: ajustePct, base: "anio_anterior" },
+    }),
+  /**
+   * La propuesta desde el histórico CARGADO, con la base elegida.
+   *
+   * Funciona desde el primer mes, que es lo que la de «año anterior» no puede: dos de las tres
+   * empresas no tienen año anterior y por eso había cero metas cargadas.
+   */
+  propuestaPorBase: (desde: string, hasta: string, base: BaseDeMeta, ajustePct: string) =>
+    apiFetch<PropuestaPorBase>("/bancos/presupuesto-ingreso/propuesta", {
+      query: { desde, hasta, base, ajuste_pct: ajustePct },
     }),
 };
 
@@ -3229,6 +3651,12 @@ export interface OutlookAnual {
   meses_cerrados: number;
   /** Cerraron sin un solo movimiento: no promedian en el ritmo y se avisan (suele faltar el estado de cuenta). */
   meses_cerrados_sin_datos: number;
+  /**
+   * Cerraron CON movimiento pero a medio clasificar: sí promedian en el ritmo, con su ingreso y su
+   * gasto medidos por debajo. A diferencia del mes vacío no se ve que falte nada, por eso van
+   * nombrados en `avisos`.
+   */
+  meses_cerrados_a_medias?: string[];
   meses_futuros: number;
   mes_en_curso: string;
   avance_del_mes: string;

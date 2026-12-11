@@ -81,38 +81,9 @@ func escribirMacroTxt(c *gin.Context, rows []PagoRow, loteNumero int64) {
 	_, _ = c.Writer.WriteString(b.String())
 }
 
-// macroDescripcion arma la descripción que viaja al banco: "FC XXXXXX <huella>".
-//
-// «FC» + los 6 dígitos es la nomenclatura que pidió el usuario (2026-08-17): es lo que el
-// proveedor necesita reconocer en su estado de cuenta. Los 6 son los ÚLTIMOS del consecutivo,
-// conservando los ceros de la izquierda (la factura 651 se paga como «FC 000651»).
-//
-// La HUELLA va al final y no es decorativa: es lo que permite que, al importar el estado de
-// cuenta, el movimiento se empareje solo con este pago —verificando el monto—. Va última a
-// propósito: si el banco truncara el campo, se pierde el emparejamiento automático (que se
-// resuelve a mano) pero NO el sentido del pago para el proveedor.
-func macroDescripcion(consecutivo, huella string) string {
-	n := soloDigitos(consecutivo)
-	desc := "FC"
-	if n != "" {
-		if len(n) > 6 {
-			n = n[len(n)-6:]
-		}
-		for len(n) < 6 {
-			n = "0" + n
-		}
-		desc += " " + n
-	}
-	// La huella sale LIMPIA: el banco borra el guion igual, y emitirlo solo hace que la macro
-	// muestre «CXP-54A4281AE49A» mientras el estado de cuenta trae «CXP54A4281AE49A».
-	if h := ParaElBanco(huella); h != "" {
-		desc += " " + h
-	}
-	return desc
-}
-
-// clavePagoFC lee al revés lo que escribió macroDescripcion: de «FC 000487», que es lo que la
-// persona copia del estado de cuenta, saca los «000487» con los que se puede volver a la factura.
+// clavePagoFC lee al revés lo que escribió la macro: de «FC000487» —o del «FC 000487» que emitía
+// hasta el 7-dic y que sigue impreso en los estados de cuenta viejos—, que es lo que la persona
+// copia, saca los «000487» con los que se puede volver a la factura.
 // Devuelve "" cuando la búsqueda no tiene esa forma.
 //
 // Solo con el prefijo FC a propósito. Unos dígitos sueltos ya los encuentra el ILIKE sobre el
@@ -148,32 +119,26 @@ func soloLetras(s string) string {
 }
 
 // descripcionDePago arma lo que viaja al banco para UNA transferencia, sea de una factura o de una
-// remesa. Las dos formas terminan igual —referencia legible + código interno al final— porque la
-// conciliación lee el código y no le importa qué hay delante:
+// remesa. Las dos formas terminan igual —códigos de factura adelante y huella al final— porque la
+// conciliación lee la huella y no le importa qué hay delante:
 //
-//	A8 FC 000487 CXP-54A4281AE49A      (una factura, rubro con nomenclatura)
-//	FC 000487 CXP-54A4281AE49A         (la misma, si su gasto todavía no tiene código)
-//	A9 REM 0043-07 CXPR-7K2M9P4XQ1BT   (varias facturas de un proveedor, todas del mismo rubro)
+//	A8 FC000487 CXP54A4281AE49A           (una factura, rubro con nomenclatura)
+//	FC000487 CXP54A4281AE49A              (la misma, si su gasto todavía no tiene código)
+//	A9 FC000671 FC000672 +6 CXPR7K2M9P4X  (varias facturas de un proveedor, mismo rubro)
+//	A9 REM 0043-07 CXPR7K2M9P4XQ1BT       (varias, ninguna con consecutivo: facturas internas)
 //
-// LA NOMENCLATURA VA PRIMERO y el código interno último, a propósito: es lo primero que el ojo
-// busca al recorrer un estado de cuenta, y si algún día un banco truncara el campo, lo que se
-// pierde es el automatismo —que se resuelve a mano— y no el sentido del pago.
+// EL CAMBIO DEL 8-DIC fue la tercera línea: antes decía «REM 0043-07» y el proveedor no tenía cómo
+// saber qué facturas suyas se estaban pagando. El porqué, la medición que descartó quitar la
+// huella y el presupuesto de caracteres están en `detalle_banco.go`.
+//
+// `Consecutivos` lo llena el pago agrupado (una remesa cubre varias facturas). En el pago por
+// factura viene vacío y se usa el consecutivo de la fila, que es el único que hay.
 func descripcionDePago(r PagoRow) string {
-	partes := make([]string, 0, 3)
-	if cod := NormalizarCodigoPago(r.CodigoPago); cod != "" {
-		partes = append(partes, cod)
+	cons := r.Consecutivos
+	if len(cons) == 0 {
+		cons = []string{r.Consecutivo}
 	}
-	// Todo lo que se concatena pasa por `ParaElBanco`: lo que viaja tiene que ser lo que vuelve,
-	// o la referencia que alguien copia del estado de cuenta no calza con la que guarda el sistema.
-	if ref := ParaElBanco(r.Referencia); ref != "" {
-		partes = append(partes, ref)
-		if h := ParaElBanco(r.Descripcion); h != "" {
-			partes = append(partes, h)
-		}
-	} else {
-		partes = append(partes, macroDescripcion(r.Consecutivo, r.Descripcion))
-	}
-	return strings.Join(partes, " ")
+	return DetalleParaElBanco(r.CodigoPago, cons, r.Referencia, r.Descripcion)
 }
 
 func soloDigitos(s string) string {

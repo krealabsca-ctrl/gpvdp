@@ -65,6 +65,11 @@ type fakeRepo struct {
 	sedes         []Sede
 	departamentos []Departamento
 	gastoDim      []GastoDimension
+	gastoDimMes   []GastoDimensionMes
+	// Marca por empresa. Sin logo por defecto: el estado de una instalación nueva.
+	marca         MarcaDeEmpresa
+	logo          LogoDeEmpresa
+	colorGuardado string
 	partidasDim   []GastoPartidaDimension
 	presupuesto   []PresupuestoLinea
 	movsDeClasif  int
@@ -72,7 +77,14 @@ type fakeRepo struct {
 	dimMov        [3]string
 	agrupoPor     string
 	pidioDimID    string
+	// pidioVentana: el recorte por días del mes con que el service llamó al repositorio. Se guarda
+	// porque ese recorte se aplica en el SQL, así que sin base lo único comprobable es que llegue.
+	pidioVentana  VentanaDeDias
 	presuGuardado [3]string
+	// Declarar el presupuesto por RANGO: los meses que recibió el repositorio y qué contestó.
+	presuMeses        []string
+	presuCreados      int
+	presuReemplazados int
 	// Presupuesto de INGRESO (mig 0116): la otra mitad de la meta.
 	metasIngreso     []MetaIngreso
 	metaGuardada     [3]string
@@ -91,6 +103,21 @@ type fakeRepo struct {
 	deptoActivo    bool
 	deptoEliminado bool
 	sedeEliminada  bool
+	// Gerencias y umbrales (mig 0130)
+	gerencias         []Gerencia
+	pidioSoloActivas  bool
+	gerenciaNombre    string
+	gerenciaOrden     int
+	gerenciaActiva    bool
+	gerenciaEliminada bool
+	deptosDeGerencia  int
+	atribuyoDepto     string
+	atribuyoGerencia  string
+	politica          PoliticaPresupuesto
+	guardoAviso       string
+	guardoCritico     string
+	guardoNota        string
+	deQuienCuelga     map[string]GerenciaBreve
 	// Clasificación en bloque desde Excel
 	cuentasLista  []CuentaListItem
 	movsCalzados  []MovimientoCalzado

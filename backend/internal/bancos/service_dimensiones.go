@@ -42,6 +42,10 @@ var (
 const (
 	AgruparPorDepartamento = "departamento"
 	AgruparPorSede         = "sede"
+	// AgruparPorGerencia NO es una tercera consulta: se calcula por departamento y se pliega
+	// hacia arriba (ver `plegarEnGerencias`). Una consulta paralela podría dar un total de
+	// gerencia distinto de la suma de sus departamentos, y entonces ninguna de las dos se usa.
+	AgruparPorGerencia = "gerencia"
 )
 
 // Sede es un lugar físico del negocio (sucursal, camposanto, plaza).
@@ -59,6 +63,11 @@ type Departamento struct {
 	Nombre string `json:"nombre"`
 	Codigo string `json:"codigo"`
 	Activo bool   `json:"activo"`
+	// GerenciaID / Gerencia: a qué gerencia sube (mig 0130). Vacío = sin atribuir, que es un
+	// estado legítimo. Viajan en el catálogo para que la pantalla que reparte departamentos
+	// pueda mostrar la atribución actual sin una segunda consulta.
+	GerenciaID string `json:"gerencia_id"`
+	Gerencia   string `json:"gerencia"`
 }
 
 // GastoDimension es el gasto de un departamento (o sede) en el rango.
@@ -68,6 +77,17 @@ type GastoDimension struct {
 	Nombre string `json:"nombre"`
 	Movs   int    `json:"movs"`
 	Gasto  string `json:"gasto"`
+}
+
+// GastoDimensionMes es el gasto de una dimensión en UN mes.
+//
+// Hace falta para comparar lo comparable: el presupuesto se carga mes a mes y puede cubrir solo
+// parte del rango, así que el semáforo tiene que mirar el gasto de ESOS meses y no el de todos.
+type GastoDimensionMes struct {
+	ID      string `json:"id"`
+	Periodo string `json:"periodo"`
+	Movs    int    `json:"movs"`
+	Gasto   string `json:"gasto"`
 }
 
 // GastoPartidaDimension es en qué partida gastó un departamento, y de dónde salió esa atribución.
@@ -207,16 +227,38 @@ func joinConComas(partes []string) string {
 type FilaControl struct {
 	DepartamentoID string `json:"departamento_id"`
 	Departamento   string `json:"departamento"`
+	// GerenciaID / Gerencia: a qué gerencia sube este departamento (mig 0130). Vacío = todavía no
+	// está atribuido, que es un estado visible y no un error.
+	//
+	// Agrupando POR gerencia, estos dos campos son la fila misma y `DepartamentoID` queda vacío.
+	GerenciaID string `json:"gerencia_id"`
+	Gerencia   string `json:"gerencia"`
 	// Presupuesto del rango (la suma de los meses pedidos). Vacío si no se definió ninguno.
 	Presupuesto string `json:"presupuesto"`
 	// MesesConPresupuesto: sobre cuántos meses del rango hay monto definido. Con 0, el «disponible»
 	// no significa nada y la pantalla no debe pintar un semáforo.
-	MesesConPresupuesto int    `json:"meses_con_presupuesto"`
-	Gasto               string `json:"gasto"`
-	Movs                int    `json:"movs"`
-	// Disponible = presupuesto − gasto. Negativo = se pasó.
+	MesesConPresupuesto int `json:"meses_con_presupuesto"`
+	// Gasto del rango COMPLETO: lo que de verdad se gastó. No se toca, porque por sí solo no
+	// miente; lo que mentía era compararlo con un presupuesto que cubre menos meses.
+	Gasto string `json:"gasto"`
+	Movs  int    `json:"movs"`
+
+	// ── Lo COMPARABLE: solo los meses que tienen presupuesto (17-nov-2026) ──
+	//
+	// El semáforo dividía el gasto de TODO el rango entre el presupuesto de los meses cargados.
+	// Con Logística —₡1.000.000 mensual en 3 de 11 meses— salía «658 %, se pasó», que no es un
+	// exceso sino una división entre períodos distintos: mes contra su propio mes, se pasó en
+	// julio y agosto y se CORRIGIÓ en setiembre. `Disponible`, `ConsumidoPct` y `Estado` se
+	// calculan sobre esto. Cuando el presupuesto cubre el rango entero, es idéntico a `Gasto`.
+	GastoComparable string `json:"gasto_comparable"`
+	// MesesSinPresupuesto y GastoSinPresupuesto: lo que queda FUERA de la comparación. Va aparte
+	// para que no desaparezca; las dos partes suman `Gasto`.
+	MesesSinPresupuesto int    `json:"meses_sin_presupuesto"`
+	GastoSinPresupuesto string `json:"gasto_sin_presupuesto"`
+
+	// Disponible = presupuesto − gasto COMPARABLE. Negativo = se pasó.
 	Disponible string `json:"disponible"`
-	// ConsumidoPct sobre el presupuesto (vacío si no hay presupuesto).
+	// ConsumidoPct del gasto comparable sobre el presupuesto (vacío si no hay presupuesto).
 	ConsumidoPct string `json:"consumido_pct"`
 	// Estado: SIN_PRESUPUESTO | EN_RANGO | ALERTA | EXCEDIDO.
 	Estado string `json:"estado"`
@@ -227,6 +269,11 @@ type FilaControl struct {
 	// SinRepartir = presupuesto del departamento − suma de sus subpresupuestos. NEGATIVO significa
 	// que el desglose reparte MÁS de lo autorizado, que es el error que hay que ver.
 	SinRepartir string `json:"sin_repartir"`
+
+	// Hijos son los departamentos de adentro, y solo vienen agrupando por GERENCIA. Es lo que el
+	// GG pidió: el global de la gerencia y su detalle en una sola lectura, sin una segunda vuelta
+	// al servidor que pudiera traer otro total.
+	Hijos []FilaControl `json:"hijos,omitempty"`
 }
 
 // Estados de una fila de control presupuestario.
@@ -242,9 +289,16 @@ type ControlPresupuestario struct {
 	Desde      string `json:"desde"`
 	Hasta      string `json:"hasta"`
 	AgruparPor string `json:"agrupar_por"`
-	// UmbralAlertaPct: a partir de qué % de consumo se marca ALERTA. Lo elige el usuario.
-	UmbralAlertaPct string        `json:"umbral_alerta_pct"`
-	Filas           []FilaControl `json:"filas"`
+	// UmbralAlertaPct / UmbralCriticoPct: los dos cortes del semáforo, ya resueltos. Los fija
+	// Finanzas o el GG para TODA la empresa (mig 0130); antes eran un campo de pantalla que cada
+	// quien movía y se perdía al salir, así que dos personas leían la misma empresa con criterios
+	// distintos sin saberlo.
+	UmbralAlertaPct  string `json:"umbral_alerta_pct"`
+	UmbralCriticoPct string `json:"umbral_critico_pct"`
+	// Politica se devuelve entera para que la pantalla pueda decir si son los de fábrica o los que
+	// alguien declaró, y mostrar la nota que dejó.
+	Politica PoliticaPresupuesto `json:"politica"`
+	Filas    []FilaControl       `json:"filas"`
 	// Totales del rango.
 	TotalPresupuesto string `json:"total_presupuesto"`
 	TotalGasto       string `json:"total_gasto"`
@@ -258,15 +312,10 @@ type ControlPresupuestario struct {
 	Aviso string `json:"aviso"`
 }
 
-// umbralAlertaPorDefecto es el consumo a partir del cual se avisa. Es un DEFAULT de pantalla, no una
-// regla: el usuario lo cambia y se ve cuál está aplicado (mismo criterio que el análisis de
-// partidas, donde un porcentaje escondido en un `if` decidía qué era «descontrolado»).
-const umbralAlertaPorDefecto = 90
-
 // dimensionValida deja pasar solo las dos dimensiones reales. El valor llega del cliente y se
 // concatena en el SQL: validarlo acá es lo que impide que se pueda inyectar algo por ese camino.
 func dimensionValida(v string) bool {
-	return v == AgruparPorDepartamento || v == AgruparPorSede
+	return v == AgruparPorDepartamento || v == AgruparPorSede || v == AgruparPorGerencia
 }
 
 // Sedes devuelve el catálogo de sedes de la empresa.
@@ -363,15 +412,33 @@ func (s *Service) AsignarDimensionesMovimiento(ctx context.Context, empresaID, m
 
 // PartidasDeDimension dice en qué partidas gastó un departamento (o sede). `dimID` vacío pide
 // justamente el gasto SIN dimensión asignada, que es donde arranca el trabajo de atribuirlo.
-func (s *Service) PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID, umbral string) ([]GastoPartidaDimension, error) {
+//
+// `ventana` recorta a unos días del mes (ver `ventana_dias.go`); vacía = el mes entero, que es lo
+// que pide Finanzas. OJO: el subpresupuesto que trae cada fila NO se recorta —se declara por mes—,
+// así que con la ventana puesta ese número no es comparable contra el gasto. Quien la usa es
+// responsable de no mostrarlos juntos; «Mi presupuesto» lo resuelve escondiendo la columna.
+func (s *Service) PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID string, ventana VentanaDeDias) ([]GastoPartidaDimension, error) {
 	if !dimensionValida(agruparPor) {
 		return nil, ErrDimensionInvalida
 	}
-	filas, err := s.repo.PartidasDeDimension(ctx, empresaID, desde, hasta, agruparPor, dimID)
+	// GERENCIA no es un destino válido acá, y rechazarlo importa: la consulta de abajo solo
+	// distingue sede de departamento, así que un `agrupar_por=gerencia` caería en la rama de
+	// departamento y, con el id de una gerencia, no filtraría nada — devolviendo las partidas de
+	// TODA la empresa como si fueran las de esa gerencia. Se entra al detalle por departamento,
+	// que es el nivel donde el gasto tiene dueño.
+	if agruparPor == AgruparPorGerencia {
+		return nil, ErrDimensionInvalida
+	}
+	filas, err := s.repo.PartidasDeDimension(ctx, empresaID, desde, hasta, agruparPor, dimID, ventana)
 	if err != nil {
 		return nil, err
 	}
-	umbralPct := umbralDeAlerta(umbral)
+	// El semáforo sale de la política de la empresa, no de un campo de pantalla (mig 0130).
+	politica, err := s.repo.PoliticaDePresupuesto(ctx, empresaID)
+	if err != nil {
+		return nil, err
+	}
+	u := UmbralesDe(politica)
 	for i := range filas {
 		filas[i].OrigenLegible = EtiquetaOrigenDimension(filas[i].Origen)
 		filas[i].Estado = CtrlSinPresupuesto
@@ -400,7 +467,7 @@ func (s *Service) PartidasDeDimension(ctx context.Context, empresaID, desde, has
 		filas[i].Disponible = sub.Sub(gasto).StringFixed(2)
 		consumido := gasto.Div(sub).Mul(decimal.NewFromInt(100))
 		filas[i].ConsumidoPct = consumido.StringFixed(1)
-		filas[i].Estado = estadoDeConsumo(gasto, sub, consumido, umbralPct)
+		filas[i].Estado = estadoDeConsumo(consumido, u)
 	}
 	return filas, nil
 }
@@ -427,24 +494,20 @@ func mesPico(meses []GastoMes) string {
 	return pico
 }
 
-// umbralDeAlerta resuelve el % de consumo que dispara la ALERTA. Se comparte entre el control por
-// departamento y el detalle por partida: dos umbrales distintos harían que la misma plata estuviera
-// «en rango» en una pantalla y «en alerta» en la otra.
-func umbralDeAlerta(umbral string) decimal.Decimal {
-	if umbral != "" {
-		if u, err := decimal.NewFromString(umbral); err == nil && u.IsPositive() {
-			return u
-		}
-	}
-	return decimal.NewFromInt(umbralAlertaPorDefecto)
-}
-
 // estadoDeConsumo es el semáforo, en un solo lugar.
-func estadoDeConsumo(gasto, presupuesto, consumidoPct, umbralPct decimal.Decimal) string {
+//
+// Los dos cortes salen de la política de la empresa (migración 0130). Antes el «excedido» estaba
+// clavado en `gasto > presupuesto`, o sea un crítico fijo en 100 %: una empresa que quiera dar por
+// perdida un área recién al 110 % no podía decirlo.
+//
+// Un borde cambió a propósito: consumir EXACTAMENTE el 100 % ahora cuenta como excedido. Antes
+// hacía falta pasarse («gasto > presupuesto»), así que un área que gastó su presupuesto al
+// céntimo se mostraba en amarillo. Gastado entero es gastado.
+func estadoDeConsumo(consumidoPct decimal.Decimal, u Umbrales) string {
 	switch {
-	case gasto.GreaterThan(presupuesto):
+	case consumidoPct.GreaterThanOrEqual(u.Critico):
 		return CtrlExcedido
-	case consumidoPct.GreaterThanOrEqual(umbralPct):
+	case consumidoPct.GreaterThanOrEqual(u.Aviso):
 		return CtrlAlerta
 	default:
 		return CtrlEnRango
@@ -482,6 +545,55 @@ func (s *Service) GuardarPresupuesto(ctx context.Context, empresaID, deptoID, cl
 	return nil
 }
 
+// GuardarPresupuestoEnRango fija el MISMO monto mensual en todos los meses del rango.
+//
+// No reemplaza a GuardarPresupuesto: ese sigue siendo el camino para corregir UN mes, que es lo
+// que se hace cuando un mes se sale del patrón. Este es el de declarar el año completo. El porqué
+// y el tope están en presupuesto_rango.go.
+//
+// UN SOLO EVENTO DE AUDITORÍA, NO UNO POR MES. Lo que la persona hizo fue UNA declaración —«el
+// presupuesto de Logística para 2027 es ₡1 M por mes»—; partirla en doce eventos idénticos
+// enterraría esa decisión entre doce líneas que dicen lo mismo, y el día que alguien audite por
+// qué un área tiene ese monto va a encontrar ruido en vez del acto. El evento lleva el rango, el
+// monto y cuántas filas se pisaron, que es lo que reconstruye la operación entera.
+func (s *Service) GuardarPresupuestoEnRango(ctx context.Context, empresaID, deptoID, clasifID, desde, hasta, monto, nota, usuarioID string) (ResumenPresupuestoGuardado, error) {
+	// El monto se valida ANTES de expandir el rango: si viene negativo, no tiene sentido averiguar
+	// en cuántos meses no se va a escribir.
+	m, err := decimal.NewFromString(monto)
+	if err != nil {
+		return ResumenPresupuestoGuardado{}, fmt.Errorf("%w: %q", ErrPresupuestoNegativo, monto)
+	}
+	if m.IsNegative() {
+		return ResumenPresupuestoGuardado{}, ErrPresupuestoNegativo
+	}
+	meses, err := MesesDelPresupuesto(desde, hasta)
+	if err != nil {
+		return ResumenPresupuestoGuardado{}, err
+	}
+	creados, reemplazados, err := s.repo.GuardarPresupuestoEnMeses(
+		ctx, empresaID, deptoID, clasifID, meses, m.StringFixed(2), nota, usuarioID)
+	if err != nil {
+		return ResumenPresupuestoGuardado{}, err
+	}
+	accion := "GUARDAR_PRESUPUESTO_RANGO"
+	if clasifID != "" {
+		accion = "GUARDAR_SUBPRESUPUESTO_RANGO"
+	}
+	s.audit.Registrar(ctx, shared.Evento{
+		EmpresaID: &empresaID, Entidad: "presupuesto_departamento", EntidadID: &deptoID,
+		Accion: accion, UsuarioID: &usuarioID,
+		ValorNuevo: map[string]string{
+			"desde": desde, "hasta": hasta, "meses": itoa(len(meses)),
+			"monto": m.StringFixed(2), "nota": nota, "clasificacion_id": clasifID,
+			"creados": itoa(creados), "reemplazados": itoa(reemplazados),
+		},
+	})
+	return ResumenPresupuestoGuardado{
+		Desde: desde, Hasta: hasta, Meses: len(meses),
+		Creados: creados, Reemplazados: reemplazados,
+	}, nil
+}
+
 // BorrarPresupuesto quita un monto autorizado. Con `clasifID` vacío borra el total del departamento;
 // los subpresupuestos de sus partidas quedan, y el control los muestra como «repartido sin total».
 func (s *Service) BorrarPresupuesto(ctx context.Context, empresaID, deptoID, clasifID, periodo, usuarioID string) error {
@@ -510,15 +622,39 @@ func (s *Service) PresupuestoDelRango(ctx context.Context, empresaID, desde, has
 // El presupuesto solo existe por DEPARTAMENTO (decisión del usuario: se empieza por ahí). Cuando se
 // agrupa por sede, las columnas de presupuesto quedan vacías y la pantalla lo dice: es mejor que
 // inventar un presupuesto por sede que nadie autorizó.
-func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, hasta, agruparPor, umbral string) (ControlPresupuestario, error) {
+func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, hasta, agruparPor string) (ControlPresupuestario, error) {
 	if !dimensionValida(agruparPor) {
 		return ControlPresupuestario{}, ErrDimensionInvalida
 	}
-	umbralPct := umbralDeAlerta(umbral)
+	// Agrupar por GERENCIA es calcular por departamento y plegar hacia arriba. Así el total de
+	// una gerencia es por construcción la suma de sus áreas (ver control_gerencias.go).
+	if agruparPor == AgruparPorGerencia {
+		return s.controlPorGerencia(ctx, empresaID, desde, hasta)
+	}
+	// El semáforo sale de la política de la empresa, no de un campo de pantalla (mig 0130).
+	politica, err := s.repo.PoliticaDePresupuesto(ctx, empresaID)
+	if err != nil {
+		return ControlPresupuestario{}, err
+	}
+	u := UmbralesDe(politica)
 
 	gasto, err := s.repo.GastoPorDimension(ctx, empresaID, desde, hasta, agruparPor)
 	if err != nil {
 		return ControlPresupuestario{}, err
+	}
+	// El mismo gasto, abierto por mes: es lo que permite comparar contra el presupuesto SOLO en
+	// los meses que lo tienen cargado, en vez de dividir once meses de gasto entre tres de
+	// presupuesto.
+	gastoMensual, err := s.repo.GastoPorDimensionYMes(ctx, empresaID, desde, hasta, agruparPor)
+	if err != nil {
+		return ControlPresupuestario{}, err
+	}
+	porDimYMes := map[string]map[string]GastoDimensionMes{}
+	for _, g := range gastoMensual {
+		if porDimYMes[g.ID] == nil {
+			porDimYMes[g.ID] = map[string]GastoDimensionMes{}
+		}
+		porDimYMes[g.ID][g.Periodo] = g
 	}
 	salud, err := s.repo.SaludMeses(ctx, empresaID, desde, hasta)
 	if err != nil {
@@ -537,6 +673,9 @@ func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, h
 	// haría aparecer presupuesto que nadie autorizó.
 	presu := map[string]decimal.Decimal{}
 	meses := map[string]int{}
+	// mesesDe: QUÉ meses tiene presupuestados cada departamento, no solo cuántos. Es lo que
+	// permite sumar el gasto de esos meses y comparar lo comparable.
+	mesesDe := map[string]map[string]bool{}
 	sub := map[string]decimal.Decimal{}
 	subN := map[string]int{}
 	var lineas []PresupuestoLinea
@@ -555,6 +694,10 @@ func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, h
 			if l.EsTotalDepartamento() {
 				presu[l.DepartamentoID] = presu[l.DepartamentoID].Add(m)
 				meses[l.DepartamentoID]++
+				if mesesDe[l.DepartamentoID] == nil {
+					mesesDe[l.DepartamentoID] = map[string]bool{}
+				}
+				mesesDe[l.DepartamentoID][l.Periodo] = true
 				continue
 			}
 			sub[l.DepartamentoID] = sub[l.DepartamentoID].Add(m)
@@ -572,7 +715,8 @@ func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, h
 	// departamentos atribuidos, que es justamente el estado inicial de cualquier empresa.
 	out := ControlPresupuestario{
 		Desde: desde, Hasta: hasta, AgruparPor: agruparPor,
-		UmbralAlertaPct: umbralPct.StringFixed(0), Meses: salud,
+		UmbralAlertaPct: u.Aviso.StringFixed(0), UmbralCriticoPct: u.Critico.StringFixed(0),
+		Politica: politica, Meses: salud,
 		Filas: []FilaControl{},
 	}
 	totalPresu, totalGasto := decimal.Zero, decimal.Zero
@@ -602,11 +746,20 @@ func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, h
 		}
 		if p, hay := presu[g.ID]; hay && p.IsPositive() {
 			totalPresu = totalPresu.Add(p)
+			// SOLO el gasto de los meses presupuestados. Lo demás se informa aparte: comparar el
+			// gasto de once meses contra el presupuesto de tres no da un exceso, da un número sin
+			// significado (así salía «658 %»).
+			comparable, sinPresup, mesesSin := partirGastoPorCobertura(
+				porDimYMes[g.ID], mesesDe[g.ID], gastoDec)
+
 			fila.Presupuesto = p.StringFixed(2)
-			fila.Disponible = p.Sub(gastoDec).StringFixed(2)
-			consumido := gastoDec.Div(p).Mul(decimal.NewFromInt(100))
+			fila.GastoComparable = comparable.StringFixed(2)
+			fila.GastoSinPresupuesto = sinPresup.StringFixed(2)
+			fila.MesesSinPresupuesto = mesesSin
+			fila.Disponible = p.Sub(comparable).StringFixed(2)
+			consumido := comparable.Div(p).Mul(decimal.NewFromInt(100))
 			fila.ConsumidoPct = consumido.StringFixed(1)
-			fila.Estado = estadoDeConsumo(gastoDec, p, consumido, umbralPct)
+			fila.Estado = estadoDeConsumo(consumido, u)
 		}
 		ponerSubpresupuesto(&fila, presu[g.ID], sub[g.ID], subN[g.ID])
 		out.Filas = append(out.Filas, fila)
@@ -634,6 +787,8 @@ func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, h
 				DepartamentoID: l.DepartamentoID, Departamento: l.Departamento,
 				Presupuesto: p.StringFixed(2), MesesConPresupuesto: meses[l.DepartamentoID],
 				Gasto: "0.00", Movs: 0,
+				// Sin un solo movimiento, lo comparable también es cero y no hay nada fuera.
+				GastoComparable: "0.00", GastoSinPresupuesto: "0.00",
 				Disponible: p.StringFixed(2), ConsumidoPct: "0.0", Estado: CtrlEnRango,
 			}
 			ponerSubpresupuesto(&fila, p, sub[l.DepartamentoID], subN[l.DepartamentoID])
@@ -645,6 +800,39 @@ func (s *Service) ControlPresupuestario(ctx context.Context, empresaID, desde, h
 	out.TotalGasto = totalGasto.StringFixed(2)
 	out.Aviso = avisoControl(out, salud)
 	return out, nil
+}
+
+// partirGastoPorCobertura separa el gasto de un departamento en dos: el de los meses que tienen
+// presupuesto cargado y el de los que no.
+//
+// Devuelve además cuántos meses CON GASTO quedaron fuera de la comparación. No cuenta los meses
+// vacíos del rango: un mes sin gasto ni presupuesto no es información que nadie necesite ver.
+//
+// Si el presupuesto cubre todos los meses con gasto, `comparable` es el gasto entero y nada
+// cambia respecto del cálculo anterior. El arreglo solo actúa donde había desajuste.
+func partirGastoPorCobertura(
+	porMes map[string]GastoDimensionMes,
+	mesesConPresupuesto map[string]bool,
+	gastoTotal decimal.Decimal,
+) (comparable, sinPresupuesto decimal.Decimal, mesesSin int) {
+	// Sin detalle mensual no se puede partir: se conserva el total, que es el comportamiento
+	// anterior. Pasa si la consulta mensual no trajo filas para esta dimensión.
+	if len(porMes) == 0 {
+		return gastoTotal, decimal.Zero, 0
+	}
+	for periodo, g := range porMes {
+		m, err := decimal.NewFromString(g.Gasto)
+		if err != nil {
+			continue
+		}
+		if mesesConPresupuesto[periodo] {
+			comparable = comparable.Add(m)
+			continue
+		}
+		sinPresupuesto = sinPresupuesto.Add(m)
+		mesesSin++
+	}
+	return comparable, sinPresupuesto, mesesSin
 }
 
 // ponerSubpresupuesto llena el cuadre del desglose de una fila.
@@ -675,7 +863,7 @@ func avisoControl(c ControlPresupuestario, salud []SaludMes) string {
 	}
 	if flojos > 0 {
 		partes = append(partes, fmt.Sprintf(
-			"%d mes(es) del rango están a medio clasificar: el gasto que se ve es MENOR que el real, así que el consumo del presupuesto está subestimado",
+			"%d mes(es) del rango están parcialmente clasificados: el gasto mostrado es menor que el real y el consumo del presupuesto queda subestimado",
 			flojos))
 	}
 	// El MONTO no se escribe en la frase: el backend no formatea moneda y un decimal crudo dentro de
@@ -683,11 +871,24 @@ func avisoControl(c ControlPresupuestario, salud []SaludMes) string {
 	// pantalla muestra al lado. Acá va el hecho; el monto es un campo aparte.
 	if sa, _ := decimal.NewFromString(c.SinAsignar); sa.IsPositive() {
 		partes = append(partes, fmt.Sprintf(
-			"%d movimiento(s) de gasto no tienen departamento asignado: esa plata no se le cobra a nadie",
+			"%d movimiento(s) de gasto no tienen departamento asignado y no se imputan a ningún área",
 			c.SinAsignarMovs))
 	}
 	if c.AgruparPor == AgruparPorSede {
-		partes = append(partes, "el presupuesto se define por departamento, no por sede: acá solo se ve el gasto real")
+		partes = append(partes, "el presupuesto se define por departamento, no por sede: esta vista muestra únicamente el gasto real")
+	}
+	// Los departamentos sin gerencia. Se dice porque su gasto NO está dentro de ninguna gerencia:
+	// quien lee solo las filas de gerencia ve un total menor que el de la empresa, y sin esta
+	// frase lo natural es concluir que se gastó menos, no que falta configurar el organigrama.
+	if c.AgruparPor == AgruparPorGerencia {
+		for _, f := range c.Filas {
+			if f.GerenciaID == "" && f.Gerencia == RotuloSinGerencia {
+				partes = append(partes, fmt.Sprintf(
+					"%d departamento(s) no están atribuidos a ninguna gerencia: su gasto se informa en una fila aparte y no suma a ninguna gerencia",
+					len(f.Hijos)))
+				break
+			}
+		}
 	}
 	// El desglose que reparte más de lo autorizado se dice acá aunque el semáforo del departamento
 	// esté en verde: es un problema del presupuesto, no del gasto, y no se ve mirando el consumo.
@@ -702,8 +903,22 @@ func avisoControl(c ControlPresupuestario, salud []SaludMes) string {
 	}
 	if sobregirados > 0 {
 		partes = append(partes, fmt.Sprintf(
-			"en %d departamento(s) los subpresupuestos por partida reparten MÁS de lo autorizado al departamento",
+			"en %d departamento(s) los subpresupuestos por partida superan el monto autorizado al departamento",
 			sobregirados))
+	}
+	// El presupuesto que no cubre el rango. Sin esta frase, un «192 %» calculado sobre tres meses
+	// se lee como si fuera de los once que la persona eligió — que es el malentendido que producía
+	// el «658 %» de antes de corregir el cálculo.
+	parciales := 0
+	for _, f := range c.Filas {
+		if f.Presupuesto != "" && f.MesesSinPresupuesto > 0 {
+			parciales++
+		}
+	}
+	if parciales > 0 {
+		partes = append(partes, fmt.Sprintf(
+			"en %d departamento(s) el presupuesto no cubre todo el rango: el porcentaje compara únicamente los meses con presupuesto, y el gasto restante se informa por separado",
+			parciales))
 	}
 	if len(partes) == 0 {
 		return ""

@@ -36,6 +36,12 @@ const (
 	ClaveNominaBoleta = "NOMINA_BOLETA"
 	// ClaveNominaVacaciones: el aviso de vacaciones aprobadas.
 	ClaveNominaVacaciones = "NOMINA_VACACIONES"
+	// ClaveCxPCorteAAprobar: tesorería mandó un corte de pago a la gerencia y hay que revisarlo.
+	//
+	// ES EL ÚNICO AVISO DE ESTA LISTA QUE VA HACIA ADENTRO: los otros tres salen a un proveedor o
+	// a un colaborador. Este le llega a quien puede aprobar el corte, así que puede nombrar montos
+	// y cantidades sin reparos — ya los va a ver en la pantalla.
+	ClaveCxPCorteAAprobar = "CXP_CORTE_APROBAR"
 )
 
 // reVariable reconoce [NOMBRE_DE_VARIABLE] (mayúsculas, dígitos y guion bajo).
@@ -166,6 +172,39 @@ Saldo de días disponible tras este disfrute: [SALDO_DIAS]
 [OBSERVACIONES]
 
 Recursos Humanos
+[NOMBRE_EMPRESA]`,
+	},
+	{
+		Clave:       ClaveCxPCorteAAprobar,
+		Nombre:      "Corte de pago esperando aprobación",
+		Descripcion: "Se envía a quienes pueden aprobar el corte cuando Tesorería se lo manda. Sin este aviso, el corte espera hasta que alguien se acuerde de avisar.",
+		Modulo:      "Cuentas por pagar",
+		Variables: append([]Variable{
+			{"NUMERO_CORTE", "Número del corte", "248"},
+			{"FECHA_CORTE", "Día para el que está programado el pago", "11/12/2026"},
+			{"FACTURAS", "Cuántas facturas cubre", "32"},
+			{"TRANSFERENCIAS", "Cuántas transferencias salen al banco", "24"},
+			{"TOTAL", "Total a pagar, con su símbolo de moneda", "₡15 879 378,90"},
+			{"SOLICITANTE", "Quién armó el corte y lo mandó a aprobar", "Fernando Rodríguez"},
+		}, variablesEmpresa...),
+		AsuntoDefault: "Corte de pago N.º [NUMERO_CORTE] esperando su aprobación",
+		// El cuerpo dice QUÉ HACER y dónde, no solo que algo pasó: un aviso que obliga a adivinar
+		// en qué pantalla se aprueba termina resolviéndose por teléfono, que es lo que esto viene
+		// a evitar. Y nombra las dos salidas —aprobar y devolver—, porque devolver también es una
+		// respuesta válida y quien no la ve escrita cree que su única opción es aprobar.
+		CuerpoDefault: `El corte de pago N.º [NUMERO_CORTE] está esperando su revisión.
+
+Fecha de pago: [FECHA_CORTE]
+Facturas: [FACTURAS] en [TRANSFERENCIAS] transferencia(s)
+Total: [TOTAL]
+
+Lo armó [SOLICITANTE].
+
+Entre a Cuentas por pagar › Bandeja › Por pagar y abra el corte para ver el detalle. Desde ahí
+puede aprobarlo, devolverlo con un motivo, o sacar alguna factura que no deba pagarse todavía.
+
+El archivo del banco no se puede generar hasta que usted lo apruebe.
+
 [NOMBRE_EMPRESA]`,
 	},
 }

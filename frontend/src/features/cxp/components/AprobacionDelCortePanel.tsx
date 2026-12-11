@@ -49,6 +49,7 @@ import {
   useExcluidasDelLote,
   useMandarLoteAAprobar,
 } from "@/features/cxp/hooks";
+import { avisoDeCorteMandado } from "@/features/cxp/dominio";
 import { useTienePermiso } from "@/features/auth/permisos";
 import { mensajeError } from "@/lib/apiError";
 import { formatMoneda } from "@/lib/format";
@@ -107,13 +108,21 @@ export function AprobacionDelCortePanel({ lote }: { lote: LotePago }) {
               size="sm"
               onClick={() =>
                 mandar.mutate(lote.id, {
-                  onSuccess: () => toast.success("El corte quedó esperando a la gerencia"),
+                  // El aviso a la gerencia sale con esto, y puede no llegarle a nadie: el mensaje
+                  // dice a cuántos se les avisó, no solo que el corte se mandó.
+                  onSuccess: (r) => {
+                    const aviso = avisoDeCorteMandado(r.avisados);
+                    toast[aviso.tono](aviso.texto);
+                  },
                   onError: error,
                 })
               }
               loading={mandar.isPending}
             >
-              Mandar a aprobar
+              {/* «Generar definitivo» son las palabras del usuario (8-dic-2026) para el momento en
+                  que el borrador deja de tocarse. NO genera la macro: la manda a la gerencia, y el
+                  archivo sale del sí de ellos. El renglón de abajo lo dice. */}
+              Generar definitivo
             </Button>
           )}
           {estado === "EN_APROBACION" && puedeAprobar && (
@@ -144,7 +153,8 @@ export function AprobacionDelCortePanel({ lote }: { lote: LotePago }) {
         {(estado === "ABIERTO" || estado === "EN_APROBACION") && (
           <p className="rounded-md border border-pendiente/40 bg-pendiente/5 p-3 text-sm">
             El archivo del banco no se puede bajar hasta que la gerencia apruebe este corte.
-            {estado === "ABIERTO" && " Todavía no se le mandó."}
+            {estado === "ABIERTO" &&
+              " Todavía no se le mandó: mientras tanto podés agregarle o sacarle facturas y cambiarle la fecha."}
           </p>
         )}
 

@@ -89,14 +89,31 @@ func (r *pgRepository) DevolverDoc(ctx context.Context, empresaID, docID, nota s
 	return tag.RowsAffected(), nil
 }
 
-// ListarValidadores devuelve los validadores de un departamento (con nombre/email del usuario).
+// ListarValidadores devuelve los validadores VIVOS de un departamento (nombre/email del usuario).
+//
+// ── POR QUÉ `u.activo`, Y POR QUÉ NO ES COSMÉTICO (30-nov-2026) ──────────────────────────────
+//
+// Una persona que sale NO se borra —tiene eventos de auditoría colgando—: se desactiva, y su fila
+// de `departamento_validador` queda. Medido ese día en Valle de Paz: **Logística figuraba con 5
+// responsables y 4 eran cuentas muertas**, dos de ellas ya anonimizadas (`baja.…@invalid.local`).
+// El único vivo era el admin, que está ahí de la instalación. Era el único departamento del grupo
+// con fantasmas, y basta uno para trancar su cola de facturas.
+//
+// Lo caro no es la lista: es que `EscalarValidacion` usa ESTA consulta para decidir si una factura
+// está trancada (`sinValidador := len(vals) == 0`). Con los fantasmas adentro, un departamento sin
+// un solo validador vivo se veía cubierto, el escalamiento se rechazaba con ErrEscalamientoNoAplica
+// y la factura quedaba esperando a vencerse para poder moverse.
+//
+// NO se filtra en `UsoDeDepartamento`, que cuenta estas mismas filas: allá la pregunta es si algo
+// cuelga del departamento para decidir si se puede borrar, y una fila de un usuario inactivo
+// cuelga igual.
 func (r *pgRepository) ListarValidadores(ctx context.Context, empresaID, deptoID string) ([]Validador, error) {
 	const q = `
 		SELECT u.id::text, u.nombre, u.email, dv.rol
 		FROM departamento_validador dv
 		JOIN departamento d ON d.id = dv.departamento_id
 		JOIN usuario u ON u.id = dv.usuario_id
-		WHERE dv.departamento_id = $2::uuid AND d.empresa_id = $1::uuid
+		WHERE dv.departamento_id = $2::uuid AND d.empresa_id = $1::uuid AND u.activo
 		ORDER BY (dv.rol = 'TITULAR') DESC, u.nombre`
 	rows, err := r.pool.Query(ctx, q, empresaID, deptoID)
 	if err != nil {

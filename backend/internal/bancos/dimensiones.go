@@ -25,9 +25,13 @@ package bancos
 // tiene `m` (movimiento_bancario) y `cl` (clasificacion, ya unida por m.clasificacion_id).
 //
 // `dcxp` es la factura de CxP conciliada con el movimiento: puede no haber ninguna.
+// `ger` es la gerencia a la que sube ese departamento: cuelga de `dep`, así que la cascada de
+// arriba la resuelve sola. Un movimiento sin departamento tampoco tiene gerencia, y uno cuyo
+// departamento todavía no está atribuido a ninguna gerencia tampoco: los dos casos se leen aparte.
 const joinDimensiones = `
 	LEFT JOIN documento_cxp dcxp ON dcxp.id = m.documento_cxp_id
 	LEFT JOIN departamento dep ON dep.id = COALESCE(m.departamento_id, dcxp.departamento_id, cl.departamento_id)
+	LEFT JOIN gerencia ger ON ger.id = dep.gerencia_id
 	LEFT JOIN sede sd ON sd.id = COALESCE(m.sede_id, cl.sede_id)`
 
 // joinClasifParaDimensiones es el LEFT JOIN de la partida, que `joinDimensiones` da por hecho.
@@ -49,6 +53,20 @@ const (
 	// realidad es un hecho —ese gasto no tiene dueño declarado— y hay que poder verlo y sumarlo.
 	sqlDepartamentoNombre = `COALESCE(dep.nombre, '(sin asignar)')`
 	sqlSedeNombre         = `COALESCE(sd.nombre, '(sin asignar)')`
+
+	// sqlGerenciaEfectivaID / sqlGerenciaNombre: la gerencia sale del departamento, nunca del
+	// movimiento. No hay una excepción «este movimiento va a otra gerencia» a propósito: si la
+	// hubiera, el gasto podría sumar en una gerencia y en un departamento que no le pertenece, y
+	// el total del GG dejaría de cuadrar con la suma de sus áreas.
+	//
+	// Los dos casos sin gerencia se distinguen en la pantalla y NO se mezclan: un gasto sin
+	// departamento es un problema de clasificación, y un departamento sin gerencia es un
+	// problema de configuración. Confundirlos manda a corregir al lugar equivocado.
+	sqlGerenciaEfectivaID = `dep.gerencia_id`
+	sqlGerenciaNombre     = `CASE
+	                           WHEN dep.id IS NULL THEN '(gasto sin departamento)'
+	                           WHEN ger.id IS NULL THEN '(departamento sin gerencia)'
+	                           ELSE ger.nombre END`
 
 	// sqlOrigenDimension explica DE DÓNDE salió el departamento de esa fila. Sin esto, alguien ve
 	// «Logística» y no sabe si lo escribió una persona en ese movimiento o si lo heredó de la

@@ -34,7 +34,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { formatFecha, formatMoneda } from "@/lib/format";
+import { etiquetaPeriodo, formatFecha, formatMoneda, MESES } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { useTienePermiso } from "@/features/auth/permisos";
 import {
@@ -53,10 +53,8 @@ import { useClasificaciones } from "@/features/bancos/hooks";
 import {
   ETIQUETA_PERIODICIDAD,
   ETIQUETA_RESPALDO,
-  MESES,
   SEMAFORO,
   correrPeriodo,
-  etiquetaPeriodo,
   tonoRespaldo,
 } from "@/features/cxp/dominioResponsabilidad";
 import type {
