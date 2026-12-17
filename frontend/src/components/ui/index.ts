@@ -24,6 +24,7 @@ export {
   TR,
   TH,
   TD,
+  COL_DESDE_XL,
 } from "@/components/ui/Table";
 export { PageHeader } from "@/components/ui/PageHeader";
 export { LoadingState, ErrorState, EmptyState } from "@/components/ui/States";

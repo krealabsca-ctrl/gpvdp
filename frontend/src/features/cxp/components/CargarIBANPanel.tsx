@@ -81,7 +81,7 @@ export function CargarIBANPanel() {
 
   function previsualizar() {
     if (!filas.length) {
-      toast.error("Pegá al menos una fila con la identificación y el IBAN.");
+      toast.error("Pegue al menos una fila con la identificación y el IBAN.");
       return;
     }
     preview.mutate(filas, { onError: (e) => toast.error(mensajeError(e)) });
@@ -118,7 +118,7 @@ export function CargarIBANPanel() {
         )}
 
         <div className="text-sm text-content-muted">
-          Copiá de Excel dos columnas —<b className="text-content">identificación</b> y{" "}
+          Copie de Excel dos columnas —<b className="text-content">identificación</b> y{" "}
           <b className="text-content">IBAN</b>— y pegalas acá. Da igual si el IBAN trae espacios o
           guiones, y si la primera fila es el título de la columna se ignora.
         </div>

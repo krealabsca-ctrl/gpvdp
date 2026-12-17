@@ -166,6 +166,7 @@ func (r *pgRepository) AvisoDeRemesa(ctx context.Context, empresaID, remesaID st
 		return AvisoDePago{}, err
 	}
 	av.Lineas = lineas
+	av.Moneda = monedaDeLasLineas(lineas)
 	// La MISMA referencia que viaja al banco, armada por la misma función. Hasta el 7-dic acá
 	// decía solo «REM 0043-07»; desde que el detalle nombra las facturas (ver `detalle_banco.go`),
 	// ese número ya no aparece en el estado de cuenta del proveedor y el aviso lo mandaba a buscar
@@ -216,7 +217,26 @@ func (r *pgRepository) AvisoDeFactura(ctx context.Context, empresaID, documentoI
 		return AvisoDePago{}, err
 	}
 	av.Lineas = lineas
+	av.Moneda = monedaDeLasLineas(lineas)
 	return av, nil
+}
+
+// monedaDeLasLineas devuelve la moneda de una transferencia, leída de las facturas que cubre.
+//
+// Sale de las líneas y no de una columna propia porque no hay ninguna: `remesa_pago` guarda el
+// monto (en la moneda de sus facturas, pese a llamarse `monto_crc`) pero no la moneda, y la macro
+// la resuelve igual, con `MIN(d.moneda)` sobre las facturas de la remesa.
+//
+// Sin líneas devuelve CRC: es el default de `documento_cxp.moneda` y el de `normalizarMoneda`.
+// Una transferencia sin facturas vivas no se paga —la macro la salta—, así que el valor solo lo
+// usa un papel que ya no tiene nada que mostrar.
+func monedaDeLasLineas(lineas []LineaDeAviso) string {
+	for _, l := range lineas {
+		if m := normalizarMoneda(l.Moneda); m != "" {
+			return m
+		}
+	}
+	return "CRC"
 }
 
 // lineasDeAviso trae el detalle de las facturas que cubre un pago. `cond` sale SIEMPRE de un
@@ -228,6 +248,7 @@ func (r *pgRepository) lineasDeAviso(ctx context.Context, empresaID, cond, id st
 		       TRIM(BOTH ' · ' FROM COALESCE(c.nombre, '') || ' · ' || COALESCE(cl.nombre, '')),
 		       to_char(d.fecha_emision, 'YYYY-MM-DD'),
 		       COALESCE(to_char(d.fecha_vencimiento, 'YYYY-MM-DD'), ''),
+		       d.moneda,
 		       d.total::text,
 		       COALESCE((SELECT SUM(aa.monto_crc) FROM anticipo_aplicacion aa
 		                 WHERE aa.factura_id = d.id AND aa.activo), 0)::text,
@@ -246,7 +267,7 @@ func (r *pgRepository) lineasDeAviso(ctx context.Context, empresaID, cond, id st
 	for rows.Next() {
 		var l LineaDeAviso
 		if err := rows.Scan(&l.DocumentoID, &l.Consecutivo, &l.Gasto, &l.FechaEmision, &l.FechaVencimiento,
-			&l.TotalCRC, &l.AnticiposCRC, &l.NetoCRC); err != nil {
+			&l.Moneda, &l.TotalCRC, &l.AnticiposCRC, &l.NetoCRC); err != nil {
 			return nil, fmt.Errorf("cxp: scan línea del aviso: %w", err)
 		}
 		out = append(out, l)

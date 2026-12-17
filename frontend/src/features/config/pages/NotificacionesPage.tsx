@@ -190,7 +190,7 @@ function EditorPlantilla({
           {/* Variables disponibles */}
           <div>
             <p className="text-xs text-content-muted">
-              Variables disponibles — hacé clic para insertarlas donde tengas el cursor:
+              Variables disponibles — haga clic para insertarlas donde tenga el cursor:
             </p>
             <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {tipo.variables.map((v) => (
@@ -235,7 +235,7 @@ function EditorPlantilla({
           {desconocidas.length > 0 && (
             <p className="rounded-lg border border-negativo/40 bg-negativo/10 px-3 py-2 text-xs text-content">
               Estas variables no existen y el sistema no las puede llenar:{" "}
-              <span className="font-mono">[{desconocidas.join("], [")}]</span>. Quitalas o usá una de
+              <span className="font-mono">[{desconocidas.join("], [")}]</span>. Quitalas o use una de
               la lista.
             </p>
           )}

@@ -23,10 +23,10 @@ const CLAVE_ULTIMA = "gpvdp.ultima-empresa";
 
 function mensajeError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.isForbidden) return "No tenés acceso a esa empresa.";
+    if (err.isForbidden) return "No tiene acceso a esa empresa.";
     return err.message || "No se pudo seleccionar la empresa.";
   }
-  return "No se pudo conectar con el servidor. Intentá de nuevo.";
+  return "No se pudo conectar con el servidor. Intente de nuevo.";
 }
 
 export function SelectEmpresaPage() {
@@ -103,11 +103,11 @@ export function SelectEmpresaPage() {
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 py-8">
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-content sm:text-[26px]">
-            ¿Con cuál empresa vas a trabajar?
+            ¿Con cuál empresa va a trabajar?
           </h1>
           <p className="mx-auto mt-2 max-w-xl text-sm text-content-muted">
             {user ? `Hola, ${user.nombre}. ` : ""}
-            Todo lo que abrás adentro pertenece a una sola empresa; podés cambiarla después desde la
+            Todo lo que abra adentro pertenece a una sola empresa; puede cambiarla después desde la
             barra superior.
           </p>
         </div>
@@ -123,7 +123,7 @@ export function SelectEmpresaPage() {
 
         {empresas.length === 0 ? (
           <p className="mt-8 text-center text-sm text-content-muted">
-            Tu usuario todavía no tiene ninguna empresa asignada. Pedile a un administrador que te dé
+            Su usuario todavía no tiene ninguna empresa asignada. Pídale a un administrador que le dé
             acceso.
           </p>
         ) : (
@@ -224,7 +224,7 @@ export function SelectEmpresaPage() {
 
         {empresas.length > 1 && (
           <p className="mt-7 text-center text-[11.5px] text-content-muted">
-            También podés elegir con las teclas{" "}
+            También puede elegir con las teclas{" "}
             <Tecla>1</Tecla>–<Tecla>{String(empresas.length)}</Tecla>, o moverte con{" "}
             <Tecla>Tab</Tecla> y entrar con <Tecla>↵</Tecla>.
           </p>

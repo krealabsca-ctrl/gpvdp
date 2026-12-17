@@ -11,6 +11,7 @@
 import type { BadgeTone } from "@/components/ui";
 import type { EstadoDocumento } from "@/api/cxp";
 import type { Moneda } from "@/lib/format";
+import { formatMoneda } from "@/lib/format";
 
 /** Orden lineal del flujo del documento CxP. */
 export const FLUJO_ESTADOS: EstadoDocumento[] = [
@@ -81,12 +82,40 @@ export function esViaExpresa(tipo: string): boolean {
  * `ProgramarAprobados` (`AND NOT bloqueado_para_pago`) y lo que reporta `motivosFueraDelLote`.
  * El caso típico es un viático, que ya se desembolsó y se archiva con «liquidar».
  *
+ * TAMPOCO ENTRA LA QUE YA ESTÁ EN UN CORTE (16-dic-2026). `CrearLote` y «agregar al corte» usan
+ * los dos la misma guarda —`estado = 'PROGRAMADO' AND lote_id IS NULL`—, así que una factura con
+ * corte se cae sola y vuelve en la lista de `fuera` con «ya está en el lote #44». Antes de hoy el
+ * caso no se podía dar en esta pantalla, porque la pestaña pedía las facturas SIN lote; desde que
+ * la del corte en borrador se trabaja acá, sí.
+ *
  * Esto NO reemplaza la verificación del servidor —la pantalla nunca decide quién cobra—, sirve
  * para no ofrecer un tilde que después se va a rechazar: el 25 de setiembre de 2026 se marcaron
  * tres bloqueadas y el corte entero se abortó.
  */
-export function sePuedeCortar(d: { bloqueado_para_pago?: boolean }): boolean {
-  return !d.bloqueado_para_pago;
+export function sePuedeCortar(d: { bloqueado_para_pago?: boolean; lote_numero?: string }): boolean {
+  return !d.bloqueado_para_pago && !d.lote_numero;
+}
+
+/**
+ * Por qué esta factura no se puede marcar, en una frase. `null` si sí se puede.
+ *
+ * Va al `title` y al `aria-label` del tilde: un checkbox deshabilitado sin motivo es la versión
+ * silenciosa del error que esto viene a evitar. Nombra al proveedor porque quien lee el
+ * `aria-label` no está viendo la fila.
+ */
+export function motivoNoCortable(d: {
+  proveedor?: string;
+  bloqueado_para_pago?: boolean;
+  bloqueo_motivo?: string;
+  lote_numero?: string;
+}): string | null {
+  if (d.bloqueado_para_pago) {
+    return `${d.proveedor ?? "Esta factura"} no se puede cortar: ${d.bloqueo_motivo || "está bloqueada para pago"}`;
+  }
+  if (d.lote_numero) {
+    return `${d.proveedor ?? "Esta factura"} ya está en el corte #${d.lote_numero}; se paga desde ahí`;
+  }
+  return null;
 }
 
 // Umbrales (CRC) — espejo de aprobacion.go.
@@ -272,6 +301,35 @@ export function totalesPorMoneda(
     if (b.moneda === "CRC") return 1;
     return a.moneda.localeCompare(b.moneda);
   });
+}
+
+/**
+ * La moneda de una factura o de un pago, como la trata todo el módulo.
+ *
+ * Lo que no sea USD es colones: es el MISMO criterio de `SepararPorMoneda` en el backend, para
+ * que la pantalla y el archivo que va al banco no puedan discrepar. Un campo vacío es colones
+ * —así nacieron las 4.542 facturas que existen— y no una moneda desconocida.
+ */
+export function monedaDe(m: string | null | undefined): Moneda {
+  return (m ?? "").trim().toUpperCase() === "USD" ? "USD" : "CRC";
+}
+
+/**
+ * El total de un corte, con una entrada por moneda: «₡84 500,00 + $120,00».
+ *
+ * EL CASO QUE ARREGLA (16-dic-2026): el encabezado de «lo que se va a pagar» decía
+ * `formatMoneda(total_crc, "CRC")` sobre una suma que el servidor hacía sin mirar la moneda de
+ * cada transferencia. Con un corte en dólares anunciaba un número en colones que el banco nunca
+ * iba a debitar, y la misma pantalla pedía dos líneas más abajo el tipo de cambio «porque este
+ * corte tiene pagos en dólares».
+ *
+ * El «+» dice que son DOS salidas y no una suma: el banco las debita con dos archivos, y en el
+ * corte no hay un tipo de cambio con el que convertirlas (el del cronograma lo escribe tesorería
+ * para comunicar el flujo, se guarda aparte y puede no ser el de la factura).
+ */
+export function totalesDelCorte(totales: { moneda: string; total: string }[] | undefined): string {
+  if (!totales || totales.length === 0) return formatMoneda("0", "CRC");
+  return totales.map((t) => formatMoneda(t.total, monedaDe(t.moneda))).join(" + ");
 }
 
 /**

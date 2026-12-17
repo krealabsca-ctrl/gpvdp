@@ -227,6 +227,13 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 	// distinto —escribirlo, o escribirlo bien—.
 	case errors.Is(err, ErrTCCronogramaRequerido), errors.Is(err, ErrTCCronogramaInvalido):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
+	// Las facturas repetidas (mig 0140). El grupo que ya no existe es 404 porque alguien lo
+	// resolvió mientras la pantalla lo mostraba —no es culpa de quien hizo clic—; los otros dos
+	// son guardarraíles y su frase entera dice qué hacer en su lugar.
+	case errors.Is(err, ErrGrupoRepetidoNoExiste):
+		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, sinPrefijoCxP(err))
+	case errors.Is(err, ErrDocumentoNoEsDelGrupo), errors.Is(err, ErrUltimaDelGrupo):
+		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
 	case errors.Is(err, ErrProveedorNoEstaEnElCorte):
 		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, sinPrefijoCxP(err))
 	case errors.Is(err, ErrTextoDeAvisoLargo):

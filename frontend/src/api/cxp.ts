@@ -808,6 +808,49 @@ export interface AplicacionNotaCredito {
   aplicado_en: string;
 }
 
+/**
+ * Un grupo de facturas repetidas: mismo proveedor, mismo monto, mismo día.
+ *
+ * `clase` ordena la lista y dice CUÁNTA confianza hay, que no es lo mismo que cuánto dinero:
+ *
+ *   1 el proveedor emitió una nota de crédito por ese monto → es un hecho, no una sospecha
+ *   2 sin nota, y este proveedor casi nunca repite un monto  → raro que coincida
+ *   3 sin nota; repite montos a veces
+ *   4 sin nota; tarifa fija: repetir es su forma normal de trabajar
+ *
+ * Solo la clase 1 es evidencia. Las otras tres ordenan, y la pantalla lo dice con esas palabras:
+ * presentar una sospecha como un hallazgo es cómo se pierde la confianza en una alerta.
+ */
+export interface GrupoRepetido {
+  proveedor_id: string;
+  proveedor: string;
+  total: string;
+  moneda: string;
+  fecha_emision: string;
+  documentos: DocumentoRepetido[];
+  clase: 1 | 2 | 3 | 4;
+  nota_credito_id?: string;
+  nota_credito?: string;
+  /** Lo que se pagaría de más si salieran todas: el total del grupo menos una. */
+  de_mas: string;
+}
+
+export interface DocumentoRepetido {
+  id: string;
+  consecutivo: string;
+  estado: string;
+  descripcion: string;
+  bloqueado_para_pago: boolean;
+}
+
+/** La referencia a un grupo: la coincidencia, no sus documentos. */
+export interface GrupoRef {
+  proveedor_id: string;
+  total: string;
+  moneda: string;
+  fecha_emision: string;
+}
+
 /** El arqueo de dos columnas (hallazgo 3.1 de la auditoría Bancos↔CxP). */
 export interface ReporteExcepcion {
   /** Hasta qué fecha llega el estado de cuenta cargado. TODO el reporte se lee contra esto. */
@@ -1000,6 +1043,15 @@ export interface LineaDeAviso {
   gasto: string;
   fecha_emision: string;
   fecha_vencimiento: string;
+  /**
+   * Moneda de la factura (CRC o USD).
+   *
+   * LOS TRES MONTOS DE ABAJO VAN EN ESTA MONEDA, no en colones. Se llaman `…_crc` por herencia
+   * —toda la cartera era en colones cuando se escribieron— pero salen de `d.total` y del neto «en
+   * la moneda de la factura», que es lo que el banco debita. Pintarlos con «CRC» fijo es lo que
+   * hacía que una factura de USD 1 130,00 se leyera «₡1 130,00» en el papel del corte.
+   */
+  moneda: string;
   total_crc: string;
   anticipos_crc: string;
   neto_crc: string;
@@ -1023,6 +1075,8 @@ export interface AvisoDePago {
   /** Vacío = el proveedor no tiene cuenta registrada y el banco rechazaría la línea. */
   iban: string;
   lineas: LineaDeAviso[];
+  /** Moneda de la transferencia, la de sus facturas. `total_crc` va EN ella. */
+  moneda: string;
   total_crc: string;
 }
 
@@ -1060,9 +1114,20 @@ export interface ReporteLote {
   /** Facturas cubiertas y transferencias que salen: la diferencia ES el ahorro del modo agrupado. */
   facturas: number;
   transferencias: number;
-  total_crc: string;
+  /**
+   * Uno por moneda, colones primero. Reemplaza al `total_crc` de antes, que sumaba colones con
+   * dólares y rotulaba el resultado ₡: el banco debita las dos monedas con dos archivos
+   * distintos, y en el corte no hay un tipo de cambio con el que convertirlas.
+   */
+  totales: TotalDelCorte[];
   /** Transferencias cuyo proveedor no tiene IBAN: el banco las rechaza. Hay que arreglarlo ANTES. */
   sin_iban: number;
+}
+
+/** Lo que un corte paga en UNA moneda. */
+export interface TotalDelCorte {
+  moneda: string;
+  total: string;
 }
 
 /** 3er nivel del catálogo de gasto (cuelga de una Clasificación). Exclusivo de CxP. */
@@ -2053,6 +2118,29 @@ export const cxpApi = {
       query: { desde: desde || undefined, hasta: hasta || undefined },
     });
   },
+  // --- Facturas repetidas (mig 0140) ---
+
+  /** Los grupos de facturas repetidas, los accionables primero. */
+  repetidos(): Promise<GrupoRepetido[]> {
+    return apiFetch<GrupoRepetido[]>("/cxp/repetidos", { method: "GET" });
+  },
+
+  /**
+   * Anula UNA factura del grupo. El servidor comprueba que sea de ESE grupo y que no sea la
+   * última viva: un id equivocado anularía la deuda de otro proveedor.
+   */
+  anularRepetida(grupo: GrupoRef, documentoId: string, nota: string): Promise<unknown> {
+    return apiFetch("/cxp/repetidos/anular", {
+      method: "POST",
+      json: { ...grupo, documento_id: documentoId, nota },
+    });
+  },
+
+  /** Da el grupo por bueno. Vuelve a aparecer si después le llega una factura más. */
+  marcarRepetidoRevisado(grupo: GrupoRef, nota: string): Promise<unknown> {
+    return apiFetch("/cxp/repetidos/revisado", { method: "POST", json: { ...grupo, nota } });
+  },
+
   // --- El convenio del proveedor, en lote (21-oct-2026) ---
 
   /**

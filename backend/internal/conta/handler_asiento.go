@@ -41,7 +41,7 @@ func (h *Handler) EnlazarBanco(c *gin.Context) {
 		CuentaID string `json:"cuenta_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "elegí la cuenta contable")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "elija la cuenta contable")
 		return
 	}
 	if err := h.svc.EnlazarBanco(c.Request.Context(), cl.EmpresaID, c.Param("id"), req.CuentaID, cl.UsuarioID()); err != nil {
@@ -168,7 +168,7 @@ func (h *Handler) AnularAsiento(c *gin.Context) {
 		Motivo string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí por qué se anula")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga por qué se anula")
 		return
 	}
 	if err := h.svc.AnularAsiento(c.Request.Context(), cl.EmpresaID, c.Param("id"), req.Motivo, cl.UsuarioID()); err != nil {

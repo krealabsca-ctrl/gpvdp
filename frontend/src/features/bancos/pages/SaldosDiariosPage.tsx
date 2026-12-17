@@ -245,7 +245,7 @@ export function SaldosDiariosPage() {
               <div>
                 <CardTitle>Saldos del {fecha}</CardTitle>
                 <p className="mt-0.5 text-xs text-content-muted">
-                  Escribí el saldo que muestra el banco. El esperado lo calcula el sistema con los
+                  Escriba el saldo que muestra el banco. El esperado lo calcula el sistema con los
                   movimientos ya cargados; la diferencia señala lo que falta.
                 </p>
               </div>
@@ -297,7 +297,7 @@ export function SaldosDiariosPage() {
           impacto={
             confirmar === "congelar"
               ? ["Se registra quién revisó el día", "La captura queda en modo lectura"]
-              : ["Queda en la auditoría con tu usuario y el motivo"]
+              : ["Queda en la auditoría con su usuario y el motivo"]
           }
           textoConfirmar={confirmar === "congelar" ? "Congelar" : "Descongelar"}
           tono={confirmar === "congelar" ? "accent" : "peligro"}

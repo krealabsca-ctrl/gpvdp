@@ -60,7 +60,7 @@ var (
 	// una falla de la petición, no del emparejamiento: no hay nada que informar sobre la factura.
 	// Bancos valida el motivo antes de llamar, así que en la práctica no cruza el puerto; queda
 	// acá como red por si alguien llama al servicio desde otro lado.
-	ErrEnlaceMotivoRequerido = errors.New("cxp: decí por qué este débito es el pago de esta factura")
+	ErrEnlaceMotivoRequerido = errors.New("cxp: diga por qué este débito es el pago de esta factura")
 )
 
 // ConciliarPorDocumento cierra una factura contra un débito elegido por una persona.

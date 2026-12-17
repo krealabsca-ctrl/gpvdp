@@ -40,6 +40,17 @@ var Catalogo = []PermisoDef{
 	// es una decisión de Finanzas o del GG sobre toda la empresa.
 	{"bancos.gerencias", "Presupuestos", "Administrar gerencias", "Crear gerencias y decidir qué departamentos suben a cada una", false},
 	{"bancos.politica_presupuesto", "Presupuestos", "Fijar los umbrales del presupuesto", "A partir de qué porcentaje se avisa y a partir de cuál se da por excedida un área", false},
+	// CARGAR EL PRESUPUESTO SE SEPARÓ DE `bancos.ajustes` (mig 0138, 15-dic-2026).
+	//
+	// Vivía bajo el permiso de los parámetros de conciliación, cuya etiqueta decía «Tolerancia de
+	// traslado y parámetros» y no mencionaba el presupuesto. Quien repartía permisos no podía
+	// saber lo que estaba dando: tildarlo para que alguien ajustara la tolerancia de traslado le
+	// entregaba de paso el poder de reescribir el presupuesto del año de toda la empresa.
+	//
+	// `critico`: declarar cuánto puede gastar cada área durante un año es una política sobre toda
+	// la empresa, del mismo tamaño que la política de caja o los parámetros de CxP. No es un
+	// ajuste de operación.
+	{"bancos.cargar_presupuesto", "Presupuestos", "Cargar el presupuesto", "Declarar y borrar el presupuesto de gasto por área y las metas de ingreso, por mes o por un año entero", true},
 	{"bancos.ver_tc", "Tesorería", "Ver tipo de cambio", "Estado del TC del mes y última sincronización", false},
 	{"bancos.ver_saldos", "Tesorería", "Ver saldos diarios", "Saldo por cuenta y día y el checklist de carga (tesorería)", false},
 	{"bancos.ver_conciliacion", "Tesorería", "Ver actas de conciliación", "El acta mensual de cada cuenta y sus partidas en tránsito", false},
@@ -81,7 +92,10 @@ var Catalogo = []PermisoDef{
 	{"bancos.saldos_revisar", "Bancos", "Revisar y congelar saldos del día", "Dirección Financiera aprueba el saldo capturado; congelado, nadie lo edita sin descongelarlo", true},
 	{"bancos.exportar", "Bancos", "Exportar reportes", "Descargar .xlsx de movimientos y cuadre", false},
 	{"bancos.cerrar_periodo", "Bancos", "Cerrar período", "Cierra el mes contable", true},
-	{"bancos.ajustes", "Bancos", "Editar ajustes de la empresa", "Tolerancia de traslado y parámetros", false},
+	// Lo que queda después de la mig 0138: la tolerancia de traslado, y nada más. La etiqueta
+	// vieja decía «Tolerancia de traslado y parámetros» mientras el permiso abría además la carga
+	// del presupuesto del año; ahora dice exactamente lo que da.
+	{"bancos.ajustes", "Bancos", "Editar la tolerancia de traslado", "Con cuánta diferencia entre sus dos patas el sistema da por emparejado un traslado. NO incluye cargar el presupuesto: eso es «Cargar el presupuesto»", false},
 	// La política de caja es DECISIÓN, no lectura: declara cuánto se destina por semana a pagar
 	// cartera atrasada, y es lo que produce la curva del flujo a 13 semanas. Ver esa curva cuesta
 	// `bancos.ver_proyecciones`; mover el supuesto que la genera cuesta este, y por eso no entra
@@ -162,6 +176,7 @@ var Catalogo = []PermisoDef{
 	{"cxc.preventivo", "Cuentas por cobrar", "Contacto preventivo", "Ver y gestionar la lista de contratos al día cuya cuota está por vencer (recordatorio antes del vencimiento)", false},
 	{"cxc.importar", "Cuentas por cobrar", "Importar cartera y cobros", "Cargar los archivos del sistema de origen y confirmarlos", true},
 	{"cxc.suspender", "Cuentas por cobrar", "Suspender el servicio por mora", "Cortar el servicio a un contrato que llegó al tope de cuotas vencidas, y reactivarlo", true},
+	{"cxc.asignar_gestor", "Cuentas por cobrar", "Repartir la cartera entre gestores", "Asignar y reasignar contratos a un gestor de cobro, uno por uno o por filtro. Solo el supervisor: con este permiso se mueve la cartera de otros", true},
 	{"cxc.parametros", "Cuentas por cobrar", "Configurar parámetros de cobro", "Tramos, probabilidades, factores por forma de pago y sedes", true},
 	// RRHH / Nómina — dato sensible (salarios): por defecto solo el DF; el resto se
 	// concede rol por rol desde la matriz.
@@ -342,7 +357,7 @@ var MatrizDefault = map[string][]string{
 		// lo valide (honorarios contables, timbres, comisiones bancarias, Hacienda).
 		"cxp.marcar_contabilidad", "cxp.aprobar_contabilidad", "cxp.catalogo",
 		"cxp.caja_ver", "cxp.caja_vale", "cxp.caja_reponer",
-		"cxc.ver", "cxc.ver_todas_sedes", "cxc.gestionar", "cxc.cobros", "cxc.aplicar", "cxc.arreglos", "cxc.preventivo", "cxc.suspender", "cxc.importar",
+		"cxc.ver", "cxc.ver_todas_sedes", "cxc.gestionar", "cxc.cobros", "cxc.aplicar", "cxc.arreglos", "cxc.preventivo", "cxc.suspender", "cxc.importar", "cxc.asignar_gestor",
 		// Inventario: opera todo menos el ajuste, que mueve activo sin que haya habido una venta.
 		"inventario.ver", "inventario.catalogo", "inventario.entrada", "inventario.servicio", "inventario.traslado", "inventario.conteo",
 		// Facturar la consignación sí: es el mismo trabajo que ya hace con las facturas de

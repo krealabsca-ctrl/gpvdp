@@ -28,6 +28,7 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTienePermiso } from "@/features/auth/permisos";
 import { abrirReporteLoteImprimible } from "@/features/cxp/components/ReporteLoteImprimible";
+import { monedaDe, totalesDelCorte } from "@/features/cxp/dominio";
 
 export function ReporteLotePanel({
   loteId,
@@ -158,7 +159,7 @@ export function ReporteLotePanel({
                 ·{" "}
                 <b className="text-content">{r.facturas} factura(s)</b> en{" "}
                 <b className="text-content">{r.transferencias} transferencia(s)</b> ·{" "}
-                {formatMoneda(r.total_crc, "CRC")}
+                {totalesDelCorte(r.totales)}
               </p>
             )}
           </div>
@@ -186,7 +187,7 @@ export function ReporteLotePanel({
               {aviso && <p className="text-sm text-negativo">{aviso}</p>}
               {r.sin_iban > 0 && (
                 <p className="rounded-lg border border-negativo/40 bg-negativo/5 px-3 py-2 text-sm text-negativo">
-                  ⚠ {r.sin_iban} transferencia(s) sin cuenta IBAN. El banco las rechaza: cargá el IBAN
+                  ⚠ {r.sin_iban} transferencia(s) sin cuenta IBAN. El banco las rechaza: cargue el IBAN
                   de esos proveedores antes de subir el archivo.
                 </p>
               )}
@@ -208,7 +209,7 @@ export function ReporteLotePanel({
                       )}
                     </div>
                     <span className="font-semibold tabular-nums text-content">
-                      {formatMoneda(p.total_crc, "CRC")}
+                      {formatMoneda(p.total_crc, monedaDe(p.moneda))}
                     </span>
                   </div>
                   <table className="w-full text-sm">
@@ -230,11 +231,15 @@ export function ReporteLotePanel({
                           <td className="px-3 py-1.5 tabular-nums">
                             {l.fecha_vencimiento ? formatFecha(l.fecha_vencimiento) : "—"}
                           </td>
+                          {/* EN LA MONEDA DE LA FACTURA. Con «CRC» fijo, una factura de USD
+                              1.130,00 se leía «₡1 130,00» —quinientas veces menos— en el papel
+                              que la gerencia firma, mientras el cronograma de abajo pedía el tipo
+                              de cambio «porque este corte tiene pagos en dólares». */}
                           <td className="px-3 py-1.5 text-right tabular-nums">
-                            {formatMoneda(l.total_crc, "CRC")}
+                            {formatMoneda(l.total_crc, monedaDe(l.moneda))}
                           </td>
                           <td className="px-3 py-1.5 text-right tabular-nums">
-                            {formatMoneda(l.neto_crc, "CRC")}
+                            {formatMoneda(l.neto_crc, monedaDe(l.moneda))}
                           </td>
                           {(puedeQuitar || puedeExcluir) && (
                             <td className="px-3 py-1.5 text-right">

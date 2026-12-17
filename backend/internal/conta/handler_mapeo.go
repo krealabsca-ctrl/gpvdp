@@ -50,7 +50,7 @@ func (h *Handler) Decidir(c *gin.Context) {
 		Decisiones []DecisionDeMapeo `json:"decisiones"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || len(req.Decisiones) == 0 {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mandá al menos una decisión")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mande al menos una decisión")
 		return
 	}
 	res, err := h.svc.DecidirVarias(c.Request.Context(), cl.EmpresaID, req.Decisiones, cl.UsuarioID())

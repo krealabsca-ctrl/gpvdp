@@ -36,7 +36,7 @@ func (h *Handler) ExportarMovimientos(c *gin.Context) {
 	}
 	if f.Periodo == "" && len(f.Periodos) == 0 && f.Desde == "" && f.Hasta == "" {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"indicá al menos un período (periodo=YYYY-MM o periodos=YYYY-MM,YYYY-MM) o un rango de fechas")
+			"indique al menos un período (periodo=YYYY-MM o periodos=YYYY-MM,YYYY-MM) o un rango de fechas")
 		return
 	}
 	op := OpcionesReporte{AgruparPorPartida: agruparDeQuery(c)}

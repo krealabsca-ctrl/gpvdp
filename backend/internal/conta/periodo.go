@@ -135,9 +135,9 @@ var (
 	// ErrPeriodoNoCuadra: cerrar un mes descuadrado congelaría el problema.
 	ErrPeriodoNoCuadra = errors.New("conta: el período no cuadra: el debe y el haber no dan lo mismo, y cerrarlo así dejaría el error congelado")
 	// ErrMotivoReaperturaRequerido: reabrir es la pregunta que un auditor hace primero.
-	ErrMotivoReaperturaRequerido = errors.New("conta: decí por qué se reabre este período")
+	ErrMotivoReaperturaRequerido = errors.New("conta: diga por qué se reabre este período")
 	// ErrAperturaYaExiste: dos aperturas serían dos puntos de partida.
-	ErrAperturaYaExiste = errors.New("conta: ya hay un asiento de apertura; para cargar otro, anulá el anterior desde el libro diario")
+	ErrAperturaYaExiste = errors.New("conta: ya hay un asiento de apertura; para cargar otro, anule el anterior desde el libro diario")
 	// ErrAperturaDescuadrada: el activo inicial tiene que igualar al pasivo más el patrimonio.
 	ErrAperturaDescuadrada = errors.New("conta: los saldos iniciales no cuadran: el total del debe y el del haber tienen que dar lo mismo")
 	// ErrAperturaVacia: no hay ninguna fila utilizable.

@@ -522,7 +522,7 @@ export function AnalisisPage() {
                 opciones={opciones}
                 seleccion={clasifs}
                 onChange={setClasifs}
-                placeholder="Escribí para filtrar (combustible, planilla…)"
+                placeholder="Escriba para filtrar (combustible, planilla…)"
                 leyendaVacio="sin elegir = todas"
               />
               {AYUDA_GRUPO[grupo] && (
@@ -556,7 +556,7 @@ export function AnalisisPage() {
                 </p>
                 <p className="mt-0.5 text-xs text-content-muted">
                   {grupo === "TODAS"
-                    ? `${filtradas.length} partida(s): elegí un grupo para ver el total`
+                    ? `${filtradas.length} partida(s): elija un grupo para ver el total`
                     : `${filtradas.length} partida(s) · ${mesesDelRango} meses`}
                 </p>
               </CardContent>
@@ -624,8 +624,8 @@ export function AnalisisPage() {
                 <EmptyState
                   message={
                     data.meses_comparables < 3
-                      ? `Todavía no se puede juzgar nada: hacen falta al menos 3 meses clasificados al 90 % y hay ${data.meses_comparables}. Clasificá los meses en amarillo o cargá los estados de cuenta que faltan y esta tabla se llena sola.`
-                      : `Ninguna partida se apartó más de ${umbralNum} % de su propio promedio. Bajá el umbral para ver movimientos más pequeños.`
+                      ? `Todavía no se puede juzgar nada: hacen falta al menos 3 meses clasificados al 90 % y hay ${data.meses_comparables}. Clasifique los meses en amarillo o cargue los estados de cuenta que faltan y esta tabla se llena sola.`
+                      : `Ninguna partida se apartó más de ${umbralNum} % de su propio promedio. Baje el umbral para ver movimientos más pequeños.`
                   }
                 />
               ) : (
@@ -1128,7 +1128,7 @@ function DiaADia({ desde, hasta, clasifs }: { desde: string; hasta: string; clas
         </CardHeader>
         <CardContent>
           <p className="text-sm text-content-muted">
-            Elegí una o más partidas arriba para ver en qué días se movió la plata. Sirve para
+            Elija una o más partidas arriba para ver en qué días se movió la plata. Sirve para
             distinguir un gasto que fue <b className="text-content">de golpe</b> de uno{" "}
             <b className="text-content">repartido</b> en el mes, que en la tabla mensual se ven
             igual.

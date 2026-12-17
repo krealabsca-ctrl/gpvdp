@@ -58,6 +58,9 @@ var aliasContrato = map[string][]string{
 	"proximo_pago":  {"fecha proximo pago", "fecha del proximo pago", "proximo pago"},
 	"tarjeta_vence": {"fecha vencimiento tarjeta", "vencimiento tarjeta", "tarjeta vence"},
 	"mes_cobro":     {"mes cobro/ano", "mes cobro", "mes de cobro"},
+	// La trae el archivo real y hasta la mig 0131 se leía y se tiraba: la cartera entraba sin
+	// dueño. El nombre viene escrito a mano («Tatiana Yescas»), no un código.
+	"gestor": {"gestor", "gestor de cobro", "gestor de cobros", "cobrador"},
 }
 
 // FilaContrato es una fila del archivo ya interpretada, con los motivos por los que
@@ -95,6 +98,9 @@ type FilaContrato struct {
 	MorosidadOrigen    string           `json:"morosidad_origen"`
 	DiasVencidosOrigen *int             `json:"dias_vencidos_origen"`
 	SaldoOrigen        *decimal.Decimal `json:"saldo_origen"`
+	// GestorOrigen: quién cobra este contrato según el archivo. Nombre a mano, no un usuario
+	// del ERP: el empate lo hace el supervisor, no el importador.
+	GestorOrigen string `json:"gestor_origen"`
 
 	Motivos []string `json:"motivos"`
 }
@@ -156,6 +162,7 @@ func LeerContratos(h Hoja, r ReglasImportacion) ([]FilaContrato, error) {
 			FormaPago:       celda(fila, cols["forma_pago"]),
 			EstadoOrigen:    celda(fila, cols["estado"]),
 			MorosidadOrigen: celda(fila, cols["morosidad"]),
+			GestorOrigen:    celda(fila, cols["gestor"]),
 		}
 		f.RazonSocial, f.Plaza = partirSede(f.SedeCruda)
 

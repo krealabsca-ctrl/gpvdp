@@ -153,7 +153,7 @@ export function NuevoDocumentoPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!proveedorId) return toast.error("Elegí un proveedor.");
+    if (!proveedorId) return toast.error("Elija un proveedor.");
     if (esElectronica && !clave.trim())
       return toast.error("La clave de Hacienda es obligatoria para una factura electrónica.");
     if (!fechaEmision) return toast.error("La fecha de emisión es obligatoria.");
@@ -192,7 +192,7 @@ export function NuevoDocumentoPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Nuevo documento"
-        description="Registrá una factura electrónica, un anticipo/adelanto o un documento interno (sin factura electrónica). La clave de Hacienda solo aplica a la factura electrónica."
+        description="Registre una factura electrónica, un anticipo/adelanto o un documento interno (sin factura electrónica). La clave de Hacienda solo aplica a la factura electrónica."
         actions={
           <Button variant="secondary" onClick={() => navigate("/cxp/documentos")}>
             Volver
@@ -214,7 +214,7 @@ export function NuevoDocumentoPage() {
             />
             <Select
               label="Proveedor *"
-              placeholder={proveedoresQuery.isPending ? "Cargando…" : "Seleccioná…"}
+              placeholder={proveedoresQuery.isPending ? "Cargando…" : "Seleccione…"}
               value={proveedorId}
               onChange={(e) => cambiarProveedor(e.target.value)}
               options={proveedorOptions}

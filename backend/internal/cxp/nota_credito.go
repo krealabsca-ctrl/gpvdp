@@ -47,7 +47,7 @@ var (
 	// ErrNotaMonedaDistinta: no se convierte entre monedas, por lo mismo que en los anticipos.
 	ErrNotaMonedaDistinta = errors.New("cxp: la nota de crédito y la factura tienen que estar en la misma moneda; no se convierte sola porque con qué tipo de cambio es una decisión de negocio")
 	// ErrNotaFacturaNoNeteable: la factura ya pasó el punto donde el neto se puede mover.
-	ErrNotaFacturaNoNeteable = errors.New("cxp: esa factura ya está aprobada; si la nota llegó después, registrá como pago parcial lo que el banco debitó de menos")
+	ErrNotaFacturaNoNeteable = errors.New("cxp: esa factura ya está aprobada; si la nota llegó después, registre como pago parcial lo que el banco debitó de menos")
 	// ErrNotaMontoInvalido: el monto no es positivo, o no es un número.
 	ErrNotaMontoInvalido = errors.New("cxp: el monto de la nota de crédito tiene que ser mayor que cero")
 	// ErrNotaExcedeFactura: lo aplicado superaría lo que la factura todavía debe.

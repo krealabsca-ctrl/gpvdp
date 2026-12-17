@@ -352,11 +352,38 @@ export function ImportarCxcPage() {
                 </div>
               )}
 
+              {/* EL AVISO QUE EVITA UNA CORRIDA DESBOCADA.
+                  Al contrato que trae fecha de próximo pago no se le cobra nada anterior, así que
+                  ampliar el rango hacia atrás no le inventa deuda. Al que NO la trae lo gobierna
+                  solo el rango. En Coopeprofa ninguno de los 12.231 la trae: pedir el año en vez
+                  del mes pasa de 9.803 cargos a 99.074 (~₡452 millones) y el tope no salta,
+                  porque 99.074 cabe debajo de él. Por eso el aviso mira el peso, no el tope. */}
+              {plan.sin_piso > 0 && plan.cargos_sin_piso > plan.sin_piso && (
+                <div className="rounded-lg border border-pendiente/40 bg-pendiente/5 px-3 py-2 text-xs">
+                  <b>{plan.sin_piso.toLocaleString("es-CR")}</b> contratos no traen fecha de próximo
+                  pago. A ellos se les genera <b>todo el rango elegido</b>, porque no hay dato que
+                  diga hasta cuándo pagaron:{" "}
+                  {/* Cuando TODO el plan cuelga del rango —el caso de Coopeprofa, donde ningún
+                      contrato trae piso— «89.699 de los 89.699» se lee como un error. Se dice de
+                      otra forma, porque es justamente el caso que el usuario va a ver. */}
+                  <b className="text-pendiente">
+                    {plan.cargos_sin_piso === plan.cargos
+                      ? `los ${plan.cargos.toLocaleString("es-CR")} cargos del plan salen de ahí`
+                      : `${plan.cargos_sin_piso.toLocaleString("es-CR")} de los ${plan.cargos.toLocaleString("es-CR")} cargos salen de ahí`}
+                  </b>
+                  . Los demás se detienen en su propia fecha.
+                  <div className="mt-1 text-content-muted">
+                    Si no está seguro de que deban todo ese período, acorte el rango: para esos
+                    contratos el rango es la única barrera.
+                  </div>
+                </div>
+              )}
+
               {plan.sobre_el_tope && (
                 <div className="rounded-lg border border-negativo/40 bg-negativo/5 px-3 py-2 text-xs">
                   Son <b>{plan.cargos.toLocaleString("es-CR")}</b> cargos, más que el tope de{" "}
                   {plan.tope.toLocaleString("es-CR")}. Al confirmar se manda ese número exacto: si el plan
-                  cambia entre que lo ves y lo aceptás, el servidor aborta.
+                  cambia entre que lo ve y lo acepta, el servidor aborta.
                 </div>
               )}
 

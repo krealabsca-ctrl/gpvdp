@@ -56,6 +56,15 @@ type ContratoParaGenerar struct {
 	// 0 = no informado; se usa el día de FechaPrimerCobro.
 	DiaPago int
 	Cuota   decimal.Decimal
+	// PlazoCreditoDias: días de crédito de la ASOCIACIÓN que cobra este contrato; 0 si cobra de
+	// contado o si el contrato no va por asociación.
+	//
+	// Con plazo, la fecha de vencimiento NO sale del día de pago: sale del CIERRE DEL PERÍODO
+	// cobrado más el plazo. La razón es cómo funciona el cobro por planilla: la asociación deduce
+	// la cuota de sus afiliados durante el mes, cierra la planilla al final y recién entonces le
+	// paga a la empresa. Exigirle el día 1 —que es el día de pago de 3.565 de los 4.004 contratos
+	// de asociación— pondría esa cartera en mora casi todos los días del mes sin que nadie deba nada.
+	PlazoCreditoDias int
 }
 
 // Errores del generador.
@@ -108,7 +117,7 @@ func PlanDeCargos(c ContratoParaGenerar, m ModalidadCiclo, desde, hasta time.Tim
 	finMes := primerDiaDelMes(hasta)
 	for mes := ancla; !mes.After(finMes); mes = mes.AddDate(0, m.MesesCiclo, 0) {
 		if m.Quincenal {
-			for _, q := range quincenasDelMes(mes, dia, c.Cuota) {
+			for _, q := range quincenasDelMes(mes, dia, c.Cuota, c.PlazoCreditoDias) {
 				if dentro(q.VenceEn, desde, hasta) {
 					out = append(out, q)
 				}
@@ -116,6 +125,9 @@ func PlanDeCargos(c ContratoParaGenerar, m ModalidadCiclo, desde, hasta time.Tim
 			continue
 		}
 		vence := conDiaValido(mes, dia)
+		if c.PlazoCreditoDias > 0 {
+			vence = finDelMes(mes).AddDate(0, 0, c.PlazoCreditoDias)
+		}
 		if dentro(fecha(vence), desde, hasta) {
 			out = append(out, CargoPlan{
 				Periodo: mes.Format("2006-01"),
@@ -133,10 +145,18 @@ func PlanDeCargos(c ContratoParaGenerar, m ModalidadCiclo, desde, hasta time.Tim
 // contrato (1Q vence ese día, 2Q quince días después, topado al fin de mes) porque es
 // el único dato de vencimiento que trae el origen. Si la operación usa días fijos
 // (p. ej. 15 y último), se cambia acá y en un solo lugar.
-func quincenasDelMes(mes time.Time, dia int, cuota decimal.Decimal) []CargoPlan {
+// quincenasDelMes parte el mes en dos cargos. Con plazo de crédito cada quincena cuenta desde
+// SU PROPIO cierre —el 15 y el último día del mes—, no desde el cierre del mes: si las dos
+// contaran desde fin de mes, la primera quincena se cobraría quince días más tarde de lo pactado.
+// Son 364 contratos, el 92 % de los quincenales de la empresa.
+func quincenasDelMes(mes time.Time, dia int, cuota decimal.Decimal, plazo int) []CargoPlan {
 	p := mes.Format("2006-01")
 	v1 := conDiaValido(mes, dia)
 	v2 := conDiaValido(mes, dia+15)
+	if plazo > 0 {
+		v1 = conDiaValido(mes, 15).AddDate(0, 0, plazo)
+		v2 = finDelMes(mes).AddDate(0, 0, plazo)
+	}
 	return []CargoPlan{
 		{Periodo: p + "-" + SufijoPrimeraQuincena, VenceEn: fecha(v1), Monto: cuota},
 		{Periodo: p + "-" + SufijoSegundaQuincena, VenceEn: fecha(v2), Monto: cuota},
@@ -192,49 +212,106 @@ var mesesES = map[string]time.Month{
 	"DICIEMBRE": time.December, "DIC": time.December,
 }
 
-// PeriodoDesdeConcepto lee el período que el sistema de origen escribe pegado en el
-// campo `Concepto` de sus pagos: «M/JULIO - Adepsa Zafiro5000.00», «1Q/JULIO - …»,
-// «2Q/SEPTIEMBRE - …».
+// PeriodoDesdeConcepto lee el período que el sistema de origen escribe dentro del campo
+// `Concepto` de sus pagos: «M/JULIO - Adepsa Zafiro5000.00», «1Q/JULIO - …»,
+// «PAGO TOTAL - M/DICIEMBRE - MEMORIAL 24/7…».
 //
-// El año NO viene en ese texto: se recibe aparte (el del pago) y se corrige cuando el
-// mes quedaría en el futuro lejano — una planilla de enero puede estar pagando
-// diciembre del año anterior.
+// El token se BUSCA en la frase; no se asume que esté al principio. La primera versión
+// tomaba como prefijo todo lo anterior a la primera barra, así que el día que el origen
+// empezó a anteponer «PAGO TOTAL - » dejó de reconocer el período en el 100 % de los
+// pagos —medido sobre el archivo real del 11-12-2026: 0 de 22— sin que nada fallara.
+// Un lector que calza con el formato de hoy no avisa cuando el formato cambia; por eso
+// ahora el reconocimiento es por token delimitado y no por posición.
+//
+// `fechaRef` es la fecha del pago (AAAA-MM-DD). El año NO viene en el concepto: se elige,
+// entre el año anterior, el de la fecha del pago y el siguiente, el que deja el período
+// MÁS CERCA de ese mes. Tomar siempre el año de la fecha del pago mandaba un pago de
+// enero que salda «M/DICIEMBRE» a diciembre del año ENTRANTE, doce meses adelante, contra
+// un cargo que no existe; y al revés, un adelanto de diciembre a «M/ENERO» caía once meses
+// atrás. Empate: gana el pasado, porque en cobranza lo normal es pagar atrasado.
 //
 // Es la pieza que permite reconstruir la historia de cargos en la migración en vez de
 // declarar un saldo inicial a ciegas.
-func PeriodoDesdeConcepto(concepto string, anioRef int) (string, bool) {
-	t := strings.ToUpper(strings.TrimSpace(concepto))
-	if t == "" {
+func PeriodoDesdeConcepto(concepto string, fechaRef string) (string, bool) {
+	anioRef, mesRef := anioDe(fechaRef), mesDe(fechaRef)
+	if anioRef == 0 || mesRef == 0 {
 		return "", false
 	}
-	// El prefijo va hasta la primera barra: «M», «1Q», «2Q».
-	barra := strings.Index(t, "/")
-	if barra <= 0 {
-		return "", false
-	}
-	prefijo := strings.TrimSpace(t[:barra])
-	// El mes va desde la barra hasta el primer separador (« - » o coma) o fin.
-	resto := t[barra+1:]
-	if i := strings.IndexAny(resto, " -,"); i >= 0 {
-		resto = resto[:i]
-	}
-	mes, ok := mesesES[strings.TrimSpace(resto)]
+	prefijo, mes, ok := tokenDePeriodo(concepto)
 	if !ok {
 		return "", false
 	}
-	base := fmt.Sprintf("%04d-%02d", anioRef, int(mes))
-	switch prefijo {
-	case "M":
+	base := fmt.Sprintf("%04d-%02d", anioMasCercano(anioRef, mesRef, int(mes)), int(mes))
+	if prefijo == "M" {
 		return base, true
-	case SufijoPrimeraQuincena, SufijoSegundaQuincena:
-		return base + "-" + prefijo, true
-	default:
-		return "", false
 	}
+	return base + "-" + prefijo, true
+}
+
+// tokenDePeriodo busca «M/MES», «1Q/MES» o «2Q/MES» en cualquier parte del texto. Devuelve
+// el prefijo normalizado y el mes. Lo que está pegado a una barra pero no calza —«24/7» del
+// nombre del plan, «X/JULIO»— se salta sin dar por buena la lectura.
+func tokenDePeriodo(concepto string) (string, time.Month, bool) {
+	t := strings.ToUpper(strings.TrimSpace(concepto))
+	const separadores = " -–,.;:()"
+	for i := 0; i < len(t); i++ {
+		if t[i] != '/' {
+			continue
+		}
+		// Hacia atrás hasta un separador: el prefijo.
+		ini := strings.LastIndexAny(t[:i], separadores) + 1
+		prefijo := t[ini:i]
+		if prefijo != "M" && prefijo != SufijoPrimeraQuincena && prefijo != SufijoSegundaQuincena {
+			continue
+		}
+		// Hacia adelante hasta un separador: el nombre del mes.
+		resto := t[i+1:]
+		if j := strings.IndexAny(resto, separadores); j >= 0 {
+			resto = resto[:j]
+		}
+		if mes, ok := mesesES[resto]; ok {
+			return prefijo, mes, true
+		}
+	}
+	return "", 0, false
+}
+
+// anioMasCercano elige el año que deja `mes` lo más cerca posible del mes de referencia.
+func anioMasCercano(anioRef, mesRef, mes int) int {
+	mejor, mejorDist := anioRef, 1<<30
+	for _, a := range []int{anioRef - 1, anioRef, anioRef + 1} {
+		d := (a*12 + mes) - (anioRef*12 + mesRef)
+		if d < 0 {
+			d = -d
+		}
+		// `<` y no `<=`: el orden del recorrido deja ganar al año menor en los empates,
+		// es decir al período PASADO.
+		if d < mejorDist {
+			mejor, mejorDist = a, d
+		}
+	}
+	return mejor
+}
+
+// mesDe lee el mes de una fecha AAAA-MM-DD. 0 si no la puede leer.
+func mesDe(fecha string) int {
+	if len(fecha) < 7 || fecha[4] != '-' || !esDigito(fecha[5]) || !esDigito(fecha[6]) {
+		return 0
+	}
+	m := int(fecha[5]-'0')*10 + int(fecha[6]-'0')
+	if m < 1 || m > 12 {
+		return 0
+	}
+	return m
 }
 
 // DiasMora son los días vencidos de un cargo a una fecha dada. Negativo = todavía no
 // vence (el tramo ADELANTADO existe porque los datos reales traen días negativos).
 func DiasMora(venceEn, hoy time.Time) int {
 	return int(hoy.Sub(venceEn).Hours() / 24)
+}
+
+// finDelMes es el último día del mes de `t`: el cierre del período cobrado.
+func finDelMes(t time.Time) time.Time {
+	return primerDiaDelMes(t).AddDate(0, 1, -1)
 }

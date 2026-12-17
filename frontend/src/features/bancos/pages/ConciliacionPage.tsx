@@ -67,7 +67,7 @@ const TIPOS: { id: TipoPartida; label: string; efecto: string }[] = [
     label: "Abono del banco no registrado",
     efecto: "Intereses o abono que libros no registró · resta",
   },
-  { id: "OTRA", label: "Otra", efecto: "Indicá si suma o resta" },
+  { id: "OTRA", label: "Otra", efecto: "Indique si suma o resta" },
 ];
 
 const ETIQUETA_TIPO: Record<TipoPartida, string> = Object.fromEntries(
@@ -76,7 +76,7 @@ const ETIQUETA_TIPO: Record<TipoPartida, string> = Object.fromEntries(
 
 const ETIQUETA_IMPEDIMENTO: Record<string, string> = {
   SIN_SALDO_BANCO: "Falta capturar el saldo de cierre del mes en Saldos diarios",
-  SIN_SALDO_INICIAL: "Falta el saldo de apertura: capturá el saldo del último día del mes anterior",
+  SIN_SALDO_INICIAL: "Falta el saldo de apertura: capture el saldo del último día del mes anterior",
 };
 
 /** Estado visible de un acta, en el orden en que hay que atenderlas. */
@@ -180,7 +180,7 @@ export function ConciliacionPage() {
                     // que son justo los que alguien tiene que mirar.
                     toast.success(
                       `${pagos} pago(s) de CxP: ${r.conciliados} enlazado(s)` +
-                        (r.monto_diferente > 0 ? ` · ${r.monto_diferente} con monto distinto (revisalos)` : "") +
+                        (r.monto_diferente > 0 ? ` · ${r.monto_diferente} con monto distinto (revíselos)` : "") +
                         (r.sin_documento > 0 ? ` · ${r.sin_documento} sin factura que los reclame` : ""),
                     );
                   },
@@ -251,7 +251,7 @@ export function ConciliacionPage() {
         <ConfirmDialog
           titulo={`Firmar el acta de ${porFirmar.alias}`}
           descripcion={
-            "Al firmar declarás que la diferencia entre el estado de cuenta y los libros queda " +
+            "Al firmar declara que la diferencia entre el estado de cuenta y los libros queda " +
             "explicada por completo."
           }
           impacto={[
@@ -399,7 +399,7 @@ function FilaActa({
               </p>
             ) : (
               <p className="mt-1 text-xs text-content-muted">
-                Registrá las partidas que la explican. Si no hay ninguna, faltan movimientos por cargar o el
+                Registre las partidas que la explican. Si no hay ninguna, faltan movimientos por cargar o el
                 saldo capturado está mal.
               </p>
             )}

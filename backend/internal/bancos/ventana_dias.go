@@ -128,7 +128,7 @@ func AvisoDeVentana(v VentanaDeDias, esIngreso bool) string {
 	}
 	return "Estás viendo solo " + v.Rotulo() + ". " + cual + " se declara por mes completo, así que " +
 		"no hay contra qué comparar esos días: se muestra lo que " + verbo(esIngreso) + ", sin " +
-		"cumplimiento. Quitá el rango de días para volver a verlo."
+		"cumplimiento. Quite el rango de días para volver a verlo."
 }
 
 // verbo concuerda el aviso con la pantalla que lo muestra.

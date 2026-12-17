@@ -63,7 +63,7 @@ var (
 	// ErrCostoCeroNoSeFactura indica que la unidad entró con costo 0. Una cuenta por pagar de cero no
 	// le sirve a nadie: ocupa un consecutivo, saca la unidad de la cola y no representa ninguna deuda.
 	// El costo se corrige con un ajuste antes de facturar.
-	ErrCostoCeroNoSeFactura = errors.New("inventario: esa unidad entró con costo 0, así que no hay monto que facturarle al proveedor: corregí el costo antes de generar la cuenta por pagar")
+	ErrCostoCeroNoSeFactura = errors.New("inventario: esa unidad entró con costo 0, así que no hay monto que facturarle al proveedor: corrija el costo antes de generar la cuenta por pagar")
 	// ErrSalidaNoFacturableSola indica que la unidad no salió por un uso. Se puede facturar igual,
 	// pero solo pidiéndolo de forma explícita: el sistema no decide por nadie si al proveedor se le
 	// paga un cofre que se rompió o que el conteo no encontró.
@@ -314,9 +314,9 @@ func avisoDeSalida(estado, tipoSalida string) (aviso string, puedeFacturarse boo
 			return "", true
 		}
 		// Usada pero sin salida en el libro: algo quedó a medias y no se factura a ciegas.
-		return "la unidad está marcada como usada pero no tiene la salida en el libro: revisá el movimiento antes de facturar", false
+		return "la unidad está marcada como usada pero no tiene la salida en el libro: revise el movimiento antes de facturar", false
 	case EstadoDanada:
-		return "se dañó: si el proveedor asume el daño no hay nada que pagarle, y si no, generá la factura a mano acá", false
+		return "se dañó: si el proveedor asume el daño no hay nada que pagarle, y si no, genere la factura a mano acá", false
 	case EstadoNoAparecio:
 		return "el conteo no la encontró: lo más probable es que se haya usado sin registrar el servicio, y el proveedor va a cobrarla igual", false
 	case EstadoDevuelta:

@@ -57,7 +57,7 @@ func TestMiIngresoNoCopiaElAvisoDeLaEmpresa(t *testing.T) {
 		t.Errorf("el aviso trae el descuadre del presupuesto global: %q", mi.Aviso)
 	}
 	// Lo que sí tiene que decir es lo suyo: 1 de sus 2 partidas no tiene meta.
-	if !strings.Contains(mi.Aviso, "1 de tus partidas") {
+	if !strings.Contains(mi.Aviso, "1 de sus partidas") {
 		t.Errorf("el aviso no cuenta SUS partidas sin meta: %q", mi.Aviso)
 	}
 }
@@ -70,7 +70,7 @@ func TestMiIngresoAvisaCuandoNingunaDeSusPartidasTieneMeta(t *testing.T) {
 	if mi.MetaTotal != "0.00" {
 		t.Fatalf("meta = %s; esta partida no tiene meta", mi.MetaTotal)
 	}
-	if !strings.Contains(mi.Aviso, "Ninguna de tus partidas") {
+	if !strings.Contains(mi.Aviso, "Ninguna de sus partidas") {
 		t.Errorf("aviso = %q", mi.Aviso)
 	}
 }
@@ -200,5 +200,59 @@ func TestMiIngresoSinPartidasNoDevuelveNada(t *testing.T) {
 	}
 	if len(mi.Lineas) != 0 || mi.RealTotal != "" {
 		t.Errorf("salió información igual: %+v", mi)
+	}
+}
+
+// TestMisLineasSalenDeMayorAMenor: la partida que trae casi la mitad del ingreso tiene que ir
+// primera.
+//
+// Medido en vivo el 16-dic-2026 sobre las 13 partidas de un cobrador: heredando el orden del
+// control de Finanzas, «Asociaciones / Cooperativas» —₡250 639 873,51, el 45,7 % de todo su
+// ingreso— salía en la posición 11 de 13, detrás de una partida de ₡7 279. Los montos de abajo
+// son los reales de esa medición.
+func TestMisLineasSalenDeMayorAMenor(t *testing.T) {
+	ctrl := ControlIngreso{
+		Lineas: []FilaIngreso{
+			{ClasificacionID: "c1", Clasificacion: "Datafonos", Real: "95855286.35"},
+			{ClasificacionID: "c2", Clasificacion: "Cargo", Real: "7279.01"},
+			{ClasificacionID: "c3", Clasificacion: "Asociaciones / Cooperativas", Real: "250639873.51"},
+			{ClasificacionID: "c4", Clasificacion: "Cobrador Puntarenas", Real: "1148910.00"},
+		},
+	}
+	partidas := []PartidaDelUsuario{
+		{ClasificacionID: "c1"}, {ClasificacionID: "c2"}, {ClasificacionID: "c3"}, {ClasificacionID: "c4"},
+	}
+
+	mi := RecortarAMisPartidas(ctrl, partidas)
+
+	quiero := []string{"Asociaciones / Cooperativas", "Datafonos", "Cobrador Puntarenas", "Cargo"}
+	if len(mi.Lineas) != len(quiero) {
+		t.Fatalf("esperaba %d líneas, salieron %d", len(quiero), len(mi.Lineas))
+	}
+	for i, nombre := range quiero {
+		if mi.Lineas[i].Clasificacion != nombre {
+			t.Errorf("posición %d: esperaba %q, salió %q", i+1, nombre, mi.Lineas[i].Clasificacion)
+		}
+	}
+	// Y el total no cambia por reordenar: es la misma plata.
+	if mi.RealTotal != "347651348.87" {
+		t.Errorf("el total cambió al ordenar: %s", mi.RealTotal)
+	}
+}
+
+// TestUnRealIlegibleNoSeAdelanta: una línea con un real que no parsea no puede colarse arriba.
+func TestUnRealIlegibleNoSeAdelanta(t *testing.T) {
+	ctrl := ControlIngreso{
+		Lineas: []FilaIngreso{
+			{ClasificacionID: "c1", Clasificacion: "rota", Real: "no-es-un-numero"},
+			{ClasificacionID: "c2", Clasificacion: "grande", Real: "500000.00"},
+		},
+	}
+	mi := RecortarAMisPartidas(ctrl, []PartidaDelUsuario{{ClasificacionID: "c1"}, {ClasificacionID: "c2"}})
+	if len(mi.Lineas) != 2 {
+		t.Fatalf("esperaba 2 líneas, salieron %d", len(mi.Lineas))
+	}
+	if mi.Lineas[0].Clasificacion != "rota" {
+		t.Errorf("la línea ilegible se movió de su sitio: quedó %q primera", mi.Lineas[0].Clasificacion)
 	}
 }

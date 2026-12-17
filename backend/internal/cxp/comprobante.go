@@ -21,7 +21,7 @@ var (
 	ErrCifradoNoDisponible = errors.New("cxp: esta empresa tiene guardada la contraseña de su correo y el servidor no puede leerla: falta la variable de entorno CIFRADO_SECRET")
 	// ErrSecretoCorreoIlegible: la contraseña guardada no descifra. Clave rotada sin volver a
 	// escribir las contraseñas, o la fila fue manipulada.
-	ErrSecretoCorreoIlegible = errors.New("cxp: la contraseña guardada del correo de esta empresa no se puede leer (¿cambió CIFRADO_SECRET?); volvé a escribirla en Configuración › Correo saliente")
+	ErrSecretoCorreoIlegible = errors.New("cxp: la contraseña guardada del correo de esta empresa no se puede leer (¿cambió CIFRADO_SECRET?); vuelva a escribirla en Configuración › Correo saliente")
 )
 
 // Comprobante es el archivo adjunto de pago (para descarga).
@@ -151,4 +151,4 @@ type ResultadoEnvioComprobante struct {
 // Se valida acá y no se deja fallar al servidor de correo: un rechazo del SMTP llega como «error
 // del servidor» y manda a revisar la configuración, cuando lo que pasó es que alguien escribió mal
 // una dirección.
-var ErrEmailDestinoInvalido = errors.New("cxp: ese correo no es válido; revisá la dirección")
+var ErrEmailDestinoInvalido = errors.New("cxp: ese correo no es válido; revise la dirección")

@@ -28,32 +28,26 @@
  * pantalla abre hoy sin nada contra qué comparar, y decirlo es la diferencia entre «falta
  * cargarlo» y «la pantalla no sirve».
  */
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
 import {
   Badge,
   Card,
   CardContent,
-  EmptyState,
   ErrorState,
   Input,
   LoadingState,
   PageHeader,
-  Table,
-  TableContainer,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
 } from "@/components/ui";
-import type { FilaIngreso, MesDeMiIngreso, PuntoPartida } from "@/api/bancos";
+import type { MesDeMiIngreso } from "@/api/bancos";
 import {
   RangoDeDias,
   rangoCompleto,
   SIN_RANGO_DE_DIAS,
 } from "@/features/bancos/components/RangoDeDias";
 import { useMiIngreso, useMiIngresoMeses, useMiSerieDeIngreso } from "@/features/bancos/hooks";
+import { MatrizMesAMes } from "@/features/bancos/components/MatrizMesAMes";
+import { filasDeMiIngreso } from "@/features/bancos/matrizMesAMes";
 import { mensajeError } from "@/lib/apiError";
 import { etiquetaPeriodo, formatMoneda, toNumber } from "@/lib/format";
 
@@ -83,193 +77,27 @@ const ETIQUETA_ESTADO: Record<string, string> = {
 };
 
 /**
- * Una fila de mes: lo que entró contra la meta de ESE mes.
+ * La proyección del mes en curso, DEBAJO de la tabla y ya no en una columna (16-dic-2026).
  *
- * Con la ventana de días puesta la fila se encoge a mes · ingresó · movs. La meta se declara por
- * MES COMPLETO, así que medirla contra seis días daría «no llegó» todos los meses: el mismo error
- * del «658 %» que ya se corrigió acá, un numerador que cubre otra cosa que el denominador. Lo
- * mismo con «al cierre del mes»: proyectar a fin de mes una ventana que puede estar cerrada no
- * significa nada.
+ * Mismo arreglo que en «Mi presupuesto»: la columna costaba 145 px para traer un dato en doce
+ * filas —solo el mes en curso se proyecta— y era la mitad del desborde de esta tabla, que tiene
+ * siete columnas. Dicho en una línea ocupa cero ancho y se lee sin cruzar la fila.
  */
-function FilaMes({ m, conVentana }: { m: MesDeMiIngreso; conVentana: boolean }) {
-  const sinMeta = m.estado === "SIN_META";
-  if (conVentana) {
-    return (
-      <TR className={m.en_curso ? "bg-surface-muted/40" : undefined}>
-        <TD className="whitespace-nowrap font-medium">
-          {etiquetaPeriodo(m.periodo)}
-          {m.en_curso && <span className="ml-2 text-xs text-content-muted">en curso</span>}
-          {m.a_medias && (
-            <span
-              className="ml-2 text-xs text-pendiente"
-              title="Mes cargado pero sin clasificar del todo: lo que entró está por debajo de lo real."
-            >
-              incompleto
-            </span>
-          )}
-        </TD>
-        <TD className="text-right tabular-nums">{formatMoneda(m.real, "CRC")}</TD>
-        <TD className="text-right tabular-nums text-content-muted">{m.movs}</TD>
-      </TR>
-    );
-  }
+function ProyeccionDelMes({ meses }: { meses: MesDeMiIngreso[] }) {
+  const p = meses.find((x) => x.proyectado);
+  if (!p) return null;
   return (
-    <TR className={m.en_curso ? "bg-surface-muted/40" : undefined}>
-      <TD className="whitespace-nowrap font-medium">
-        {etiquetaPeriodo(m.periodo)}
-        {m.en_curso && <span className="ml-2 text-xs text-content-muted">en curso</span>}
-        {/* Misma marca que en «Mi presupuesto»: dice qué le pasa al número, no qué le falta a
-            Bancos. El mecanismo va en el aviso de arriba. */}
-        {m.a_medias && (
-          <span
-            className="ml-2 text-xs text-pendiente"
-            title="Mes cargado pero sin clasificar del todo: lo que entró está por debajo de lo real."
-          >
-            incompleto
-          </span>
-        )}
-      </TD>
-      <TD className="text-right tabular-nums">
-        {sinMeta ? <span className="text-content-muted">—</span> : formatMoneda(m.meta, "CRC")}
-      </TD>
-      <TD className="text-right tabular-nums">{formatMoneda(m.real, "CRC")}</TD>
-      <TD className="text-right tabular-nums">
-        {sinMeta ? (
-          <span className="text-content-muted">—</span>
-        ) : (
-          // POSITIVO ES BUENO: superar la meta va en verde, quedarse corto en rojo.
-          <span className={Number(m.diferencia) < 0 ? "text-negativo" : "text-positivo"}>
-            {Number(m.diferencia) > 0 ? "+" : ""}
-            {formatMoneda(m.diferencia, "CRC")}
-          </span>
-        )}
-      </TD>
-      <TD className="text-right tabular-nums text-content-muted">{m.movs}</TD>
-      <TD>
-        <Badge tone={TONO_ESTADO[m.estado] ?? "neutral"}>
-          {ETIQUETA_ESTADO[m.estado] ?? m.estado}
-          {!sinMeta && m.cumplido_pct ? ` · ${m.cumplido_pct} %` : ""}
+    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="text-content-muted">
+        Al ritmo de hoy, {etiquetaPeriodo(p.periodo)} cierra en
+      </span>
+      <b className="tabular-nums">{formatMoneda(p.proyectado, "CRC")}</b>
+      {p.estado_proyectado && (
+        <Badge tone={TONO_ESTADO[p.estado_proyectado] ?? "neutral"}>
+          {ETIQUETA_ESTADO[p.estado_proyectado] ?? p.estado_proyectado}
         </Badge>
-      </TD>
-      <TD className="text-right tabular-nums">
-        {m.proyectado ? (
-          <span className="whitespace-nowrap">
-            {formatMoneda(m.proyectado, "CRC")}
-            {m.estado_proyectado && (
-              <span className="ml-2">
-                <Badge tone={TONO_ESTADO[m.estado_proyectado] ?? "neutral"}>
-                  {ETIQUETA_ESTADO[m.estado_proyectado] ?? m.estado_proyectado}
-                </Badge>
-              </span>
-            )}
-          </span>
-        ) : (
-          <span className="text-content-muted">—</span>
-        )}
-      </TD>
-    </TR>
-  );
-}
-
-/**
- * El mes a mes de UNA partida, dentro de «Por dónde entró».
- *
- * Pedido del Director Financiero (18-nov-2026): «por si quiero ver cuánto entró… por ejemplo del
- * Fondo, cuánto entró solo del Fondo por mes sobre el rango seleccionado».
- *
- * La serie se pide UNA VEZ para todas las partidas y se reparte acá: quien tiene este permiso
- * maneja dos o tres canales de cobro, y una llamada por partida convertiría abrir cada fila en un
- * viaje nuevo.
- */
-function MesesDeLaPartida({ serie }: { serie: PuntoPartida[] }) {
-  if (serie.length === 0) {
-    return (
-      <p className="py-2 text-sm text-content-muted">
-        Esta partida no registra ingreso en ningún mes del rango.
-      </p>
-    );
-  }
-  const tope = Math.max(...serie.map((p) => toNumber(p.monto)));
-  return (
-    <div className="py-2 pl-4">
-      <table className="w-full max-w-md text-sm">
-        <tbody>
-          {serie.map((p) => (
-            <tr key={p.periodo}>
-              <td className="py-1 pr-4 whitespace-nowrap text-content-muted">
-                {etiquetaPeriodo(p.periodo)}
-              </td>
-              {/* La barra da la forma de un vistazo; el número al lado dice cuánto. */}
-              <td className="w-full px-2">
-                <div
-                  className="h-2 rounded bg-positivo/60"
-                  style={{ width: `${tope > 0 ? Math.max(2, (toNumber(p.monto) / tope) * 100) : 2}%` }}
-                />
-              </td>
-              <td className="py-1 pl-2 text-right tabular-nums whitespace-nowrap">
-                {formatMoneda(p.monto, "CRC")}
-              </td>
-              <td className="py-1 pl-3 text-right tabular-nums text-content-muted">{p.movs}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Una fila de partida: cuánto aportó cada canal de cobro en todo el rango. Se abre a su mes a mes. */
-function FilaPartida({
-  f,
-  abierta,
-  onAlternar,
-  serie,
-  cargando,
-}: {
-  f: FilaIngreso;
-  abierta: boolean;
-  onAlternar: () => void;
-  serie: PuntoPartida[];
-  cargando: boolean;
-}) {
-  const sinMeta = f.estado === "SIN_META";
-  return (
-    <Fragment>
-      <TR>
-        <TD>
-          <button
-            type="button"
-            onClick={onAlternar}
-            className="flex items-center gap-1.5 font-medium text-accent hover:underline"
-          >
-            <span aria-hidden>{abierta ? "▾" : "▸"}</span>
-            {f.clasificacion}
-          </button>
-        </TD>
-        <TD className="text-right tabular-nums">
-          {sinMeta ? <span className="text-content-muted">—</span> : formatMoneda(f.meta, "CRC")}
-        </TD>
-        <TD className="text-right tabular-nums">{formatMoneda(f.real, "CRC")}</TD>
-        <TD className="text-right tabular-nums text-content-muted">{f.movs}</TD>
-        <TD>
-          <Badge tone={TONO_ESTADO[f.estado] ?? "neutral"}>
-            {ETIQUETA_ESTADO[f.estado] ?? f.estado}
-            {!sinMeta && f.cumplido_pct ? ` · ${f.cumplido_pct} %` : ""}
-          </Badge>
-        </TD>
-      </TR>
-      {abierta && (
-        <TR>
-          <TD colSpan={5} className="bg-surface-muted/40">
-            {cargando ? (
-              <LoadingState label="Cargando el mes a mes" />
-            ) : (
-              <MesesDeLaPartida serie={serie} />
-            )}
-          </TD>
-        </TR>
       )}
-    </Fragment>
+    </div>
   );
 }
 
@@ -279,33 +107,39 @@ export function MiIngresoPage() {
   const [dias, setDias] = useState(SIN_RANGO_DE_DIAS);
   const conVentana = rangoCompleto(dias);
 
-  // Una partida abierta a la vez en «Por dónde entró».
-  const [abierta, setAbierta] = useState("");
-
   const q = useMiIngreso(desde, hasta);
   const mensual = useMiIngresoMeses(desde, hasta, dias);
-  // La serie por partida se pide SOLO cuando alguien abre una fila, y una sola vez para todas:
-  // reusa el cálculo de Análisis, que trae las 131 partidas de la empresa para recortar a las
-  // propias, y no vale ese viaje para quien solo mira los totales.
+  // AHORA SE PIDE SIEMPRE (16-dic-2026). La serie por partida se pedía solo al abrir una fila
+  // —reusa el cálculo de Análisis, que trae las 131 partidas de la empresa para recortar a las
+  // propias, y no valía ese viaje para quien solo mira los totales—. Desde que el mes a mes es
+  // una matriz de partidas × meses, esa serie ES la tabla: sin ella la pantalla principal queda
+  // vacía esperando un clic que nadie sabe que tiene que dar.
   //
-  // CON LA VENTANA PUESTA SE PIDE SIEMPRE, porque pasa a ser la fuente de «Por dónde entró»: el
-  // otro endpoint (`useMiIngreso`) devuelve los meses completos, y dejarlo ahí pondría el total
-  // del rango entero debajo de una tabla recortada a seis días. Dos números del mismo dinero en la
-  // misma pantalla, sin nada que diga cuál es cuál.
-  const serieQ = useMiSerieDeIngreso(desde, hasta, abierta !== "" || conVentana, dias);
+  // Con la ventana puesta ya se pedía siempre, porque pasa a ser la fuente de «Por dónde entró»:
+  // el otro endpoint (`useMiIngreso`) devuelve los meses completos, y dejarlo ahí pondría el
+  // total del rango entero debajo de una tabla recortada a seis días.
+  const serieQ = useMiSerieDeIngreso(desde, hasta, true, dias);
   const mi = q.data;
   const m = mensual.data;
 
-  // «Por dónde entró» con la ventana puesta: cada partida con lo que entró EN LA VENTANA, sacado
-  // de la serie, que es la que trae el recorte. Sin meta ni estado, por lo mismo que la tabla.
-  const porPartidaEnVentana = (serieQ.data?.partidas ?? [])
-    .map((p) => ({
-      id: p.clasificacion_id,
-      nombre: p.clasificacion,
-      total: p.total,
-      movs: p.serie.reduce((suma, punto) => suma + punto.movs, 0),
-    }))
-    .filter((p) => toNumber(p.total) !== 0);
+  // Las filas de la matriz: una por partida, y la meta al pie. La serie y el mes a mes salen de
+  // dos endpoints distintos; la matriz los pone en la misma tabla, así que si alguna vez dejaran
+  // de cuadrar se vería acá en vez de quedar escondido en dos pantallas separadas.
+  // LA META POR PARTIDA ERA UNA COLUMNA DE «POR DÓNDE ENTRÓ», que se quitó el 17-dic por repetir
+  // lo que dice la matriz. Esto no lo repetía: la fila «Meta» del pie es la del conjunto, y esta
+  // dice cuál canal de cobro es el que va atrás. Viene del otro endpoint, que es el que consulta
+  // el presupuesto de ingreso.
+  const metasPorPartida = new Map(
+    (mi?.lineas ?? [])
+      .filter((x) => x.meta && toNumber(x.meta) !== 0)
+      .map((x) => [x.clasificacion_id, x.meta] as const),
+  );
+  const filasDeLaMatriz = filasDeMiIngreso(
+    m?.meses ?? [],
+    serieQ.data?.partidas ?? [],
+    conVentana,
+    metasPorPartida,
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -322,7 +156,7 @@ export function MiIngresoPage() {
         </CardContent>
       </Card>
 
-      {q.isPending && <LoadingState label="Cargando tu ingreso" />}
+      {q.isPending && <LoadingState label="Cargando su ingreso" />}
       {q.isError && <ErrorState message={mensajeError(q.error)} onRetry={() => void q.refetch()} />}
 
       {mi && (
@@ -331,7 +165,7 @@ export function MiIngresoPage() {
               cobró» son dos cosas distintas, y sin esta línea no se pueden distinguir. */}
           <Card>
             <CardContent className="py-4 text-sm">
-              <span className="text-content-muted">Tus partidas: </span>
+              <span className="text-content-muted">Sus partidas: </span>
               {mi.partidas.map((p, i) => (
                 <span key={p.clasificacion_id}>
                   {i > 0 && ", "}
@@ -405,117 +239,40 @@ export function MiIngresoPage() {
                 </p>
               )}
 
-              {/* LA TABLA MES A MES: la unidad de seguimiento. */}
+
+              {/*
+                EL MES A MES, CON LOS MESES EN COLUMNAS (16-dic-2026). Pedido del usuario: «lo de
+                presupuesto e ingreso quedó igual, no cambió la matriz a lo solicitado».
+
+                Eran doce filas verticales con una partida de ₡7 279 ocupando el mismo renglón
+                que una de ₡250 M, y diez de los doce meses en ₡0,00. La unidad de seguimiento no
+                cambió —cada mes sigue midiéndose contra SU meta—: lo que cambió es que el año
+                entra en una línea y cada partida tiene la suya.
+              */}
               <Card>
                 <CardContent className="pt-5">
-                  <TableContainer>
-                    <Table>
-                      <THead>
-                        <TR>
-                          <TH>Mes</TH>
-                          {!conVentana && <TH className="text-right">Meta</TH>}
-                          <TH className="text-right">Ingresó</TH>
-                          {!conVentana && <TH className="text-right">Diferencia</TH>}
-                          <TH className="text-right">Movs.</TH>
-                          {!conVentana && <TH>Estado</TH>}
-                          {!conVentana && (
-                            <TH className="text-right whitespace-nowrap">Al cierre del mes</TH>
-                          )}
-                        </TR>
-                      </THead>
-                      <TBody>
-                        {m.meses.map((mes) => (
-                          <FilaMes key={mes.periodo} m={mes} conVentana={conVentana} />
-                        ))}
-                      </TBody>
-                    </Table>
-                  </TableContainer>
+                  <p className="mb-3 text-sm font-medium">El año, mes a mes</p>
+                  <MatrizMesAMes
+                    meses={m.meses.map((x) => ({
+                      periodo: x.periodo,
+                      enCurso: x.en_curso,
+                      aMedias: x.a_medias,
+                    }))}
+                    filas={filasDeLaMatriz}
+                    etiquetaPrimeraColumna="Partida"
+                    sinDato="Sin ingreso"
+                    totalDelDetalle={{
+                      etiqueta: "Ingresó",
+                      sub: "la suma de las partidas de arriba",
+                    }}
+                    nota="La meta y la diferencia son del conjunto de sus partidas, no de cada una."
+                  />
+                  {!conVentana && <ProyeccionDelMes meses={m.meses} />}
                 </CardContent>
               </Card>
             </>
           )}
 
-          {/* POR DÓNDE ENTRÓ: cada canal de cobro en todo el rango. */}
-          <Card>
-            <CardContent className="pt-5">
-              <p className="mb-3 text-sm font-medium">Por dónde entró</p>
-              {conVentana ? (
-                // Armado desde la SERIE, que es la consulta recortada. El otro endpoint sigue
-                // trayendo los meses enteros y acá pondría un total que no cuadra con la tabla de
-                // arriba. Sin meta ni estado, por lo mismo: no se consultó ninguna.
-                serieQ.isPending ? (
-                  <LoadingState label="Cargando el detalle" />
-                ) : porPartidaEnVentana.length === 0 ? (
-                  <EmptyState
-                    message={`Tus partidas no registran ingreso del ${dias.desde} al ${dias.hasta} de ningún mes del rango.`}
-                  />
-                ) : (
-                  <TableContainer>
-                    <Table>
-                      <THead>
-                        <TR>
-                          <TH>Partida</TH>
-                          <TH className="text-right">Ingresó</TH>
-                          <TH className="text-right">Movs.</TH>
-                        </TR>
-                      </THead>
-                      <TBody>
-                        {porPartidaEnVentana.map((p) => (
-                          <TR key={p.id}>
-                            <TD className="font-medium">{p.nombre}</TD>
-                            <TD className="text-right tabular-nums">
-                              {formatMoneda(p.total, "CRC")}
-                            </TD>
-                            <TD className="text-right tabular-nums text-content-muted">{p.movs}</TD>
-                          </TR>
-                        ))}
-                      </TBody>
-                    </Table>
-                  </TableContainer>
-                )
-              ) : mi.lineas.length === 0 ? (
-                <EmptyState message="Tus partidas no registran ingreso en este período." />
-              ) : (
-                <TableContainer>
-                  <Table>
-                    <THead>
-                      <TR>
-                        <TH>Partida</TH>
-                        <TH className="text-right">Meta</TH>
-                        <TH className="text-right">Ingresó</TH>
-                        <TH className="text-right">Movs.</TH>
-                        <TH>Estado</TH>
-                      </TR>
-                    </THead>
-                    <TBody>
-                      {mi.lineas.map((f) => (
-                        <FilaPartida
-                          key={f.clasificacion_id}
-                          f={f}
-                          abierta={abierta === f.clasificacion_id}
-                          onAlternar={() =>
-                            setAbierta(abierta === f.clasificacion_id ? "" : f.clasificacion_id)
-                          }
-                          cargando={serieQ.isPending}
-                          serie={
-                            serieQ.data?.partidas.find(
-                              (p) => p.clasificacion_id === f.clasificacion_id,
-                            )?.serie ?? []
-                          }
-                        />
-                      ))}
-                    </TBody>
-                  </Table>
-                </TableContainer>
-              )}
-              {!conVentana && mi.lineas.length > 1 && (
-                <p className="mt-3 text-right text-sm">
-                  <span className="text-content-muted">Total de tus partidas: </span>
-                  <b className="tabular-nums">{formatMoneda(mi.real_total, "CRC")}</b>
-                </p>
-              )}
-            </CardContent>
-          </Card>
         </>
       )}
     </div>

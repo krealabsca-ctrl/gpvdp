@@ -36,7 +36,7 @@ var (
 	ErrSeguridadInvalida = errors.New("correo: la seguridad tiene que ser NINGUNO, STARTTLS o TLS")
 	// ErrHostNoPermitido: en producción no se deja apuntar el envío a la red interna del servidor.
 	// Ver service.validarHost.
-	ErrHostNoPermitido = errors.New("correo: ese servidor apunta a la red interna del servidor; poné el host público de tu proveedor de correo")
+	ErrHostNoPermitido = errors.New("correo: ese servidor apunta a la red interna del servidor; ponga el host público de su proveedor de correo")
 	// ErrPasswordRequerida: hay usuario y no hay contraseña (ni guardada ni nueva). Con usuario y
 	// sin contraseña el envío intenta AUTH PLAIN con la contraseña vacía, el servidor rechaza, el
 	// correo no sale y nadie entiende por qué. Lo ataja también un CHECK de la base.
@@ -51,9 +51,9 @@ var (
 	ErrPasswordRequeridaPorCambio = errors.New("correo: cambió el servidor; hay que escribir de nuevo la contraseña del buzón")
 	// ErrSinCorreoDePrueba: el usuario autenticado no tiene correo, así que la prueba no tiene a
 	// dónde ir. La prueba SIEMPRE va al correo de quien la pide — ver Service.Probar.
-	ErrSinCorreoDePrueba = errors.New("correo: tu usuario no tiene correo registrado, así que no hay a dónde mandar la prueba")
+	ErrSinCorreoDePrueba = errors.New("correo: su usuario no tiene correo registrado, así que no hay a dónde mandar la prueba")
 	// ErrPruebaMuySeguida: freno simple para que el endpoint no sirva de generador de tráfico.
-	ErrPruebaMuySeguida = errors.New("correo: esperá unos segundos antes de volver a probar")
+	ErrPruebaMuySeguida = errors.New("correo: espere unos segundos antes de volver a probar")
 )
 
 // EsperaEntrePruebas es el freno del endpoint de prueba, por empresa.

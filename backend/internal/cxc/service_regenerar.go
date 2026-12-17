@@ -7,7 +7,7 @@ import (
 )
 
 // ErrConfirmacionNoCoincide: se pidió rehacer sin confirmar el número exacto del plan.
-var ErrConfirmacionNoCoincide = errors.New("cxc: confirmá la cantidad exacta de cargos que dice el plan")
+var ErrConfirmacionNoCoincide = errors.New("cxc: confirme la cantidad exacta de cargos que dice el plan")
 
 // RegeneracionPlan es lo que se va a hacer, ANTES de hacerlo.
 type RegeneracionPlan struct {

@@ -42,7 +42,7 @@ export function RatiosPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Ciclo de efectivo"
-        description="Cuántos días tardás en cobrar, cuántos en pagar, y cuántos financiás vos."
+        description="Cuántos días tarda en cobrar, cuántos en pagar, y cuántos financia usted."
         actions={
           <Select
             label="Ventana"
@@ -78,14 +78,14 @@ export function RatiosPage() {
           <div className="grid gap-4 md:grid-cols-3">
             <TarjetaRatio
               titulo="DSO · días para cobrar"
-              explica="Lo que te falta cobrar, medido en días de facturación real."
+              explica="Lo que le falta cobrar, medido en días de facturación real."
               etiquetaCartera="Cartera por cobrar"
               r={c.dso}
               malo="alto"
             />
             <TarjetaRatio
               titulo="DPO · días para pagar"
-              explica="Lo que te falta pagar, medido en días de compras reales."
+              explica="Lo que le falta pagar, medido en días de compras reales."
               etiquetaCartera="Cartera por pagar"
               r={c.dpo}
               malo="bajo"
@@ -150,7 +150,7 @@ function alertaDe(malo: "alto" | "bajo", dias: number): { clase: string; texto: 
   if (dias < 15) {
     return {
       clase: "text-pendiente",
-      texto: "Pagás casi al contado: estás financiando la operación pudiendo no hacerlo.",
+      texto: "Pagás casi al contado: está financiando la operación pudiendo no hacerlo.",
     };
   }
   if (dias > 120) {
@@ -289,11 +289,11 @@ function TarjetaCiclo({
             {ciclo} <span className="text-base font-normal text-content-muted">días</span>
           </p>
           {/* EL SIGNO ES LA LECTURA, y sin traducirlo no significa nada para quien no lo usa a
-              diario: positivo = ponés vos la plata; negativo = la ponen tus proveedores. */}
+              diario: positivo = pone usted la plata; negativo = la ponen sus proveedores. */}
           <p className="text-xs text-content-muted">
             {n > 0
               ? "Financiás la operación con plata propia durante ese tiempo."
-              : "Tus proveedores financian la operación: cobrás antes de pagar."}
+              : "Sus proveedores financian la operación: cobra antes de pagar."}
           </p>
         </div>
         <p className="border-t border-border pt-3 text-xs text-content-muted">

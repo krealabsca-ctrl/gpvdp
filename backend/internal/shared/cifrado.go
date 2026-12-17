@@ -90,7 +90,7 @@ var (
 	// palabra pegada cuatro veces). El largo solo no dice nada: SHA-256 es de una pasada y barato
 	// de atacar por fuerza bruta contra un respaldo robado si la clave es adivinable. La clave la
 	// genera el instalador al azar; esto ataja al operador que la escribe a mano.
-	ErrClaveDebil = errors.New("shared: CIFRADO_SECRET se repite demasiado; usá el valor al azar que genera el instalador, no una frase")
+	ErrClaveDebil = errors.New("shared: CIFRADO_SECRET se repite demasiado; use el valor al azar que genera el instalador, no una frase")
 	// ErrContextoVacio: se intentó cifrar sin atar el secreto a nada. Ver Cifrar.
 	ErrContextoVacio = errors.New("shared: hay que cifrar atando el secreto a su contexto (al menos la empresa)")
 	// ErrFormato: lo guardado no tiene la marca de versión.

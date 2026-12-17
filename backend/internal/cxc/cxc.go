@@ -13,8 +13,8 @@ import (
 var (
 	ErrContratoNoEncontrado = errors.New("cxc: contrato no encontrado")
 	ErrSinDesde             = errors.New("cxc: hay que indicar desde cuándo generar cargos")
-	ErrRangoDemasiadoAmplio = errors.New("cxc: el rango pedido genera demasiados cargos; acotalo o confirmá el total")
-	ErrSinPermisoSedes      = errors.New("cxc: no tenés permiso para ver la cartera de todas las sedes")
+	ErrRangoDemasiadoAmplio = errors.New("cxc: el rango pedido genera demasiados cargos; acotalo o confirme el total")
+	ErrSinPermisoSedes      = errors.New("cxc: no tiene permiso para ver la cartera de todas las sedes")
 )
 
 // permisoTodasSedes: quien lo tiene ve la cartera completa; sin él, el operador solo ve
@@ -72,6 +72,13 @@ type Contrato struct {
 	MorosidadOrigen    string  `json:"morosidad_origen"`
 	DiasVencidosOrigen *int    `json:"dias_vencidos_origen"`
 	SaldoOrigen        *string `json:"saldo_origen"`
+	// Quién cobra este contrato según el archivo (mig 0131). Nombre escrito a mano, no un
+	// usuario del ERP: sirve para ver y agrupar la cartera, no para dar permisos.
+	GestorOrigen string `json:"gestor_origen"`
+	// A quién le toca cobrarlo (mig 0132). GestorID vacío = sin asignar, que es la lista de
+	// trabajo del supervisor.
+	GestorID string `json:"gestor_id"`
+	Gestor   string `json:"gestor"`
 }
 
 // Cargo es la partida abierta: el período de un contrato con su vencimiento y su saldo.
@@ -108,6 +115,10 @@ type FiltrosContratos struct {
 	Orden      string
 	Page       int
 	PageSize   int
+	// GestorID: la cartera de una persona. SinGestor: la lista de trabajo del supervisor, los
+	// que todavía no tienen dueño. Son excluyentes; si vienen los dos, manda SinGestor.
+	GestorID  string
+	SinGestor bool
 	// SedeIDs lo inyecta el servicio según el permiso: nil = ve todo; no-nil = solo esas.
 	SedeIDs []string
 }

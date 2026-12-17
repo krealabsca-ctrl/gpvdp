@@ -97,7 +97,7 @@ func (s *Service) ConfirmarCobros(ctx context.Context, empresaID, importacionID 
 		// verdad. Lo único que no puede entrar es lo que la base no puede guardar.
 		if f.FechaPago == "" {
 			fallas = append(fallas, fmt.Sprintf(
-				"línea %d (consecutivo %s): sin fecha de pago legible — revisá esa columna en el archivo",
+				"línea %d (consecutivo %s): sin fecha de pago legible — revise esa columna en el archivo",
 				f.Linea, f.Consecutivo))
 			continue
 		}

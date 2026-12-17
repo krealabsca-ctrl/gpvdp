@@ -83,7 +83,7 @@ function Resumen({ d }: { d: DashboardRRHH }) {
       {sinCorrida && (
         <Card>
           <CardContent className="py-4 text-sm text-content-muted">
-            Todavía no hay corridas de {nombreMes(d.mes)} {d.anio}. Abrí la corrida del mes en{" "}
+            Todavía no hay corridas de {nombreMes(d.mes)} {d.anio}. Abra la corrida del mes en{" "}
             <Link to="/rrhh/corridas" className="font-medium text-accent underline">
               Corridas
             </Link>{" "}

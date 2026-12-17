@@ -46,9 +46,9 @@ export function ChangePasswordPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface p-4">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-surface-raised p-6 shadow-card">
-        <h1 className="text-lg font-semibold text-content">Cambiá tu contraseña</h1>
+        <h1 className="text-lg font-semibold text-content">Cambie su contraseña</h1>
         <p className="mt-1 text-sm text-content-muted">
-          Estás usando una contraseña temporal. Definí una nueva para continuar.
+          Estás usando una contraseña temporal. Defina una nueva para continuar.
         </p>
         <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-3">
           <Input

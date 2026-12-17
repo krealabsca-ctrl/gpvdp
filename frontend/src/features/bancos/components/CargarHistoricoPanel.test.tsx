@@ -93,7 +93,7 @@ const PLAN: PlanHistorico = {
   errores_truncados: false,
   aplicado: false,
   insertados: 0,
-  aviso: "Revisá las cuentas que no se resolvieron antes de cargar.",
+  aviso: "Revise las cuentas que no se resolvieron antes de cargar.",
 };
 
 const subir = vi.fn();

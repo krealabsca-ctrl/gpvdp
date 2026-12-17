@@ -80,8 +80,8 @@ export function PatronesTab({ periodo }: { periodo?: string }) {
         </p>
         <p className="mt-0.5 text-xs text-content-muted">
           {patrones.length} grupos con {movsAgrupados.toLocaleString("es-CR")} movimientos
-          {patrones.length !== todos.length && ` (de ${todos.length} grupos en total)`}. Elegí el
-          concepto de cada grupo y creá la regla: se aplica de una vez a todo lo que calce y queda para los
+          {patrones.length !== todos.length && ` (de ${todos.length} grupos en total)`}. Elija el
+          concepto de cada grupo y cree la regla: se aplica de una vez a todo lo que calce y queda para los
           movimientos que entren después.
         </p>
       </div>

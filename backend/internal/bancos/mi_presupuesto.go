@@ -158,10 +158,10 @@ func avisoDeMiPresupuesto(mp MiPresupuesto) string {
 	case 0:
 		return ""
 	case 1:
-		return "En una de tus áreas los subpresupuestos por partida reparten MÁS de lo autorizado " +
+		return "En una de sus áreas los subpresupuestos por partida reparten MÁS de lo autorizado " +
 			"al área: el desglose promete plata que el total no tiene."
 	default:
-		return fmt.Sprintf("En %d de tus áreas los subpresupuestos por partida reparten MÁS de lo "+
+		return fmt.Sprintf("En %d de sus áreas los subpresupuestos por partida reparten MÁS de lo "+
 			"autorizado al área: el desglose promete plata que el total no tiene.", sobregiradas)
 	}
 }

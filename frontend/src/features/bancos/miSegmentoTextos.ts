@@ -79,11 +79,11 @@ export function fraseCargadaHasta(carga: CargaDelSegmento): string {
   if (!carga.cargado_hasta) return "";
   const f = formatFecha(carga.cargado_hasta);
   const { conFecha, todasIgual } = parejas(carga);
-  if (todasIgual) return `Tus ${nf.format(conFecha)} cuentas están cargadas hasta el ${f}`;
+  if (todasIgual) return `Sus ${nf.format(conFecha)} cuentas están cargadas hasta el ${f}`;
   if (carga.cargado_hasta_cuenta) {
     return `${nombreCuenta(carga.cargado_hasta_cuenta)} está cargada hasta el ${f}`;
   }
-  return `Tus cuentas están cargadas hasta el ${f}`;
+  return `Sus cuentas están cargadas hasta el ${f}`;
 }
 
 /**
@@ -115,7 +115,7 @@ export function consejoNoExiste(fecha: string, carga: CargaDelSegmento): string 
       : "así que ese día puede no estar importado todavía en esa cuenta";
     return `${fraseCargadaHasta(carga)}, ${cola}: conviene esperar antes de avisar.`;
   }
-  return "Puede que no se haya depositado, o que el monto o la fecha sean otros. Revisá el recibo antes de avisar.";
+  return "Puede que no se haya depositado, o que el monto o la fecha sean otros. Revise el recibo antes de avisar.";
 }
 
 /**
@@ -143,10 +143,10 @@ export function mensajeVacio(p: {
     const cola = todasIgual || !p.carga.cargado_hasta_cuenta
       ? "eso todavía no se importó"
       : "lo de esa cuenta todavía no se importó";
-    return `${fraseCargadaHasta(p.carga)} y pediste desde el ${formatFecha(p.desde)}: ${cola}.`;
+    return `${fraseCargadaHasta(p.carga)} y pidió desde el ${formatFecha(p.desde)}: ${cola}.`;
   }
   return p.hayFiltro
-    ? "Ningún movimiento de tu partida coincide con lo que filtraste. Probá quitando los filtros antes de dar por perdido el movimiento."
-    : `Todavía no entró nada de tu partida en ${p.mesActivo}.`;
+    ? "Ningún movimiento de su partida coincide con lo que filtró. Pruebe quitando los filtros antes de dar por perdido el movimiento."
+    : `Todavía no entró nada de su partida en ${p.mesActivo}.`;
 }
 

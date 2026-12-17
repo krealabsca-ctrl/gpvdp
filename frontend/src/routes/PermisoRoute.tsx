@@ -33,7 +33,7 @@ export function PermisoGate({ children }: { children: ReactNode }) {
       <div className="mx-auto max-w-md py-16 text-center">
         <h1 className="text-lg font-semibold text-content">Sin acceso</h1>
         <p className="mt-2 text-sm text-content-muted">
-          No tenés permiso para ver esta sección en esta empresa. Pedile a un administrador que te
+          No tiene permiso para ver esta sección en esta empresa. Pídale a un administrador que le
           asigne el permiso correspondiente en Configuración → Seguridad.
         </p>
       </div>

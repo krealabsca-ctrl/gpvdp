@@ -188,7 +188,7 @@ func TestClasifExcelNoInventaCuandoNoPuedeSaber(t *testing.T) {
 				filaClasif(2, "BN Valle de Paz Colones", "03/07/2026", "ABC1", "100", "", "Gastos", "Combustible"),
 			},
 			estado:  ClasifExcelSinMovim,
-			enTexto: "importá el estado de cuenta",
+			enTexto: "importe el estado de cuenta",
 		},
 		{
 			nombre: "la partida no existe en el catálogo",
@@ -210,7 +210,7 @@ func TestClasifExcelNoInventaCuandoNoPuedeSaber(t *testing.T) {
 				filaClasif(2, "BN Valle de Paz Colones", "03/07/2026", "ABC1", "100", "", "", "Comisiones"),
 			},
 			estado:  ClasifExcelSinPartida,
-			enTexto: "agregá la columna Concepto",
+			enTexto: "agregue la columna Concepto",
 		},
 		{
 			nombre: "la cuenta del archivo no existe",

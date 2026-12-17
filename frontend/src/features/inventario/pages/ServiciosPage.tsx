@@ -78,7 +78,7 @@ export function ServiciosPage() {
 
   function enviar() {
     if (!sedeID) {
-      toast.error("Elegí la sede donde se prestó el servicio.");
+      toast.error("Elija la sede donde se prestó el servicio.");
       return;
     }
     const consumos = lineas
@@ -89,7 +89,7 @@ export function ServiciosPage() {
           : { articulo_id: l.articuloID, cantidad: Number(l.cantidad) || 0 },
       );
     if (consumos.length === 0) {
-      toast.error("Agregá al menos un artículo consumido.");
+      toast.error("Agregue al menos un artículo consumido.");
       return;
     }
     registrar.mutate(
@@ -283,7 +283,7 @@ function LineaConsumo({
             options={[
               {
                 value: "",
-                label: sedeID === "" ? "elegí la sede primero" : "— elegir unidad —",
+                label: sedeID === "" ? "elija la sede primero" : "— elegir unidad —",
               },
               ...disponibles.map((u) => ({ value: u.numero, label: u.numero })),
             ]}

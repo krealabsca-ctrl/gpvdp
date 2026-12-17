@@ -53,6 +53,8 @@ export function CierreDelCortePanel({ lote }: { lote: LotePago }) {
   });
 
   const cerrado = lote.estado === "CERRADO";
+  // Los dos estados en que el archivo del banco pudo salir. Mismo par que guarda `MacroLote`.
+  const aprobado = lote.estado === "APROBADO" || cerrado;
 
   return (
     <Card>
@@ -83,21 +85,35 @@ export function CierreDelCortePanel({ lote }: { lote: LotePago }) {
             )}
           </div>
         ) : (
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              label="El banco debitó el"
-              type="date"
-              value={fecha}
-              max={hoyISO()}
-              onChange={(e) => setFecha(e.target.value)}
-            />
-            <Button onClick={() => cerrar.mutate()} loading={cerrar.isPending}>
-              Cerrar el corte
-            </Button>
-            <span className="text-sm text-content-muted">
-              Se programó para el {formatFecha(lote.fecha_corte)}.
-            </span>
-          </div>
+          <>
+            {/* CERRAR ES AFIRMAR QUE EL BANCO DEBITÓ (16-dic-2026). Un corte sin aprobar no tiene
+                cómo haber llegado al banco: la macro no se baja hasta que la gerencia lo apruebe
+                (mig 0123). El botón NO se quita —en la base de producción no hay ni una cuenta
+                activa con `cxp.aprobar_lote`, así que esconderlo dejaría cortes sin poder
+                terminarse— pero se dice lo que se está afirmando antes de afirmarlo. */}
+            {!aprobado && (
+              <p className="rounded-lg border border-pendiente/40 bg-pendiente/5 px-3 py-2 text-sm">
+                ⚠ Este corte <b>todavía no está aprobado</b>, así que su archivo no se pudo bajar
+                del sistema. Cerrarlo afirma que el banco ya debitó estas facturas. Si el pago no
+                salió, lo que corresponde es mandarlo a aprobar.
+              </p>
+            )}
+            <div className="flex flex-wrap items-end gap-3">
+              <Input
+                label="El banco debitó el"
+                type="date"
+                value={fecha}
+                max={hoyISO()}
+                onChange={(e) => setFecha(e.target.value)}
+              />
+              <Button onClick={() => cerrar.mutate()} loading={cerrar.isPending}>
+                Cerrar el corte
+              </Button>
+              <span className="text-sm text-content-muted">
+                Se programó para el {formatFecha(lote.fecha_corte)}.
+              </span>
+            </div>
+          </>
         )}
 
         {/* Lo que el banco todavía no debitó, tal como lo devuelve el cierre. */}

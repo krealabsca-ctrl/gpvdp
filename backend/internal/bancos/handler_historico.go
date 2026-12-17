@@ -35,7 +35,7 @@ func (h *Handler) SubirHistorico(c *gin.Context) {
 	// cargar y nadie se enteraría hasta que no cuadre.
 	if fh.Size > maxHistorico {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"el archivo excede 16 MB: partilo por año o por cuenta y subí los pedazos")
+			"el archivo excede 16 MB: partilo por año o por cuenta y suba los pedazos")
 		return
 	}
 	f, err := fh.Open()

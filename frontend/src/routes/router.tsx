@@ -26,6 +26,7 @@ import { DriversPage } from "@/features/ratios/pages/DriversPage";
 import { OutlookPage } from "@/features/bancos/pages/OutlookPage";
 import { AnalisisPage } from "@/features/bancos/pages/AnalisisPage";
 import { ControlPage } from "@/features/bancos/pages/ControlPage";
+import { PresupuestoAdminPage } from "@/features/bancos/pages/PresupuestoAdminPage";
 import { SaldosDiariosPage } from "@/features/bancos/pages/SaldosDiariosPage";
 import { ConciliacionPage } from "@/features/bancos/pages/ConciliacionPage";
 import { AjustesPage } from "@/features/bancos/pages/AjustesPage";
@@ -61,10 +62,12 @@ import { GastoPage } from "@/features/cxp/pages/GastoPage";
 import { FuentesRecepcionPage } from "@/features/cxp/pages/FuentesRecepcionPage";
 import { DashboardCxpPage } from "@/features/cxp/pages/DashboardCxpPage";
 import { ArqueoPage } from "@/features/cxp/pages/ArqueoPage";
+import { RepetidosPage } from "@/features/cxp/pages/RepetidosPage";
 import { ResponsabilidadesPage } from "@/features/cxp/pages/ResponsabilidadesPage";
 import { MisResponsabilidadesPage } from "@/features/cxp/pages/MisResponsabilidadesPage";
 // Módulo CxC (fase 1) — cartera sobre partidas abiertas.
 import { CarteraPage } from "@/features/cxc/pages/CarteraPage";
+import { GestoresPage } from "@/features/cxc/pages/GestoresPage";
 import { ColaPage } from "@/features/cxc/pages/ColaPage";
 import { ParametrosCxcPage } from "@/features/cxc/pages/ParametrosCxcPage";
 import { ContratoCxcPage } from "@/features/cxc/pages/ContratoCxcPage";
@@ -149,6 +152,7 @@ export const router = createBrowserRouter([
           { path: "exportar", element: <ExportarPage /> },
           { path: "analisis", element: <AnalisisPage /> },
           { path: "control", element: <ControlPage /> },
+          { path: "presupuesto/administrar", element: <PresupuestoAdminPage /> },
           { path: "proyecciones", element: <ProyeccionesPage /> },
           { path: "flujo-caja", element: <FlujoCajaPage /> },
           { path: "ratios", element: <RatiosPage /> },
@@ -180,6 +184,7 @@ export const router = createBrowserRouter([
           { path: "cxp/bandeja", element: <BandejaPage /> },
           { path: "cxp/dashboard", element: <DashboardCxpPage /> },
           { path: "cxp/arqueo", element: <ArqueoPage /> },
+          { path: "cxp/repetidos", element: <RepetidosPage /> },
           { path: "cxp/importar", element: <ImportarPage /> },
           { path: "cxp/recepcion", element: <RecepcionPage /> },
           // Responsabilidades mensuales (mig 0082): lo que se ESPERA, no lo que llegó.
@@ -210,6 +215,7 @@ export const router = createBrowserRouter([
           { path: "cxc/preventivo", element: <PreventivoPage /> },
           { path: "cxc/arreglos", element: <ArreglosPage /> },
           { path: "cxc/cartera", element: <CarteraPage /> },
+          { path: "cxc/gestores", element: <GestoresPage /> },
           { path: "cxc/cobros", element: <CobrosPage /> },
           { path: "cxc/asociaciones", element: <AsociacionesPage /> },
           { path: "cxc/importar", element: <ImportarCxcPage /> },

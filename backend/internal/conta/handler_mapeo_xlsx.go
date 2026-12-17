@@ -70,7 +70,7 @@ func (h *Handler) ImportarMapeoXLSX(c *gin.Context) {
 func archivoDelMapeo(c *gin.Context) ([]byte, error) {
 	fh, err := c.FormFile(campoDelMapeo)
 	if err != nil {
-		return nil, errors.New("subí el Excel del mapeo (campo «archivo»)")
+		return nil, errors.New("suba el Excel del mapeo (campo «archivo»)")
 	}
 	if fh.Size > maxMapeoXLSX {
 		return nil, errors.New("el archivo excede 4 MB")

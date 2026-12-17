@@ -9,6 +9,9 @@ package cxp
 import (
 	"errors"
 	"fmt"
+	"strings"
+
+	"github.com/gpvdp/erp/internal/shared"
 )
 
 var (
@@ -108,7 +111,25 @@ type LineaDeAviso struct {
 	Gasto            string `json:"gasto"`
 	FechaEmision     string `json:"fecha_emision"`
 	FechaVencimiento string `json:"fecha_vencimiento"`
-	TotalCRC         string `json:"total_crc"`
+	// Moneda de la factura: CRC o USD.
+	//
+	// ── LOS TRES CAMPOS DE ABAJO VAN EN ESTA MONEDA, NO EN COLONES (16-dic-2026) ─────────────
+	//
+	// Se llaman `…CRC` por herencia —toda la cartera era en colones cuando se escribieron— pero
+	// salen de `d.total` y de `netoAPagarSQL`, que es «lo que de verdad se le transfiere al
+	// proveedor, EN LA MONEDA DE LA FACTURA». La macro ya lo entendía así: baja un archivo por
+	// moneda y manda los dólares en dólares.
+	//
+	// Lo que no lo entendía era el papel. «Lo que se va a pagar» pintaba las tres cifras con ₡
+	// fijo, así que una factura de USD 1.130,00 se leía «₡1 130,00» —quinientas veces menos— y el
+	// cronograma de la misma pantalla, que sí mira la moneda, pedía a renglón seguido el tipo de
+	// cambio «porque este corte tiene pagos en dólares». Esa contradicción adentro de un papel
+	// que la gerencia firma es el defecto; sin este campo, la pantalla no tenía con qué rotular.
+	//
+	// Es el mismo arreglo que el Director Financiero pidió el 16-oct-2026 para la barra del corte
+	// y el encabezado del lote; a esta pantalla no había llegado.
+	Moneda   string `json:"moneda"`
+	TotalCRC string `json:"total_crc"`
 	// AnticiposCRC es lo que se descontó por anticipos ya pagados; NetoCRC es lo que se transfiere.
 	AnticiposCRC string `json:"anticipos_crc"`
 	NetoCRC      string `json:"neto_crc"`
@@ -134,9 +155,40 @@ type AvisoDePago struct {
 	// IBAN es la cuenta a la que se transfirió, para que el proveedor pueda verificarlo.
 	IBAN   string         `json:"iban"`
 	Lineas []LineaDeAviso `json:"lineas"`
-	// TotalCRC es lo que salió del banco en esa transferencia. Se compara contra la suma de los
-	// netos de las líneas: si no cuadra, el aviso estaría mintiendo y eso se detecta al armarlo.
+	// Moneda de la transferencia, tomada de las facturas que cubre. Una transferencia no sale
+	// mitad en colones y mitad en dólares, así que es la de sus líneas. Ver `LineaDeAviso.Moneda`.
+	Moneda string `json:"moneda"`
+	// TotalCRC es lo que salió del banco en esa transferencia, EN `Moneda`. Se compara contra la
+	// suma de los netos de las líneas: si no cuadra, el aviso estaría mintiendo y eso se detecta
+	// al armarlo.
 	TotalCRC string `json:"total_crc"`
+}
+
+// TotalDelCorte es lo que un corte paga en UNA moneda.
+//
+// El corte se totaliza por moneda y no en un solo número porque sumar colones con dólares no da
+// nada: ni el banco los debita juntos —la macro baja un archivo por moneda— ni hay en el corte un
+// tipo de cambio con el que convertirlos. El del cronograma lo escribe tesorería para OTRA cosa
+// (comunicar el flujo), se guarda aparte y puede no ser el de la factura.
+type TotalDelCorte struct {
+	Moneda string `json:"moneda"`
+	Total  string `json:"total"`
+}
+
+// TotalesLegibles arma «₡84 500,00 + USD 120,00» para un papel o un correo.
+//
+// Con una sola moneda —que es el caso de hoy en las tres empresas— se lee exactamente igual que
+// antes. Con dos, el «+» dice que son dos salidas distintas y no una suma: el banco las debita
+// con dos archivos, y escribirlas como un número solo es lo que esto viene a evitar.
+func TotalesLegibles(totales []TotalDelCorte) string {
+	if len(totales) == 0 {
+		return shared.MontoConMoneda("0", "CRC")
+	}
+	partes := make([]string, 0, len(totales))
+	for _, t := range totales {
+		partes = append(partes, shared.MontoConMoneda(t.Total, t.Moneda))
+	}
+	return strings.Join(partes, " + ")
 }
 
 // ReporteLote es «lo que se va a pagar» de un corte: una entrada por TRANSFERENCIA, con el detalle
@@ -154,9 +206,11 @@ type ReporteLote struct {
 	Pagos []AvisoDePago `json:"pagos"`
 	// Facturas es el total de facturas cubiertas; Transferencias, cuántas salen al banco. La
 	// diferencia entre los dos números ES el ahorro del modo agrupado, y por eso se muestran juntos.
-	Facturas       int    `json:"facturas"`
-	Transferencias int    `json:"transferencias"`
-	TotalCRC       string `json:"total_crc"`
+	Facturas       int `json:"facturas"`
+	Transferencias int `json:"transferencias"`
+	// Totales: uno por moneda, colones primero. Reemplaza al `total_crc` de antes, que sumaba
+	// colones con dólares y rotulaba el resultado ₡ — ver `LineaDeAviso.Moneda`.
+	Totales []TotalDelCorte `json:"totales"`
 	// SinIBAN son las transferencias cuyo proveedor no tiene cuenta registrada: el banco las
 	// rechaza. Se cuentan aparte porque es lo único del reporte que hay que arreglar ANTES de subir
 	// el archivo, no después.

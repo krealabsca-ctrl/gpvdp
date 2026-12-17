@@ -243,15 +243,15 @@ func mensajeIBAN(sin []PagoRow) string {
 	}
 	switch {
 	case malos == 0:
-		return "Hay pagos sin cuenta IBAN: el banco rechazaría esas líneas. Cargá el IBAN de estos " +
-			"proveedores y volvé a generar la macro."
+		return "Hay pagos sin cuenta IBAN: el banco rechazaría esas líneas. Cargue el IBAN de estos " +
+			"proveedores y vuelva a generar la macro."
 	case faltan == 0:
 		return fmt.Sprintf("El IBAN de %d proveedor(es) está MAL ESCRITO: la cuenta está cargada "+
 			"pero no tiene la forma de un IBAN de Costa Rica (CR + 20 dígitos), y el banco la "+
-			"rechazaría. Corregilo en la ficha del proveedor y volvé a generar la macro.", malos)
+			"rechazaría. Corregilo en la ficha del proveedor y vuelva a generar la macro.", malos)
 	default:
 		return fmt.Sprintf("%d proveedor(es) sin IBAN y %d con el IBAN mal escrito: el banco "+
-			"rechazaría esas líneas. Revisá el detalle, corregí las fichas y volvé a generar la macro.",
+			"rechazaría esas líneas. Revise el detalle, corrija las fichas y vuelva a generar la macro.",
 			faltan, malos)
 	}
 }

@@ -128,7 +128,7 @@ func avisosDelFlujo(f FlujoSemanal) []string {
 	if f.FuenteSaldo == SaldoSinDatos {
 		av = append(av, fmt.Sprintf(
 			"No hay saldo de partida: ninguna de las %d cuenta(s) tiene un saldo capturado en Tesorería. "+
-				"La curva arranca en cero, así que dice cuánto vas a MOVER, no cuánto vas a TENER. "+
+				"La curva arranca en cero, así que dice cuánto va a MOVER, no cuánto va a TENER. "+
 				"Con capturar el saldo de hoy en Bancos › Tesorería, esta proyección pasa a ser real.",
 			f.CuentasSinSaldo))
 	} else if f.CuentasSinSaldo > 0 {
@@ -194,10 +194,15 @@ func (s *Service) GuardarPolitica(ctx context.Context, empresaID, usuarioID stri
 	if s.audit != nil {
 		// Queda registrado porque la política DECIDE la curva: si mañana el flujo se ve distinto,
 		// la primera pregunta es quién movió el tope y cuándo.
-		moneda, usuario := p.Moneda, usuarioID
+		//
+		// SIN `EntidadID`: la política se identifica por moneda, y «CRC» no es un uuid, que es el
+		// tipo de la columna. Con él, el INSERT fallaba entero y el evento se perdía en silencio
+		// (cero filas de `politica_caja` en la base hasta el 15-dic-2026). La moneda sigue abajo,
+		// en el valor.
+		usuario := usuarioID
 		s.audit.Registrar(ctx, shared.Evento{
 			EmpresaID: &empresaID, UsuarioID: &usuario,
-			Entidad: "politica_caja", EntidadID: &moneda, Accion: "GUARDAR_POLITICA_CAJA",
+			Entidad: "politica_caja", Accion: "GUARDAR_POLITICA_CAJA",
 			ValorNuevo: map[string]any{
 				"moneda": p.Moneda, "modo": p.Modo,
 				"tope_semanal": p.TopeSemanal, "tope_pct": p.TopePct,

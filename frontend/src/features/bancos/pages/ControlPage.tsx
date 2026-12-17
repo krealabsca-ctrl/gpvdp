@@ -62,6 +62,8 @@ import {
   toNumber,
 } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
+import { descargarBlob } from "@/lib/csv";
+import { bancosApi } from "@/api/bancos";
 import { usePeriodoActivo } from "@/app/PeriodoProvider";
 import {
   useAsignarDimensionesPartida,
@@ -69,21 +71,12 @@ import {
   useControl,
   useDepartamentosDeBancos,
   useGuardarPresupuesto,
-  useGuardarPresupuestoEnRango,
   usePartidasDeDimension,
-  usePresupuesto,
   useSedes,
 } from "@/features/bancos/hooks";
 import { PeriodoSelector } from "@/features/bancos/components/PeriodoSelector";
-import {
-  avisoDeGuardado,
-  rangoDelAlcance,
-  type AlcancePresupuesto,
-} from "@/features/bancos/presupuestoAlcance";
-import { AdminDepartamentos } from "@/features/bancos/components/AdminDepartamentos";
 import { PresupuestoIngresoPanel } from "@/features/bancos/components/PresupuestoIngresoPanel";
 import { PoliticaPresupuestoPanel } from "@/features/bancos/components/PoliticaPresupuestoPanel";
-import { AdminGerencias } from "@/features/bancos/components/AdminGerencias";
 import {
   AGRUPAR_POR,
   ETIQUETA_ESTADO,
@@ -168,6 +161,23 @@ export function ControlPage() {
         (estado === "" || f.estado === estado),
     );
   }, [filas, busca, estado, agruparPor]);
+  const [exportando, setExportando] = useState(false);
+  // El archivo se pide con el MISMO rango, la misma agrupación y los mismos dos filtros que
+  // tiene la tabla delante. Un .xlsx que no coincide con la pantalla de la que salió no se
+  // descubre al bajarlo: se descubre en la reunión.
+  async function exportar() {
+    setExportando(true);
+    try {
+      const { blob, filename } = await bancosApi.exportarControlXLSX(
+        desde, hasta, agruparPor, busca, estado,
+      );
+      descargarBlob(filename || `Control presupuestario  a .xlsx`, blob);
+    } catch (e) {
+      toast.error(mensajeError(e));
+    } finally {
+      setExportando(false);
+    }
+  }
   const filtroActivo = busca.trim() !== "" || estado !== "";
   return (
     <div className="flex flex-col gap-6">
@@ -194,17 +204,12 @@ export function ControlPage() {
               ))}
             </div>
             <PeriodoSelector label="Hasta" value={hasta} onChange={setHasta} id="control-hasta" />
+            <Button variant="secondary" onClick={exportar} loading={exportando} disabled={!data}>
+              Exportar
+            </Button>
           </div>
         }
       />
-      {/* LAS DOS MITADES DE LA META, arriba del control de gasto. Es la pregunta de la que
-          cuelga todo lo demás —«¿vamos a cerrar como dijimos?»— y el gasto solo contesta la
-          mitad. Va fuera del `q` del gasto: cada una carga por su cuenta, así que un error en
-          una no deja la otra en blanco. */}
-      {/* EL CRITERIO, antes que los números. Un semáforo sin el criterio al lado es un color
-          que nadie puede discutir: «rojo» no dice si es rojo desde el 90 % o desde el 100 %. */}
-      <PoliticaPresupuestoPanel />
-      <PresupuestoIngresoPanel desde={desde} hasta={hasta} />
       {q.isLoading && <LoadingState label="Cruzando el gasto con el presupuesto…" />}
       {q.isError && <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />}
       {data && (
@@ -217,44 +222,6 @@ export function ControlPage() {
               <p className="mt-0.5 text-sm text-content-muted">{data.aviso}</p>
             </div>
           )}
-          {/* Semáforo de datos: el mismo criterio del análisis de partidas. */}
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                Datos del rango · {etiquetaPeriodo(desde)} a {etiquetaPeriodo(hasta)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              <p className="text-sm text-content-muted">
-                Un mes parcialmente clasificado muestra menos gasto del real, por lo que el consumo
-                del presupuesto aparece menor de lo que es.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {mesesSalud.map((m) => (
-                  <div
-                    key={m.periodo}
-                    className={cn(
-                      "flex min-w-32 flex-col gap-0.5 rounded-lg border px-3 py-2",
-                      m.comparable
-                        ? "border-positivo/40 bg-positivo/5"
-                        : m.movs === 0
-                          ? "border-border bg-surface-muted"
-                          : "border-pendiente/50 bg-pendiente/10",
-                    )}
-                  >
-                    <span className="text-sm font-medium text-content">
-                      {etiquetaPeriodo(m.periodo)}
-                    </span>
-                    <span className="text-xs tabular-nums text-content-muted">
-                      {m.movs === 0
-                        ? "sin movimientos"
-                        : `${m.movs.toLocaleString("es-CR")} movs · ${toNumber(m.pct_clasificado).toFixed(1)} % clasificado`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
           {/*
             Filtros.
             Alineados por ARRIBA (`items-start`) y con todos los labels de UNA línea: alinear por
@@ -316,49 +283,6 @@ export function ControlPage() {
               </div>
             </CardContent>
           </Card>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card>
-              <CardContent className="pt-6">
-                <p className="text-sm text-content-muted">Presupuestado</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-content">
-                  {conPresupuesto === 0 ? "—" : formatMoneda(data.total_presupuesto)}
-                </p>
-                <p className="mt-0.5 text-xs text-content-muted">
-                  {conPresupuesto === 0
-                    ? "Aún no se ha cargado ningún presupuesto"
-                    : `${conPresupuesto} ${etiquetaDimension}(s) con monto definido`}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <p className="text-sm text-content-muted">Gasto del rango</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-content">
-                  {formatMoneda(data.total_gasto)}
-                </p>
-                <p className="mt-0.5 text-xs text-content-muted">
-                  Incluye el gasto con y sin departamento asignado
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <p className="text-sm text-content-muted">Sin asignar</p>
-                <p
-                  className={cn(
-                    "mt-1 text-2xl font-semibold tabular-nums",
-                    toNumber(data.sin_asignar) > 0 ? "text-negativo" : "text-content",
-                  )}
-                >
-                  {formatMoneda(data.sin_asignar)}
-                </p>
-                <p className="mt-0.5 text-xs text-content-muted">
-                  {data.sin_asignar_movs.toLocaleString("es-CR")} movimiento(s) sin departamento
-                  asignado
-                </p>
-              </CardContent>
-            </Card>
-          </div>
           {/* La tabla */}
           <Card>
             <CardHeader>
@@ -366,6 +290,13 @@ export function ControlPage() {
                 {dim.titulo} · gasto contra
                 presupuesto
               </CardTitle>
+              {/* EL CRITERIO, pegado al semáforo que explica. Un color no se puede discutir sin
+                  él —«rojo» no dice si es rojo desde el 90 % o desde el 100 %—, y hasta hoy esa
+                  frase vivía en una caja de 311 px a más de 2.000 px de esta tabla, que es donde
+                  hace falta. Lo que se CAMBIA (los umbrales) sigue abajo, una sola vez. */}
+              <div className="mt-2">
+                <PoliticaPresupuestoPanel compacto />
+              </div>
               {/* El «limpiar» vive acá y no en la barra de filtros: junto al aviso de que hay un
                   filtro puesto, y sin empujar los cuatro campos a una segunda línea. */}
               {filtroActivo && (
@@ -487,13 +418,123 @@ export function ControlPage() {
               onError={(m) => toast.error(m)}
             />
           )}
-          <PanelPresupuesto desde={desde} hasta={hasta} />
-          {/* La configuración del organigrama va al pie: se toca una vez y después casi nunca,
-              mientras que los números de arriba se leen todos los días. */}
-          <AdminGerencias />
-          <AdminDepartamentos />
+          {/* ── LO QUE VA DESPUÉS DE LA TABLA (15-dic-2026) ───────────────────────────────
+              Los totales y el semáforo de datos estaban ANTES, y entre el encabezado y la
+              tabla había 2.312 px: dos pantallas y media de contexto por delante del único
+              bloque al que la gerencia entra. El contexto no se quitó —se puso después, que
+              es donde se consulta: primero el número de cada quien, después el agregado. */}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card>
+              <CardContent className="pt-6">
+                <p className="text-sm text-content-muted">Presupuestado</p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-content">
+                  {conPresupuesto === 0 ? "—" : formatMoneda(data.total_presupuesto)}
+                </p>
+                <p className="mt-0.5 text-xs text-content-muted">
+                  {conPresupuesto === 0
+                    ? "Aún no se ha cargado ningún presupuesto"
+                    : `${conPresupuesto} ${etiquetaDimension}(s) con monto definido`}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-6">
+                <p className="text-sm text-content-muted">Gasto del rango</p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-content">
+                  {formatMoneda(data.total_gasto)}
+                </p>
+                <p className="mt-0.5 text-xs text-content-muted">
+                  Incluye el gasto con y sin departamento asignado
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="pt-6">
+                <p className="text-sm text-content-muted">Sin asignar</p>
+                <p
+                  className={cn(
+                    "mt-1 text-2xl font-semibold tabular-nums",
+                    toNumber(data.sin_asignar) > 0 ? "text-negativo" : "text-content",
+                  )}
+                >
+                  {formatMoneda(data.sin_asignar)}
+                </p>
+                <p className="mt-0.5 text-xs text-content-muted">
+                  {data.sin_asignar_movs.toLocaleString("es-CR")} movimiento(s) sin departamento
+                  asignado
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+          {/* Semáforo de datos: el mismo criterio del análisis de partidas. */}
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                Datos del rango · {etiquetaPeriodo(desde)} a {etiquetaPeriodo(hasta)}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              <p className="text-sm text-content-muted">
+                Un mes parcialmente clasificado muestra menos gasto del real, por lo que el consumo
+                del presupuesto aparece menor de lo que es.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {mesesSalud.map((m) => (
+                  <div
+                    key={m.periodo}
+                    className={cn(
+                      "flex min-w-32 flex-col gap-0.5 rounded-lg border px-3 py-2",
+                      m.comparable
+                        ? "border-positivo/40 bg-positivo/5"
+                        : m.movs === 0
+                          ? "border-border bg-surface-muted"
+                          : "border-pendiente/50 bg-pendiente/10",
+                    )}
+                  >
+                    <span className="text-sm font-medium text-content">
+                      {etiquetaPeriodo(m.periodo)}
+                    </span>
+                    <span className="text-xs tabular-nums text-content-muted">
+                      {m.movs === 0
+                        ? "sin movimientos"
+                        : `${m.movs.toLocaleString("es-CR")} movs · ${toNumber(m.pct_clasificado).toFixed(1)} % clasificado`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         </>
       )}
+      {/* LAS DOS MITADES DE LA META. Es la pregunta de la que cuelga todo lo demás —«¿vamos a
+          cerrar como dijimos?»— y el gasto solo contesta la mitad, así que no se quita de la
+          pantalla; va después de la tabla porque mide la EMPRESA, no el área de quien mira.
+          Fuera del `q` del gasto: cada una carga por su cuenta, así que un error en una no
+          deja la otra en blanco. */}
+      <PresupuestoIngresoPanel desde={desde} hasta={hasta} />
+      {/* EL CRITERIO, completo y editable. La frase que hace falta para leer el semáforo viaja
+          pegada a la tabla, arriba, en una línea; acá queda lo que se CAMBIA —los umbrales de
+          toda la empresa—, que se toca una vez y no tiene por qué ocupar 311 px sobre la
+          cabeza de quien solo viene a mirar cómo va su gasto. */}
+      <PoliticaPresupuestoPanel />
+      {/* ── DÓNDE SE CARGA EL PRESUPUESTO (15-dic-2026) ───────────────────────────────
+          El formulario de carga y la administración de gerencias, departamentos y sedes
+          vivían acá abajo. Medido: ocupaban 2.028 px de los 4.571 px de la pantalla —el
+          44 %—, mientras la tabla de arriba, que es a lo que la gerencia entra, ocupaba 73.
+          Se fueron a su propia pantalla; este enlace queda donde la gente los buscaba. */}
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+          <p className="text-sm text-content-muted">
+            ¿Falta cargar un presupuesto, o atribuir un departamento a su gerencia?
+          </p>
+          <Link
+            to="/presupuesto/administrar"
+            className="rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content"
+          >
+            Cargar presupuesto y áreas
+          </Link>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -1226,214 +1267,5 @@ function AsignarPartida({
         </span>
       )}
     </div>
-  );
-}
-/** El año de hoy, para proponer el que se está presupuestando. */
-function anioDeHoy(): string {
-  return String(new Date().getFullYear());
-}
-/** El panel para cargar el presupuesto: el total del departamento y su desglose. */
-function PanelPresupuesto({ desde, hasta }: { desde: string; hasta: string }) {
-  const toast = useToast();
-  const deptos = useDepartamentosDeBancos();
-  const lineas = usePresupuesto(desde, hasta);
-  const guardar = useGuardarPresupuestoEnRango();
-  const borrar = useBorrarPresupuesto();
-  const [deptoID, setDeptoID] = useState("");
-  const [alcance, setAlcance] = useState<AlcancePresupuesto>("ANIO");
-  const [anio, setAnio] = useState(anioDeHoy);
-  // Los meses NO salen de PeriodoSelector: ese ofrece hasta el mes en curso, porque sirve para
-  // consultar lo cargado. Un presupuesto se declara HACIA ADELANTE, así que acá va la entrada de
-  // mes del navegador, que no tiene tope.
-  const [mesDesde, setMesDesde] = useState(hasta);
-  const [mesHasta, setMesHasta] = useState(hasta);
-  const [monto, setMonto] = useState("");
-  const [soloTotales, setSoloTotales] = useState(false);
-  function enviar() {
-    const rango = rangoDelAlcance(alcance, anio, mesDesde, mesHasta);
-    if (!deptoID || monto.trim() === "" || !rango) {
-      toast.error("Seleccione el departamento y el período, e indique el monto.");
-      return;
-    }
-    guardar.mutate(
-      { departamento_id: deptoID, ...rango, monto: montoParaApi(monto) },
-      {
-        onSuccess: (r) => {
-          toast.success(avisoDeGuardado(r.meses, r.reemplazados));
-          setMonto("");
-        },
-        onError: (err) => toast.error(mensajeError(err)),
-      },
-    );
-  }
-  const todas = lineas.data ?? [];
-  const visibles = soloTotales ? todas.filter((l) => l.clasificacion_id === "") : todas;
-  const cuantosSub = todas.filter((l) => l.clasificacion_id !== "").length;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Presupuesto por departamento</CardTitle>
-        <p className="mt-1 text-xs text-content-muted">
-          Un monto por departamento y por mes. El presupuesto no se descuenta ni se consume: se
-          compara contra el gasto real que sale del banco. El <strong>desglose por partida</strong> se
-          carga desde el detalle de cada departamento, arriba.
-        </p>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end gap-2">
-          <Select
-            label="Departamento"
-            value={deptoID}
-            onChange={(e) => setDeptoID(e.target.value)}
-            options={[
-              { value: "", label: "— elegir —" },
-              ...(deptos.data ?? []).map((d) => ({ value: d.id, label: d.nombre })),
-            ]}
-            className="min-w-48"
-          />
-          <Select
-            label="Aplica a"
-            value={alcance}
-            onChange={(e) => setAlcance(e.target.value as AlcancePresupuesto)}
-            options={[
-              { value: "ANIO", label: "Todo el año" },
-              { value: "RANGO", label: "Un rango de meses" },
-              { value: "MES", label: "Un solo mes" },
-            ]}
-            className="min-w-44"
-          />
-          {alcance === "ANIO" ? (
-            <div className="w-28">
-              <Input
-                label="Año"
-                id="presu-anio"
-                inputMode="numeric"
-                value={anio}
-                onChange={(e) => setAnio(e.target.value)}
-              />
-            </div>
-          ) : (
-            <>
-              <div className="w-44">
-                <Input
-                  label={alcance === "MES" ? "Mes" : "Desde"}
-                  id="presu-desde"
-                  type="month"
-                  value={mesDesde}
-                  onChange={(e) => setMesDesde(e.target.value)}
-                />
-              </div>
-              {alcance === "RANGO" && (
-                <div className="w-44">
-                  <Input
-                    label="Hasta"
-                    id="presu-hasta"
-                    type="month"
-                    value={mesHasta}
-                    onChange={(e) => setMesHasta(e.target.value)}
-                  />
-                </div>
-              )}
-            </>
-          )}
-          <div className="w-40">
-            <Input
-              label="Monto por mes"
-              value={monto}
-              onChange={(e) => setMonto(e.target.value)}
-              inputMode="decimal"
-              placeholder="2 000 000"
-            />
-          </div>
-          <Button onClick={enviar} loading={guardar.isPending}>
-            Guardar
-          </Button>
-        </div>
-        {/* El monto es MENSUAL, no el total del período: decirlo acá evita el error de escribir el
-            presupuesto anual completo en una casilla que lo va a repetir doce veces. */}
-        {alcance !== "MES" && (
-          <p className="-mt-2 text-xs text-content-muted">
-            El monto es <strong>de cada mes</strong>: se escribe igual en todos los meses del
-            período elegido
-            {alcance === "ANIO" && /^\d{4}$/.test(anio) ? ` (enero a diciembre de ${anio})` : ""}.
-            Los meses que ya tuvieran un monto se reemplazan, y el aviso dice cuántos.
-          </p>
-        )}
-        {cuantosSub > 0 && (
-          <label className="flex w-fit items-center gap-2 text-sm text-content-muted">
-            <input
-              type="checkbox"
-              checked={soloTotales}
-              onChange={(e) => setSoloTotales(e.target.checked)}
-              className="h-4 w-4 rounded border-border"
-            />
-            Ver solo los totales por departamento (esconder los {cuantosSub} desglose(s) por partida)
-          </label>
-        )}
-        {visibles.length > 0 && (
-          <TableContainer>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Departamento</TH>
-                  <TH>Partida</TH>
-                  <TH>Mes</TH>
-                  <TH className="text-right">Monto</TH>
-                  <TH className="text-right">Quitar</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {visibles.map((l) => (
-                  <TR
-                    key={`${l.departamento_id}-${l.periodo}-${l.clasificacion_id}`}
-                    className={l.clasificacion_id !== "" ? "bg-surface-muted/50" : ""}
-                  >
-                    <TD className="font-medium text-content">{l.departamento}</TD>
-                    <TD className="text-content-muted">
-                      {l.clasificacion_id === "" ? (
-                        <span className="text-xs uppercase tracking-wide">total del depto.</span>
-                      ) : (
-                        <>
-                          {l.clasificacion}
-                          <span className="block text-xs">{l.concepto}</span>
-                        </>
-                      )}
-                    </TD>
-                    <TD>{etiquetaPeriodo(l.periodo)}</TD>
-                    <TD className="text-right font-medium tabular-nums">{formatMonto(l.monto)}</TD>
-                    <TD className="text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          borrar.mutate(
-                            {
-                              departamento_id: l.departamento_id,
-                              periodo: l.periodo,
-                              clasificacion_id: l.clasificacion_id,
-                            },
-                            {
-                              onSuccess: () => toast.success("Línea quitada."),
-                              onError: (err) => toast.error(mensajeError(err)),
-                            },
-                          )
-                        }
-                      >
-                        Quitar
-                      </Button>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </TableContainer>
-        )}
-        {lineas.data && lineas.data.length === 0 && (
-          <p className="text-sm text-content-muted">
-            Todavía no hay presupuesto cargado para este rango.
-          </p>
-        )}
-      </CardContent>
-    </Card>
   );
 }

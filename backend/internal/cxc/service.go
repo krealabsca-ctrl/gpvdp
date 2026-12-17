@@ -193,9 +193,56 @@ type PlanCargos struct {
 	FueraDelRango int `json:"fuera_del_rango"`
 	// Activos es el total contra el que cierran los tres números de arriba.
 	Activos int `json:"activos"`
+	// SinPiso / CargosSinPiso: de lo que se va a generar, cuánto NO tiene fecha de próximo pago.
+	//
+	// El piso de cada contrato es esa fecha: nada anterior se le cobra, y por eso ampliar el
+	// rango hacia atrás no le inventa deuda. Al que no la trae lo gobierna ÚNICAMENTE el rango
+	// elegido, así que cada mes que se agregue le crea una cuota más sin ninguna evidencia de
+	// que la deba.
+	//
+	// La diferencia entre empresas es total y por eso el número hace falta: en Valle de Paz
+	// 22.142 de 23.144 contratos traen piso y el rango casi no los mueve; en Coopeprofa NINGUNO
+	// de los 12.231 lo trae, de modo que pedir el año en vez del mes pasa de 9.803 cargos a
+	// 99.074 —unos ₡452 millones— sin que el tope salte, porque 99.074 cabe debajo de él.
+	//
+	// No cambia la regla, que está decidida: solo la pone a la vista ANTES del botón.
+	SinPiso       int `json:"sin_piso"`
+	CargosSinPiso int `json:"cargos_sin_piso"`
 	// SobreElTope avisa que el volumen exige confirmación explícita.
 	SobreElTope bool `json:"sobre_el_tope"`
 	Tope        int  `json:"tope"`
+}
+
+// resumirPlan cuenta lo que una corrida haría, sin escribir y sin base: es una función pura
+// sobre los contratos y el rango, igual que `planDe`. Vive aparte para que el conteo —y sobre
+// todo el de los contratos SIN PISO, que es el que avisa de una corrida desbocada— se pueda
+// probar sin levantar un repositorio entero.
+func resumirPlan(contratos []ContratoGenerable, d, h time.Time) PlanCargos {
+	plan := PlanCargos{
+		Desde: d.Format("2006-01-02"), Hasta: h.Format("2006-01-02"),
+		Excluidos: map[string]int{}, Tope: TopeCargosPorCorrida,
+	}
+	plan.Activos = len(contratos)
+	for _, c := range contratos {
+		cargos, motivo := planDe(c, d, h)
+		if motivo != "" {
+			plan.Excluidos[motivo]++
+			plan.ExcluidosTotal++
+			continue
+		}
+		if len(cargos) == 0 {
+			plan.FueraDelRango++
+			continue
+		}
+		plan.Contratos++
+		plan.Cargos += len(cargos)
+		if c.ProximoPago == "" {
+			plan.SinPiso++
+			plan.CargosSinPiso += len(cargos)
+		}
+	}
+	plan.SobreElTope = plan.Cargos > TopeCargosPorCorrida
+	return plan
 }
 
 // PrevisualizarCargos calcula el plan sin escribir. `desde` es OBLIGATORIO: generar desde
@@ -222,27 +269,7 @@ func (s *Service) PrevisualizarCargos(ctx context.Context, empresaID, rol, usuar
 	if err != nil {
 		return PlanCargos{}, err
 	}
-	plan := PlanCargos{
-		Desde: d.Format("2006-01-02"), Hasta: h.Format("2006-01-02"),
-		Excluidos: map[string]int{}, Tope: TopeCargosPorCorrida,
-	}
-	plan.Activos = len(contratos)
-	for _, c := range contratos {
-		cargos, motivo := planDe(c, d, h)
-		if motivo != "" {
-			plan.Excluidos[motivo]++
-			plan.ExcluidosTotal++
-			continue
-		}
-		if len(cargos) == 0 {
-			plan.FueraDelRango++
-			continue
-		}
-		plan.Contratos++
-		plan.Cargos += len(cargos)
-	}
-	plan.SobreElTope = plan.Cargos > TopeCargosPorCorrida
-	return plan, nil
+	return resumirPlan(contratos, d, h), nil
 }
 
 // GenerarCargos escribe los cargos del plan. `confirmarTotal` es el número que el usuario
@@ -328,7 +355,8 @@ func planDe(c ContratoGenerable, desde, hasta time.Time) ([]CargoPlan, string) {
 		return nil, ""
 	}
 	cargos, err := PlanDeCargos(
-		ContratoParaGenerar{Numero: c.Numero, FechaPrimerCobro: primer, DiaPago: c.DiaPago, Cuota: c.Cuota},
+		ContratoParaGenerar{Numero: c.Numero, FechaPrimerCobro: primer, DiaPago: c.DiaPago, Cuota: c.Cuota,
+			PlazoCreditoDias: c.PlazoCreditoDias},
 		ModalidadCiclo{MesesCiclo: c.MesesCiclo, Quincenal: c.Quincenal},
 		desdeContrato, hasta,
 	)

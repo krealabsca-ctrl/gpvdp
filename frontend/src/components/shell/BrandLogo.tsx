@@ -75,11 +75,22 @@ function LogoDeLaEmpresa({ size }: { size: number }) {
     <img
       src={url}
       alt={marca?.empresa ?? ""}
-      width={size}
       height={size}
       // `object-contain` y no `cover`: un logotipo recortado dejaría de ser el logotipo.
-      className="shrink-0 rounded-lg object-contain"
-      style={{ width: size, height: size }}
+      className="shrink-0 rounded-lg object-contain object-left"
+      // ── ALTO FIJO, ANCHO LIBRE (14-dic-2026) ─────────────────────────────────────────────
+      //
+      // Antes la caja era CUADRADA (`width: size, height: size`), y eso suponía que todo
+      // logotipo es un isotipo. Casi ninguno lo es: el logotipo de una empresa normalmente
+      // es apaisado —símbolo más el nombre al lado—, así que `object-contain` lo encogía
+      // hasta caber por su lado largo y en la barra quedaban unos trazos ilegibles de 7 px
+      // de alto. Fue lo que se reportó el 14-dic-2026 mirando la barra de producción.
+      //
+      // Con el alto fijado y el ancho derivado de la proporción, un logotipo apaisado usa el
+      // ancho que necesita y se lee; uno cuadrado se sigue viendo cuadrado, porque el alto
+      // manda igual que antes. El tope de ancho está para que un archivo muy alargado no
+      // empuje las migas de ruta fuera de la barra.
+      style={{ height: size, width: "auto", maxWidth: size * 6 }}
     />
   );
 }

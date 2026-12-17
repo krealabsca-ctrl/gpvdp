@@ -349,7 +349,7 @@ func (s *Service) Probar(ctx context.Context, empresaID, usuarioID string) (Prue
 	return Prueba{
 		OK: true, Servidor: cfg.Addr(), Remitente: cfg.Remitente, Origen: origen, EnviadoA: destino,
 		ProbadoEn:   time.Now().Format(time.RFC3339),
-		Descripcion: "se envió un correo de prueba a tu propia dirección",
+		Descripcion: "se envió un correo de prueba a su propia dirección",
 	}, nil
 }
 
@@ -401,10 +401,10 @@ func textoDePrueba(nombre string, cfg shared.SMTP, origen string) (string, strin
 	if nombre != "" {
 		fmt.Fprintf(&b, "Hola %s:\n\n", nombre)
 	}
-	b.WriteString("Si estás leyendo este correo, el servidor de salida quedó bien configurado.\n\n")
+	b.WriteString("Si está leyendo este correo, el servidor de salida quedó bien configurado.\n\n")
 	fmt.Fprintf(&b, "Servidor: %s\n", cfg.Addr())
 	fmt.Fprintf(&b, "Remitente: %s\n", cfg.Remitente)
 	fmt.Fprintf(&b, "Origen de la configuración: %s\n", origen)
-	b.WriteString("\nEste mensaje lo generó el sistema a pedido tuyo. No hace falta responderlo.\n")
+	b.WriteString("\nEste mensaje lo generó el sistema a pedido suyo. No hace falta responderlo.\n")
 	return asunto, b.String()
 }

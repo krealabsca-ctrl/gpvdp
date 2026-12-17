@@ -30,7 +30,7 @@ var (
 	// una señal de que quien lo pidió está mirando otra factura.
 	ErrNoEstaBloqueada = errors.New("cxp: la factura no está bloqueada para pago")
 	// ErrMotivoLiberacionRequerido: sin motivo no se libera. Ver arriba.
-	ErrMotivoLiberacionRequerido = errors.New("cxp: decí por qué esta factura sí se paga por banco")
+	ErrMotivoLiberacionRequerido = errors.New("cxp: diga por qué esta factura sí se paga por banco")
 )
 
 // motivoLiberacionMinimo es el largo mínimo del motivo.

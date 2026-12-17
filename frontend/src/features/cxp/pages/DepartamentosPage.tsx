@@ -182,7 +182,7 @@ export function DepartamentosPage() {
           onRetry={() => departamentosQuery.refetch()}
         />
       ) : departamentos.length === 0 ? (
-        <EmptyState message="No hay departamentos. Creá el primero." />
+        <EmptyState message="No hay departamentos. Cree el primero." />
       ) : (
         <TableContainer>
           <Table>
@@ -330,7 +330,7 @@ function ValidadoresDialog({ departamento, onCerrar }: { departamento: Departame
                 value={usuarioId}
                 onChange={(e) => setUsuarioId(e.target.value)}
                 options={[
-                  { value: "", label: disponibles.length ? "Seleccioná un usuario…" : "Sin usuarios disponibles" },
+                  { value: "", label: disponibles.length ? "Seleccione un usuario…" : "Sin usuarios disponibles" },
                   ...disponibles.map((u) => ({ value: u.id, label: `${u.nombre} (${u.email})` })),
                 ]}
               />

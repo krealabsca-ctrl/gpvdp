@@ -93,10 +93,10 @@ export function CargarHistoricoPanel() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="max-w-prose text-sm text-content-muted">
-          Subí un Excel con <strong className="text-content">varias cuentas y varios meses</strong> y
+          Suba un Excel con <strong className="text-content">varias cuentas y varios meses</strong> y
           esto <strong className="text-content">crea los movimientos</strong> con la partida que ya
           trae el archivo. Es para meter los años que no están en el sistema, sin ir banco por banco.{" "}
-          El archivo que exporta Bancos sirve tal cual; si es tuyo, necesita Fecha, Documento (o
+          El archivo que exporta Bancos sirve tal cual; si es suyo, necesita Fecha, Documento (o
           Consecutivo), Débito, Crédito y la Cuenta, y opcionalmente Concepto y Clasificación.
         </p>
         <p className="max-w-prose text-xs text-content-muted">
@@ -238,7 +238,7 @@ export function CargarHistoricoPanel() {
                   ))}
                 </ul>
                 <p className="mt-1 text-content-muted">
-                  Creá esas cuentas en el catálogo y volvé a subir el archivo: lo que ya entró no se
+                  Cree esas cuentas en el catálogo y vuelva a subir el archivo: lo que ya entró no se
                   duplica.
                 </p>
               </div>

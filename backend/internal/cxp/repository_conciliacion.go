@@ -66,6 +66,23 @@ func (r *pgRepository) NetoAPagar(ctx context.Context, empresaID, docID string) 
 	return neto, nil
 }
 
+// condSinCorteEnBorradorSQL deja fuera del archivo del banco lo que está en un corte todavía sin
+// aprobar (16-dic-2026).
+//
+// ── POR QUÉ NO ALCANZABA CON LA GUARDA DE `MacroLote` ───────────────────────────────────────
+//
+// La mig 0123 puso la llave en un solo lugar: `MacroLote` (`/cxp/lotes/:id/macro`) se niega si el
+// corte no está aprobado. Pero el archivo del banco sale por TRES puertas, y las otras dos —el
+// archivo por fecha y el archivo por lista de ids— arman las mismas líneas sin mirar el corte.
+// Hoy ninguna pantalla las llama, así que la llave no se notaba abierta; eso no las cierra.
+//
+// La condición es estrecha a propósito: solo descarta la factura que YA ESTÁ en un corte que
+// nadie aprobó. La que no tiene corte sigue pasando, que es justo para lo que existen esas dos
+// puertas (el archivo suelto, antes de que haya corte).
+const condSinCorteEnBorradorSQL = `
+		  AND NOT EXISTS (SELECT 1 FROM lote_pago l
+		                   WHERE l.id = d.lote_id AND l.estado NOT IN ('APROBADO', 'CERRADO'))`
+
 // DocumentosParaPago devuelve los documentos PROGRAMADOS listos para el archivo de pago.
 // fecha "" = todos los programados; con fecha, solo los con pago programado hasta esa fecha.
 func (r *pgRepository) DocumentosParaPago(ctx context.Context, empresaID, fecha string) ([]PagoRow, error) {
@@ -78,7 +95,7 @@ func (r *pgRepository) DocumentosParaPago(ctx context.Context, empresaID, fecha 
 		-- Defensa en profundidad: aunque Programar ya lo impide, el archivo que va al banco no incluye
 		-- lo bloqueado. Es la última puerta antes de que salga plata.
 		WHERE d.empresa_id = $1::uuid AND d.estado = 'PROGRAMADO'
-		  AND NOT d.bloqueado_para_pago
+		  AND NOT d.bloqueado_para_pago` + condSinCorteEnBorradorSQL + `
 		  AND (NULLIF($2, '')::date IS NULL OR d.fecha_pago_programada <= NULLIF($2, '')::date)
 		ORDER BY p.nombre`
 	rows, err := r.pool.Query(ctx, q, empresaID, fecha)
@@ -113,7 +130,8 @@ func (r *pgRepository) DocumentosParaPagoPorIDs(ctx context.Context, empresaID s
 		-- Defensa en profundidad: aunque Programar ya lo impide, el archivo que va al banco no incluye
 		-- lo bloqueado. Es la última puerta antes de que salga plata.
 		WHERE d.empresa_id = $1::uuid AND d.estado = 'PROGRAMADO'
-		  AND NOT d.bloqueado_para_pago AND d.id = ANY($2::uuid[])
+		  AND NOT d.bloqueado_para_pago` + condSinCorteEnBorradorSQL + `
+		  AND d.id = ANY($2::uuid[])
 		ORDER BY p.nombre`
 	rows, err := r.pool.Query(ctx, q, empresaID, ids)
 	if err != nil {

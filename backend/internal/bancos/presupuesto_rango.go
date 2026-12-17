@@ -40,7 +40,7 @@ var (
 		"bancos: el rango tiene que ser AAAA-MM y «desde» no puede ser posterior a «hasta»")
 	// ErrRangoDePresupuestoLargo: más meses de los que cabe declarar de una vez.
 	ErrRangoDePresupuestoLargo = errors.New(
-		"bancos: no se pueden declarar más de 36 meses de una vez: partí la carga por año")
+		"bancos: no se pueden declarar más de 36 meses de una vez: parta la carga por año")
 )
 
 // ResumenPresupuestoGuardado cuenta qué hizo la operación.
@@ -75,7 +75,7 @@ func MesesDelPresupuesto(desde, hasta string) ([]string, error) {
 	// cuenta sin construir nada y además evita armar una lista de 888 para tirarla.
 	n := MesesDelRango(d, h)
 	if n > maxMesesPresupuesto {
-		return nil, fmt.Errorf("%w (pediste %d)", ErrRangoDePresupuestoLargo, n)
+		return nil, fmt.Errorf("%w (pidió %d)", ErrRangoDePresupuestoLargo, n)
 	}
 	meses := MesesEntreInclusive(desde, hasta)
 	if len(meses) == 0 {

@@ -60,12 +60,12 @@ func (h *Handler) EnlazarReemision(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"indicá cuál movimiento se reemplaza y por qué")
+			"indique cuál movimiento se reemplaza y por qué")
 		return
 	}
 	if req.ReemplazaA == "" {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"indicá cuál movimiento sale de los libros")
+			"indique cuál movimiento sale de los libros")
 		return
 	}
 	err := h.svc.EnlazarReemision(c.Request.Context(), claims.EmpresaID, c.Param("id"),

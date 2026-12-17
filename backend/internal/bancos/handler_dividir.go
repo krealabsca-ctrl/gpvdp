@@ -31,7 +31,7 @@ func (h *Handler) DividirMovimiento(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"decí cuánto separar y a qué clasificación va")
+			"diga cuánto separar y a qué clasificación va")
 		return
 	}
 	monto, err := decimal.NewFromString(req.Monto)

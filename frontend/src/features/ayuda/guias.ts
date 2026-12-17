@@ -14,13 +14,13 @@ export const GUIAS: Guia[] = [
   {
     id: "orientacion",
     titulo: "Cómo está organizado el sistema",
-    resumen: "Los módulos, la empresa activa y por qué no ves todo.",
+    resumen: "Los módulos, la empresa activa y por qué no ve todo.",
     rutas: [],
     bloques: [
       {
         tipo: "texto",
         texto:
-          "A la izquierda está la barra de módulos. Solo se ven los módulos que tu rol alcanza: si no ves Recursos Humanos, no es que esté escondida, es que tu usuario no la abre.",
+          "A la izquierda está la barra de módulos. Solo se ven los módulos que su rol alcanza: si no ve Recursos Humanos, no es que esté escondida, es que su usuario no la abre.",
       },
       {
         tipo: "tabla",
@@ -39,7 +39,7 @@ export const GUIAS: Guia[] = [
       {
         tipo: "aviso",
         texto:
-          "Arriba a la derecha está la empresa activa. Todo lo que ves es de esa empresa y nada más: cambiarla cambia absolutamente todo lo de la pantalla.",
+          "Arriba a la derecha está la empresa activa. Todo lo que ve es de esa empresa y nada más: cambiarla cambia absolutamente todo lo de la pantalla.",
       },
     ],
   },
@@ -58,13 +58,13 @@ export const GUIAS: Guia[] = [
             titulo: "Cargar los estados de cuenta",
             donde: "Bancos › Importador",
             texto:
-              "Un archivo por cuenta. Puede traer varios meses: no hay que subir mes por mes. Subir dos archivos que se solapan es seguro —el sistema reconoce lo que ya cargó y descarta lo repetido—, así que ante la duda, volvé a subir.",
+              "Un archivo por cuenta. Puede traer varios meses: no hay que subir mes por mes. Subir dos archivos que se solapan es seguro —el sistema reconoce lo que ya cargó y descarta lo repetido—, así que ante la duda, vuelva a subir.",
           },
           {
             titulo: "Clasificar lo que entró",
             donde: "Bancos › Clasificar",
             texto:
-              "Cada movimiento necesita su concepto y su partida. El motor propone lo que puede a partir de lo que ya clasificaste antes; vos confirmás o corregís. Clasificá una vez bien y la próxima ya viene propuesto.",
+              "Cada movimiento necesita su concepto y su partida. El motor propone lo que puede a partir de lo que ya clasificó antes; usted confirma o corrige. Clasifique una vez bien y la próxima ya viene propuesto.",
           },
           {
             titulo: "Revisar que el banco cuadre",
@@ -135,11 +135,11 @@ export const GUIAS: Guia[] = [
         filas: [
           [
             "La factura dice «contado» pero el convenio es a crédito",
-            "Liberarla: queda registrado quién y por qué. Si ese proveedor siempre lo hace, marcalo una vez en su ficha («A quién le creemos sobre este proveedor») y sus facturas nuevas dejan de trancarse.",
+            "Liberarla: queda registrado quién y por qué. Si ese proveedor siempre lo hace, márquelo una vez en su ficha («A quién le creemos sobre este proveedor») y sus facturas nuevas dejan de trancarse.",
           ],
           [
             "Ya se pagó por caja chica, viáticos o tarjeta",
-            "«Pagada por otro medio». No la anules: anular dice que la factura no existió.",
+            "«Pagada por otro medio». No la anule: anular dice que la factura no existió.",
           ],
           ["El banco rechazó el pago", "Marcarla rebotada y volver a incluirla en un corte nuevo."],
           [
@@ -150,7 +150,7 @@ export const GUIAS: Guia[] = [
             "El proveedor emitió una nota de crédito",
             "Cargarla y aplicarla a la factura, antes de aprobarla.",
           ],
-          ["Le entregaste un anticipo", "Aplicarlo a la factura antes de aprobar: lo que se paga es el neto."],
+          ["Le entregó un anticipo", "Aplicarlo a la factura antes de aprobar: lo que se paga es el neto."],
         ],
       },
       {
@@ -160,7 +160,7 @@ export const GUIAS: Guia[] = [
       },
       {
         tipo: "texto",
-        texto: "Para ver lo que se le debe de verdad a un proveedor, abrí la factura. Si tiene descuentos, aparece la resta completa:",
+        texto: "Para ver lo que se le debe de verdad a un proveedor, abra la factura. Si tiene descuentos, aparece la resta completa:",
       },
       {
         tipo: "formula",
@@ -186,26 +186,26 @@ export const GUIAS: Guia[] = [
       {
         tipo: "texto",
         texto:
-          "Vienen reconocidos seis: BN, BCR, BAC, Davivienda, Promerica y Banco Popular. Si tu banco no está —o cambió cómo exporta—, se configura en Bancos › Formatos de banco.",
+          "Vienen reconocidos seis: BN, BCR, BAC, Davivienda, Promerica y Banco Popular. Si su banco no está —o cambió cómo exporta—, se configura en Bancos › Formatos de banco.",
       },
       {
         tipo: "pasos",
         items: [
           {
-            titulo: "Subí un estado de cuenta de ese banco",
+            titulo: "Suba un estado de cuenta de ese banco",
             texto: "No se importa nada: solo se lee para mostrarte las columnas con su número encima.",
           },
           {
-            titulo: "Marcá cuál es la fila de los títulos",
+            titulo: "Marque cuál es la fila de los títulos",
             texto:
               "El sistema la reconoce solo casi siempre, y con ella completa las cinco columnas. Revisalas igual.",
           },
           {
-            titulo: "Probá con el archivo",
+            titulo: "Pruebe con el archivo",
             texto:
-              "Muestra los movimientos ya leídos. Mirá que lo que ENTRÓ esté en crédito y lo que SALIÓ en débito.",
+              "Muestra los movimientos ya leídos. Vea que lo que ENTRÓ esté en crédito y lo que SALIÓ en débito.",
           },
-          { titulo: "Guardá", texto: "Los próximos archivos de ese banco se reconocen solos." },
+          { titulo: "Guarde", texto: "Los próximos archivos de ese banco se reconocen solos." },
         ],
       },
       {
@@ -226,14 +226,14 @@ export const GUIAS: Guia[] = [
       {
         tipo: "texto",
         texto:
-          "El orden se aplica sobre la lista completa, no sobre lo que ves en pantalla. Si ordenás por proveedor, todas sus facturas quedan juntas aunque estén en otra página.",
+          "El orden se aplica sobre la lista completa, no sobre lo que ve en pantalla. Si ordena por proveedor, todas sus facturas quedan juntas aunque estén en otra página.",
       },
     ],
   },
 
   {
     id: "quien-puede-que",
-    titulo: "Quién puede qué, y qué hacer si no podés entrar",
+    titulo: "Quién puede qué, y qué hacer si no puede entrar",
     resumen: "Roles, permisos por empresa y el freno de los cinco intentos.",
     rutas: ["/usuarios", "/seguridad"],
     bloques: [
@@ -261,7 +261,7 @@ export const GUIAS: Guia[] = [
       {
         tipo: "texto",
         texto:
-          "Si no podés entrar: después de cinco intentos fallidos desde el mismo equipo, el sistema espera quince minutos y te dice cuántos faltan. No es que la cuenta esté bloqueada —desde otro equipo entrás normal—.",
+          "Si no puede entrar: después de cinco intentos fallidos desde el mismo equipo, el sistema espera quince minutos y le dice cuántos faltan. No es que la cuenta esté bloqueada —desde otro equipo entra normal—.",
       },
     ],
   },
@@ -277,7 +277,7 @@ export const GUIAS: Guia[] = [
         items: [
           "El tipo de cambio arranca manual. Se escribe en Bancos › Tipo de cambio. Hay sincronización con el BCCR, pero viene apagada y hay que registrarse para activarla.",
           "Los montos en dólares no se convierten solos. Cuando dos documentos están en monedas distintas, el sistema lo dice y pide que lo resuelva una persona: con qué tipo de cambio convertir es una decisión del negocio.",
-          "Lo revertido no desaparece. Si revertís una carga, los movimientos salen de los libros y dejan de sumar, pero quedan guardados: en Bancos › Clasificar se siguen viendo, marcados. Borrarlos dejaría un hueco que nadie puede explicar después.",
+          "Lo revertido no desaparece. Si revierte una carga, los movimientos salen de los libros y dejan de sumar, pero quedan guardados: en Bancos › Clasificar se siguen viendo, marcados. Borrarlos dejaría un hueco que nadie puede explicar después.",
           "Los respaldos corren solos todos los días a las 2 de la mañana, en el mismo servidor. Eso protege contra un error humano, no contra perder el servidor: hay que bajarlos periódicamente.",
         ],
       },
@@ -299,12 +299,12 @@ export const GUIAS: Guia[] = [
         tipo: "tabla",
         encabezados: ["Pasa esto", "Es"],
         filas: [
-          ["Una pantalla da «error interno»", "Pasá la referencia a quien administra el sistema"],
+          ["Una pantalla da «error interno»", "Pase la referencia a quien administra el sistema"],
           [
             "El archivo del banco se rechaza",
-            "Mirá el mensaje: dice qué encontró. Si el banco cambió cómo exporta, se arregla en Formatos de banco",
+            "Vea el mensaje: dice qué encontró. Si el banco cambió cómo exporta, se arregla en Formatos de banco",
           ],
-          ["Una factura no avanza de fase", "Falta una firma o una validación de área: mirá la columna Firmas"],
+          ["Una factura no avanza de fase", "Falta una firma o una validación de área: vea la columna Firmas"],
           ["Un pago no aparece conciliado", "Arqueo de pagos, que es exactamente la pantalla de eso"],
           ["Alguien no ve un módulo", "Permisos: Configuración › Seguridad"],
         ],

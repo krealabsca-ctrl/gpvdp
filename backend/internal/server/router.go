@@ -193,8 +193,12 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			scoped.PUT("/bancos/usuarios/:id/alcance/areas", P("admin.roles"), bancosH.GuardarAreasDeUsuario)
 			scoped.PUT("/bancos/usuarios/:id/alcance/partidas", P("admin.roles"), bancosH.GuardarPartidasDeUsuario)
 			scoped.GET("/bancos/control", P("bancos.ver_control"), bancosH.ControlPresupuestario)
+			scoped.GET("/bancos/control/export", P("bancos.ver_control"), bancosH.ExportarControl)
 			scoped.GET("/bancos/control/partidas", P("bancos.ver_control"), bancosH.PartidasDeDimension)
 			scoped.GET("/bancos/presupuesto", P("bancos.ver_control"), bancosH.Presupuesto)
+			// Quién tocó el presupuesto (15-dic-2026). La auditoría se grababa desde agosto y
+			// esta es la primera forma de leerla sin entrar a la base.
+			scoped.GET("/bancos/presupuesto/auditoria", P("bancos.ver_control"), bancosH.AuditoriaDePresupuesto)
 			scoped.GET("/bancos/catalogo/sedes/:id/uso", P("bancos.ver"), bancosH.UsoDeSede)
 			scoped.GET("/bancos/catalogo/departamentos/:id/uso", P("bancos.ver"), bancosH.UsoDeDepartamento)
 			scoped.POST("/bancos/catalogo/sedes", P("bancos.catalogo"), bancosH.CrearSede)
@@ -225,9 +229,12 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			scoped.PUT("/bancos/politica-presupuesto", P("bancos.politica_presupuesto"), bancosH.GuardarPoliticaPresupuesto)
 			scoped.PATCH("/bancos/clasificaciones/:id/dimensiones", P("bancos.catalogo"), bancosH.AsignarDimensionesPartida)
 			scoped.PATCH("/bancos/movimientos/:id/dimensiones", P("bancos.clasificar"), bancosH.AsignarDimensionesMovimiento)
-			scoped.PUT("/bancos/presupuesto", P("bancos.ajustes"), bancosH.GuardarPresupuesto)
-			scoped.PUT("/bancos/presupuesto/rango", P("bancos.ajustes"), bancosH.GuardarPresupuestoEnRango)
-			scoped.DELETE("/bancos/presupuesto", P("bancos.ajustes"), bancosH.BorrarPresupuesto)
+			// Escribir el presupuesto: permiso PROPIO desde la mig 0138. Vivía bajo `bancos.ajustes`
+			// —el de la tolerancia de traslado—, cuya etiqueta ni mencionaba el presupuesto: quien
+			// repartía accesos entregaba sin saberlo el poder de reescribir el año de toda la empresa.
+			scoped.PUT("/bancos/presupuesto", P("bancos.cargar_presupuesto"), bancosH.GuardarPresupuesto)
+			scoped.PUT("/bancos/presupuesto/rango", P("bancos.cargar_presupuesto"), bancosH.GuardarPresupuestoEnRango)
+			scoped.DELETE("/bancos/presupuesto", P("bancos.cargar_presupuesto"), bancosH.BorrarPresupuesto)
 			scoped.GET("/bancos/proyecciones", P("bancos.ver_proyecciones"), bancosH.Proyeccion)
 			scoped.POST("/bancos/proyecciones", P("bancos.ver_proyecciones"), bancosH.GuardarEscenario)
 			scoped.GET("/bancos/proyecciones/escenarios", P("bancos.ver_proyecciones"), bancosH.Escenarios)
@@ -373,6 +380,11 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// Lectura (cxp.ver)
 			scoped.GET("/cxp/dashboard", P("cxp.dashboard"), cxpH.Dashboard)
 			scoped.GET("/cxp/bandeja", P("cxp.ver"), cxpH.Bandeja)
+			// Facturas repetidas (mig 0140): ver la lista es `cxp.ver`; anular una es anular, así que
+			// pide el mismo permiso con el que se anula desde el expediente.
+			scoped.GET("/cxp/repetidos", P("cxp.ver"), cxpH.RepetidosHandler)
+			scoped.POST("/cxp/repetidos/anular", P("cxp.revisar"), cxpH.AnularRepetidaHandler)
+			scoped.POST("/cxp/repetidos/revisado", P("cxp.revisar"), cxpH.RevisarRepetidoHandler)
 			scoped.GET("/cxp/catalogo/subclasificaciones", P("cxp.ver"), cxpH.ListarSubclasificaciones)
 			// ── La SEGUNDA PUERTA del catálogo de gasto: la de Contabilidad ──
 			//
@@ -889,8 +901,8 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// una sola decisión —cuánto esperamos que entre y cuánto autorizamos
 			// gastar—, y partirla obligaría a mantener dos listas para un acto.
 			scoped.GET("/bancos/presupuesto-ingreso", P("bancos.ver_control"), bancosH.MetasDeIngreso)
-			scoped.PUT("/bancos/presupuesto-ingreso", P("bancos.ajustes"), bancosH.GuardarMetaIngreso)
-			scoped.DELETE("/bancos/presupuesto-ingreso", P("bancos.ajustes"), bancosH.BorrarMetaIngreso)
+			scoped.PUT("/bancos/presupuesto-ingreso", P("bancos.cargar_presupuesto"), bancosH.GuardarMetaIngreso)
+			scoped.DELETE("/bancos/presupuesto-ingreso", P("bancos.cargar_presupuesto"), bancosH.BorrarMetaIngreso)
 			scoped.GET("/bancos/presupuesto-ingreso/propuesta", P("bancos.ver_control"), bancosH.PropuestaDeMeta)
 			scoped.GET("/bancos/control-ingreso", P("bancos.ver_control"), bancosH.ControlDeIngreso)
 			// El resultado presupuestado cruza las dos mitades: es lo que no se
@@ -985,6 +997,17 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// operador solo ve la cartera que le asignaron, aunque arme la URL a mano.
 			scoped.GET("/cxc/catalogos", P("cxc.ver"), cxcH.Catalogos)
 			scoped.GET("/cxc/contratos", P("cxc.ver"), cxcH.Contratos)
+			// El reparto de la cartera por persona (mig 0132). Ver quién cobra qué va con
+			// «cxc.ver»; MOVER cartera ajena es del supervisor y pide su propio permiso.
+			scoped.GET("/cxc/gestores", P("cxc.ver"), cxcH.Gestores)
+			scoped.POST("/cxc/gestores", P("cxc.asignar_gestor"), cxcH.GuardarGestor)
+			scoped.POST("/cxc/contratos/asignar-gestor", P("cxc.asignar_gestor"), cxcH.AsignarGestor)
+			// «Mi cartera» no necesita permiso aparte: es la de uno mismo, recortada por el
+			// vínculo gestor ⇢ usuario.
+			scoped.GET("/cxc/mi-cartera", P("cxc.ver"), cxcH.MiCartera)
+			// El plazo lo fija quien reparte y mide la cartera, no cualquiera que la vea.
+			scoped.PUT("/cxc/asociaciones/:id/plazo-credito", P("cxc.asignar_gestor"), cxcH.GuardarPlazoCredito)
+			scoped.PUT("/cxc/asociaciones/:id/encargado", P("cxc.asignar_gestor"), cxcH.GuardarEncargado)
 			scoped.GET("/cxc/contratos/:numero", P("cxc.ver"), cxcH.Contrato)
 			// Corregir lo que el archivo del origen trajo incompleto. Va con `cxc.importar` —el
 			// permiso de quien carga la cartera— porque es arreglar lo que la carga dejó a medias,

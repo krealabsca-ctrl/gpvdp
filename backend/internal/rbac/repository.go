@@ -30,7 +30,7 @@ type RolDeOtraEmpresaError struct {
 
 func (e *RolDeOtraEmpresaError) Error() string {
 	return "el rol «" + e.Codigo + "» es a medida de " + e.Empresas +
-		", no de esta empresa. Creá un rol equivalente acá (Configuración › Seguridad) o elegí uno de los roles base"
+		", no de esta empresa. Cree un rol equivalente acá (Configuración › Seguridad) o elija uno de los roles base"
 }
 
 // Repository es el acceso a datos de RBAC.

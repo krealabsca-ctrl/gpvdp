@@ -114,7 +114,7 @@ func (s *Service) CandidatasParaConciliar(ctx context.Context, empresaID, unidad
 	out := CandidatasConciliacion{Filas: filas, Total: total}
 	switch {
 	case total == 0:
-		out.Aviso = "este proveedor no tiene ninguna factura cargada que sirva para esta unidad: cargá la factura electrónica en Cuentas por pagar y volvé acá."
+		out.Aviso = "este proveedor no tiene ninguna factura cargada que sirva para esta unidad: cargue la factura electrónica en Cuentas por pagar y vuelva acá."
 	case total > len(filas):
 		out.Aviso = fmt.Sprintf("hay %d facturas de este proveedor y se muestran las %d más recientes.", total, len(filas))
 	}
@@ -303,7 +303,7 @@ func (s *Service) ConciliarConsignada(ctx context.Context, empresaID, unidadID, 
 		s.log.Error("inventario: la unidad quedó conciliada pero la provisión no se pudo anular",
 			zap.String("unidad_id", unidadID), zap.String("provision_id", u.DocumentoID), zap.Error(err))
 		avisoAnulacion = "la unidad quedó enlazada a la factura real, pero la provisión " +
-			u.DocumentoConsecutivo + " NO se pudo anular: anulala en Cuentas por pagar para no pagarla dos veces"
+			u.DocumentoConsecutivo + " NO se pudo anular: anúlela en Cuentas por pagar para no pagarla dos veces"
 	}
 
 	s.registrar(ctx, shared.Evento{

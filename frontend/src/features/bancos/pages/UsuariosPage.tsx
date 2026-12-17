@@ -124,7 +124,12 @@ export function UsuariosPage() {
     mutationFn: () => rbacApi.aplicarPermisosFaltantes(),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["rbac"] });
-      toast.success(r.agregados > 0 ? `${r.agregados} permiso(s) nuevo(s) aplicado(s) a los roles base.` : "Los roles ya tenían todos los permisos por defecto.");
+      const emp = empresaActiva?.nombre ?? "la empresa";
+      toast.success(
+        r.agregados > 0
+          ? `${r.agregados} permiso(s) nuevo(s) aplicado(s) a los roles base de ${emp}.`
+          : `Los roles de ${emp} ya tenían todos los permisos por defecto.`,
+      );
     },
     onError: (e) => toast.error(mensajeError(e)),
   });
@@ -132,7 +137,7 @@ export function UsuariosPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!form.nombre.trim()) return toast.error("El nombre es obligatorio.");
-    if (!form.rol_codigo) return toast.error("Elegí un rol.");
+    if (!form.rol_codigo) return toast.error("Elija un rol.");
     if (editId) {
       actualizar.mutate();
     } else {
@@ -176,9 +181,9 @@ export function UsuariosPage() {
         <p className="mt-0.5 text-sm text-content-muted">
           Acá se administra el acceso a <strong>{empresaActiva?.nombre ?? "esta empresa"}</strong>. El
           acceso a cada empresa <strong>no es un permiso</strong>: es una vinculación aparte, por eso no
-          aparece en la matriz de permisos. Para que alguien entre también a otra empresa, cambiá de
+          aparece en la matriz de permisos. Para que alguien entre también a otra empresa, cambie de
           empresa arriba y dalo de alta ahí con <strong>el mismo correo</strong>: el sistema reconoce
-          que ya existe y solo le agrega el acceso, con el rol que elijas en esa empresa. Recién
+          que ya existe y solo le agrega el acceso, con el rol que elija en esa empresa. Recién
           entonces le aparece el selector de empresas en el encabezado.
         </p>
       </div>
@@ -199,7 +204,7 @@ export function UsuariosPage() {
                 placeholder="persona@valledepazcr.com"
                 disabled={!!editId}
               />
-              <Select label="Rol en esta empresa *" value={form.rol_codigo} onChange={(e) => set("rol_codigo", e.target.value)} placeholder="Elegí un rol" options={rolOptions} />
+              <Select label="Rol en esta empresa *" value={form.rol_codigo} onChange={(e) => set("rol_codigo", e.target.value)} placeholder="Elija un rol" options={rolOptions} />
               {!editId && (
                 <Input
                   label="Contraseña temporal *"
@@ -243,7 +248,7 @@ export function UsuariosPage() {
       ) : usuariosQ.isError ? (
         <ErrorState message={mensajeError(usuariosQ.error)} onRetry={() => usuariosQ.refetch()} />
       ) : usuarios.length === 0 ? (
-        <EmptyState message="No hay usuarios con acceso a esta empresa. Creá el primero." />
+        <EmptyState message="No hay usuarios con acceso a esta empresa. Cree el primero." />
       ) : (
         <TableContainer>
           <Table>

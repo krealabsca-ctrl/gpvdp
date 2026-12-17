@@ -64,7 +64,7 @@ export function RehacerCargos({ desde, hasta }: { desde: string; hasta: string }
     <div className="mt-4 rounded-lg border border-border bg-surface-raised px-3 py-3">
       <p className="text-sm font-medium">¿La cartera cambió después de generar?</p>
       <p className="mt-0.5 text-xs text-content-muted">
-        Generar no corrige los cargos que ya existen. Si volviste a importar la cartera —por
+        Generar no corrige los cargos que ya existen. Si volvió a importar la cartera —por
         ejemplo para que entrara la fecha de próximo pago— hay que rehacerlos con el dato nuevo.
       </p>
 

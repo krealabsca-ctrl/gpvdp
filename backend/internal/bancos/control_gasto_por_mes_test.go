@@ -143,7 +143,7 @@ func TestElMesPicoSeñalaDondeSeConcentroElGasto(t *testing.T) {
 	}
 }
 
-func TestConUnSoloMesNoSeHablaDeMesPico(t *testing.T) {
+func TestConUnSoloMesEnElRangoNoSeHablaDeMesPico(t *testing.T) {
 	_, svc := baseControlGasto(t)
 
 	filas, err := svc.PartidasDeDimension(context.Background(), empresaPrueba,
@@ -151,8 +151,12 @@ func TestConUnSoloMesNoSeHablaDeMesPico(t *testing.T) {
 	if err != nil {
 		t.Fatalf("partidas de la dimensión: %v", err)
 	}
+	if len(filas) == 0 {
+		t.Fatal("no vino ninguna fila: la prueba no estaría comprobando nada")
+	}
 	for _, f := range filas {
-		// «El mes más alto es agosto» cuando solo se pidió agosto no informa nada.
+		// «El mes más alto es agosto» cuando solo se pidió agosto no informa nada: la columna
+		// entera repetiría el mes que ya está en el selector.
 		if f.MesPico != "" {
 			t.Errorf("%s: con un solo mes en el rango se nombró un pico (%q)", f.Clasificacion, f.MesPico)
 		}
@@ -180,5 +184,59 @@ func TestElDesgloseMensualRespetaElRango(t *testing.T) {
 	// Y el total tiene que ser el de los DOS meses, no el de los tres.
 	if gas.Gasto != "1421303.20" {
 		t.Errorf("total de Gas en ago-set = %q, quiere 1421303.20 (sin julio)", gas.Gasto)
+	}
+}
+
+// Una partida que gastó en UN SOLO MES, dentro de un rango largo, SÍ nombra ese mes.
+//
+// Es el caso que se vio en «Mi presupuesto» el 15-dic-2026: pidiendo enero–diciembre, una partida
+// de ₡2,7 M concentrados en agosto mostraba «—» en la columna del mes más alto. El «—» se lee «no
+// se sabe cuándo», y la única forma de averiguarlo era abrir el desglose para encontrar una línea
+// sola que repetía la fila de arriba.
+//
+// La regla vieja (`len(meses) < 2`) no distinguía esto de un rango de un mes, que es otra cosa.
+func TestUnaPartidaDeUnSoloMesSiNombraEseMes(t *testing.T) {
+	repo, svc := baseControlGasto(t)
+	ctx := context.Background()
+
+	// Una tercera partida que solo tiene movimiento en agosto, igual que «Panadería» en vivo.
+	const cgUnico = "3f7e1a52-6b04-4c8d-9e21-7a5d0c3b8f14"
+	if _, err := repo.pool.Exec(ctx, `
+		INSERT INTO clasificacion (id, empresa_id, concepto_id, nombre, departamento_id)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, 'Panaderia', $4::uuid)`,
+		cgUnico, empresaPrueba, cgConcept, cgDepto); err != nil {
+		t.Fatalf("sembrar la partida de un mes: %v", err)
+	}
+	if _, err := repo.pool.Exec(ctx, `
+		INSERT INTO movimiento_bancario
+			(empresa_id, cuenta_bancaria_id, fecha, documento, descripcion, debito, credito,
+			 moneda_original, monto_original, monto_crc, concepto_id, clasificacion_id,
+			 estado_clasificacion, natural_key, incluido, es_traslado)
+		VALUES ($1::uuid, $2::uuid, '2026-08-20'::date, 'PAN-1', 'Panadería',
+		        957000.00, 0, 'CRC', 957000.00, 957000.00, $3::uuid, $4::uuid,
+		        'REVISADO', 'cg-pan', true, false)`,
+		empresaPrueba, cuentaBuena, cgConcept, cgUnico); err != nil {
+		t.Fatalf("sembrar el movimiento único: %v", err)
+	}
+
+	filas, err := svc.PartidasDeDimension(ctx, empresaPrueba,
+		"2026-01", "2026-12", AgruparPorDepartamento, cgDepto, VentanaDeDias{})
+	if err != nil {
+		t.Fatalf("partidas de la dimensión: %v", err)
+	}
+	m := porNombre(filas)
+	pan, ok := m["Panaderia"]
+	if !ok {
+		t.Fatalf("no vino Panaderia; vinieron %d filas", len(filas))
+	}
+	if len(pan.Meses) != 1 {
+		t.Fatalf("Panaderia trajo %d meses, se sembró uno solo", len(pan.Meses))
+	}
+	if pan.MesPico != "2026-08" {
+		t.Errorf("el mes de Panaderia salió %q: con un solo mes en un rango de doce, ese mes ES el dato", pan.MesPico)
+	}
+	// Y las de varios meses siguen resolviéndose por monto, no por ser la única.
+	if m["Gas"].MesPico != "2026-07" {
+		t.Errorf("el pico de Gas cambió a %q; gastó más en julio", m["Gas"].MesPico)
 	}
 }

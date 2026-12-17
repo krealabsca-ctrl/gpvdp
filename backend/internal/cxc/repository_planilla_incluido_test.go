@@ -32,7 +32,7 @@ import (
 // `search_path` no pueda caer nunca en las reales.
 var tablasDelEscenario = []string{
 	"banco", "cuenta_bancaria", "clasificacion", "movimiento_bancario",
-	"cxc_asociacion", "cxc_planilla", "cxc_planilla_movimiento",
+	"cxc_asociacion", "cxc_gestor", "cxc_planilla", "cxc_planilla_movimiento",
 	"contrato_cxc", "cargo_cxc", "cobro_cxc",
 }
 
@@ -69,7 +69,7 @@ func nuevoEscenarioIncluido(t *testing.T) escenarioIncluido {
 	defer cancelar()
 	admin, err := pgx.Connect(conexion, dsn)
 	if err != nil {
-		t.Skipf("sin base local (%v): levantá `docker compose up -d db` o poné GPVDP_TEST_DSN", err)
+		t.Skipf("sin base local (%v): levantá `docker compose up -d db` o ponga GPVDP_TEST_DSN", err)
 	}
 
 	esquema := fmt.Sprintf("cxc_incluido_%d", time.Now().UnixNano())

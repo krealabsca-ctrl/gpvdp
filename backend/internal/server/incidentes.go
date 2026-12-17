@@ -141,7 +141,7 @@ func manejarPanico(c *gin.Context, log *zap.Logger, reg RegistroDeIncidentes, r 
 		return
 	}
 	httpx.Abort(c, http.StatusInternalServerError, httpx.CodeErrorInterno,
-		"Error interno del sistema. Pasá esta referencia a soporte para encontrar la causa exacta: "+ref)
+		"Error interno del sistema. Pase esta referencia a soporte para encontrar la causa exacta: "+ref)
 }
 
 // registrar completa los datos del token y escribe. El token puede no existir —un 500 en el login

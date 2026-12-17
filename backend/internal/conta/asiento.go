@@ -102,7 +102,7 @@ var (
 	// ErrAsientoSinLineas: un asiento necesita al menos dos líneas.
 	ErrAsientoSinLineas = errors.New("conta: el asiento necesita al menos una línea al debe y otra al haber")
 	// ErrGlosaRequerida: sin glosa el asiento existe pero no se puede explicar.
-	ErrGlosaRequerida = errors.New("conta: escribí la glosa: es lo que alguien va a leer en el diario dentro de seis meses")
+	ErrGlosaRequerida = errors.New("conta: escriba la glosa: es lo que alguien va a leer en el diario dentro de seis meses")
 	// ErrFechaAsientoRequerida: la fecha decide en qué período cae.
 	ErrFechaAsientoRequerida = errors.New("conta: el asiento necesita fecha")
 	// ErrLineaSinMonto: una línea sin monto no dice nada.
@@ -114,7 +114,7 @@ var (
 	// ErrAsientoYaAnulado: anular dos veces no es anular más.
 	ErrAsientoYaAnulado = errors.New("conta: ese asiento ya está anulado")
 	// ErrMotivoAnulacionRequerido: anular es una decisión y queda escrita.
-	ErrMotivoAnulacionRequerido = errors.New("conta: decí por qué se anula este asiento")
+	ErrMotivoAnulacionRequerido = errors.New("conta: diga por qué se anula este asiento")
 	// ErrCuentaBancariaNoMapeada: falta la contrapartida del banco.
 	ErrCuentaBancariaNoMapeada = errors.New("conta: esa cuenta bancaria todavía no tiene cuenta contable")
 	// ErrFechaInvalida: una fecha que Postgres no entiende revienta la consulta y sale como 500.

@@ -154,7 +154,7 @@ export function AprobacionDelCortePanel({ lote }: { lote: LotePago }) {
           <p className="rounded-md border border-pendiente/40 bg-pendiente/5 p-3 text-sm">
             El archivo del banco no se puede bajar hasta que la gerencia apruebe este corte.
             {estado === "ABIERTO" &&
-              " Todavía no se le mandó: mientras tanto podés agregarle o sacarle facturas y cambiarle la fecha."}
+              " Todavía no se le mandó: mientras tanto puede agregarle o sacarle facturas y cambiarle la fecha."}
           </p>
         )}
 
@@ -204,7 +204,7 @@ export function AprobacionDelCortePanel({ lote }: { lote: LotePago }) {
             </Button>
             {motivoCorto && motivo.length > 0 && (
               <p className="w-full text-xs text-pendiente">
-                Escribí un poco más: quien lo rehaga tiene que saber qué arreglar, o lo manda igual
+                Escriba un poco más: quien lo rehaga tiene que saber qué arreglar, o lo manda igual
                 otra vez.
               </p>
             )}

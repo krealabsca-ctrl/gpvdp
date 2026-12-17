@@ -126,7 +126,7 @@ export function ResumenSeleccion({
             etiquetaPadre={ETIQUETA_PADRE[r.agrupar] ?? ETIQUETA_PADRE[agrupar]}
             nota={
               <>
-                Es el desglose de <b>lo que tenés filtrado ahora</b>, no del período completo. Montos en
+                Es el desglose de <b>lo que tiene filtrado ahora</b>, no del período completo. Montos en
                 colones (los movimientos en dólares entran a su equivalente, para no sumar monedas
                 distintas).
               </>

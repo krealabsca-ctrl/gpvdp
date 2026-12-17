@@ -55,16 +55,16 @@ var (
 	// Es un ERROR y no un recorte: un archivo de dos años cargado «hasta donde se pudo» deja un
 	// faltante que no se nota hasta que no cuadra el año.
 	ErrHistoricoDemasiadasFilas = fmt.Errorf(
-		"bancos: el archivo trae más de %d filas de movimiento, que es el tope de una carga histórica; partilo por año o por cuenta y subí los pedazos",
+		"bancos: el archivo trae más de %d filas de movimiento, que es el tope de una carga histórica; partilo por año o por cuenta y suba los pedazos",
 		maxFilasHistorico)
 	// ErrHistoricoSinNadaQueCargar frena un confirmar que no escribiría ni una fila.
 	ErrHistoricoSinNadaQueCargar = errors.New(
-		"bancos: no quedó ninguna fila para cargar: revisá las cuentas que no se resolvieron y los errores del archivo")
+		"bancos: no quedó ninguna fila para cargar: revise las cuentas que no se resolvieron y los errores del archivo")
 	// ErrCargaHistoricaNoEncontrada: la carga no existe o es de otra empresa.
 	ErrCargaHistoricaNoEncontrada = errors.New("bancos: esa carga histórica no existe")
 	// ErrCargaHistoricaYaConfirmada frena el doble clic en «Confirmar».
 	ErrCargaHistoricaYaConfirmada = errors.New(
-		"bancos: esa carga histórica ya se confirmó; si te equivocaste, revertí las cargas desde «Cargas hechas»")
+		"bancos: esa carga histórica ya se confirmó; si se equivocó, revierta las cargas desde «Cargas hechas»")
 	// ErrHistoricoArchivoIlegible: lo que se subió no es un .xlsx que se pueda abrir.
 	//
 	// Sin este centinela el error de excelize caía en el `default` de responderError y salía como
@@ -72,8 +72,8 @@ var (
 	// nombre .xlsx). El usuario no puede distinguir «me equivoqué de archivo» de «se cayó el
 	// servidor», así que reintenta el mismo archivo y vuelve a fallar.
 	ErrHistoricoArchivoIlegible = errors.New(
-		"bancos: no se pudo leer el archivo: tiene que ser un .xlsx. Si lo exportaste como .csv o .xls, " +
-			"abrilo en Excel y guardalo como «Libro de Excel (.xlsx)» antes de volver a subirlo")
+		"bancos: no se pudo leer el archivo: tiene que ser un .xlsx. Si lo exportó como .csv o .xls, " +
+			"ábralo en Excel y guardalo como «Libro de Excel (.xlsx)» antes de volver a subirlo")
 )
 
 // maxFilasHistorico es el tope de filas de MOVIMIENTO por archivo (la decoración no cuenta).
@@ -496,7 +496,7 @@ func LeerHistorico(formateada, cruda Grid, date1904 bool) (LecturaHistorico, err
 			lec.Errores = append(lec.Errores, ErrorFilaHistorico{
 				Linea: i + 1,
 				Motivo: "el monto no entra en los libros (el máximo es " + maxMontoDeLosLibros.StringFixed(2) +
-					"): fijate si le sobran ceros",
+					"): fíjese si le sobran ceros",
 				Texto: textoMontos,
 			})
 			continue

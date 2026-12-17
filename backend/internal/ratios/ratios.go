@@ -161,7 +161,7 @@ func CalcularRatio(cartera decimal.Decimal, meses []MesDeBase, queEs string) Rat
 		Calculable:  true,
 	}
 	if !completo {
-		r.Aviso = "La cartera es mayor que todo lo registrado en la ventana: el número es un MÍNIMO, no una medición. Ampliá la ventana para medirlo de verdad."
+		r.Aviso = "La cartera es mayor que todo lo registrado en la ventana: el número es un MÍNIMO, no una medición. Amplíe la ventana para medirlo de verdad."
 	}
 	return r
 }

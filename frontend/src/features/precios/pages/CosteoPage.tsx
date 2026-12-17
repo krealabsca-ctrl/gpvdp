@@ -119,7 +119,7 @@ export function CosteoPage() {
             value={planId ?? ""}
             onChange={(e) => setPlanId(e.target.value || null)}
             options={[
-              { value: "", label: "Elegí un plan…" },
+              { value: "", label: "Elija un plan…" },
               ...(planes.data?.planes ?? []).map((p) => ({
                 value: p.id,
                 label: `${p.nombre} · ${p.familia}`,
@@ -140,11 +140,11 @@ export function CosteoPage() {
 
       {planes.isLoading && <LoadingState />}
       {planes.data && planes.data.planes.length === 0 && (
-        <EmptyState message="Todavía no hay planes — Creá un plan para poder armar su receta y costearlo." />
+        <EmptyState message="Todavía no hay planes — Cree un plan para poder armar su receta y costearlo." />
       )}
 
       {!planId && planes.data && planes.data.planes.length > 0 && (
-        <EmptyState message="Elegí un plan — Arriba, para ver su receta y su costeo." />
+        <EmptyState message="Elija un plan — Arriba, para ver su receta y su costeo." />
       )}
 
       {costeo.isLoading && planId && <LoadingState />}
@@ -160,7 +160,7 @@ export function CosteoPage() {
                 tienen costo.
               </div>
               <div className="mt-1">
-                Por eso <b>no se muestra el margen</b>. El costo que ves abajo es solo de las{" "}
+                Por eso <b>no se muestra el margen</b>. El costo que ve abajo es solo de las{" "}
                 {c.lineas_con_costo} líneas que sí tienen costo, así que el real es mayor.
               </div>
               <div className="mt-2 text-xs text-content-muted">
@@ -250,7 +250,7 @@ export function CosteoPage() {
                     value={nuevaLinea.insumoId}
                     onChange={(e) => setNuevaLinea({ ...nuevaLinea, insumoId: e.target.value })}
                     options={[
-                      { value: "", label: "Elegí…" },
+                      { value: "", label: "Elija…" },
                       ...(insumos.data?.insumos ?? []).map((i) => ({
                         value: i.id,
                         label: `${i.nombre}${i.costo_vigente === null ? " (sin costo)" : ""}`,
@@ -269,7 +269,7 @@ export function CosteoPage() {
               )}
 
               {c.lineas.length === 0 ? (
-                <EmptyState message="La receta está vacía — Agregá los insumos que lleva este plan." />
+                <EmptyState message="La receta está vacía — Agregue los insumos que lleva este plan." />
               ) : (
                 <TableContainer>
                   <Table>

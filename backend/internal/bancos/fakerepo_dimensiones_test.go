@@ -157,12 +157,23 @@ func (f *fakeRepo) NaturalezaDeClasificacion(context.Context, string, string) (s
 	return f.naturalezaClasif, nil
 }
 
-func (f *fakeRepo) RealPorMesDelAnio(context.Context, string, int) (map[string][2]decimal.Decimal, error) {
+func (f *fakeRepo) RealPorMesDelAnio(_ context.Context, _ string, _ int, amb AmbitoOutlook) (map[string][2]decimal.Decimal, error) {
+	f.ambitosPedidos = append(f.ambitosPedidos, amb)
+	if amb.Hay() && f.realPorMesAmbito != nil {
+		return f.realPorMesAmbito, nil
+	}
 	return f.realPorMes, nil
 }
 
-func (f *fakeRepo) MetasPorMesDelAnio(context.Context, string, int) (map[string][2]decimal.Decimal, error) {
+func (f *fakeRepo) MetasPorMesDelAnio(_ context.Context, _ string, _ int, amb AmbitoOutlook) (map[string][2]decimal.Decimal, error) {
+	if amb.Hay() && f.metasPorMesAmbito != nil {
+		return f.metasPorMesAmbito, nil
+	}
 	return f.metasPorMes, nil
+}
+
+func (f *fakeRepo) NombreDelAmbito(context.Context, string, AmbitoOutlook) (string, error) {
+	return f.nombreAmbito, f.errNombreAmbito
 }
 
 // El alcance de «Mi presupuesto» (mig 0124). `areasDelUsuario` es nil por defecto, que es el caso
@@ -249,4 +260,10 @@ func (f *fakeRepo) BorrarLogo(context.Context, string) error {
 	f.marca.TieneLogo = false
 	f.marca.LogoTipo = ""
 	return nil
+}
+
+func (f *fakeRepo) EventosDePresupuesto(_ context.Context, _, deptoID string, limite int) ([]EventoAuditoriaCrudo, error) {
+	f.pidioAuditoriaDepto = deptoID
+	f.pidioAuditoriaLimite = limite
+	return f.eventosPresupuesto, nil
 }

@@ -56,7 +56,7 @@ func TestTodoAliasEstaEscritoComoSeCompara(t *testing.T) {
 	for campo, lista := range aliasContrato {
 		for _, a := range lista {
 			if n := normalizarEncabezado(a); n != a {
-				t.Errorf("cxc/contratos: el alias %q de %q se normaliza a %q; escribilo así para "+
+				t.Errorf("cxc/contratos: el alias %q de %q se normaliza a %q; escríbalo así para "+
 					"que se lea igual que se compara", a, campo, n)
 			}
 		}
@@ -108,6 +108,7 @@ func TestElEncabezadoDelOrigenSeReconoceEntero(t *testing.T) {
 		"tipo_servicio": 20,
 		"servicio":      21,
 		"cuota":         24,
+		"gestor":        26,
 	}
 	for campo, i := range quiere {
 		if cols[campo] != i {

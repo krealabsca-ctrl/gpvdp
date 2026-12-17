@@ -442,7 +442,7 @@ func (s *Service) PartidasDeDimension(ctx context.Context, empresaID, desde, has
 	for i := range filas {
 		filas[i].OrigenLegible = EtiquetaOrigenDimension(filas[i].Origen)
 		filas[i].Estado = CtrlSinPresupuesto
-		filas[i].MesPico = mesPico(filas[i].Meses)
+		filas[i].MesPico = mesPico(filas[i].Meses, desde == hasta)
 
 		// Vacío se lee como «no hay subpresupuesto», igual que el cero: es lo mismo para el usuario y
 		// no vale un 500. El SQL manda "0.00" por COALESCE, pero la ausencia no puede depender de eso.
@@ -472,13 +472,24 @@ func (s *Service) PartidasDeDimension(ctx context.Context, empresaID, desde, has
 	return filas, nil
 }
 
-// mesPico devuelve el período con más gasto de la lista. "" con uno o ningún mes: cuando el rango
-// es de un solo mes, decir «el mes más alto es ése» no informa nada y ensucia la tabla.
+// mesPico devuelve el período con más gasto de la lista.
+//
+// `rangoDeUnMes` dice si lo que se pidió fue un mes solo: ahí NINGUNA fila nombra un pico, porque
+// la columna entera repetiría el mes que ya está en el selector.
+//
+// LA DISTINCIÓN IMPORTA, y no estaba (corregido el 15-dic-2026). La regla era `len(meses) < 2`, que
+// mezcla dos casos muy distintos:
+//
+//   - El RANGO es de un mes  → decir «el más alto es agosto» no informa. Correcto callarlo.
+//   - La PARTIDA tuvo un solo mes DENTRO de un rango largo → decir «agosto» informa muchísimo:
+//     esos ₡2,7 M no se repartieron en el año, cayeron todos de una. La columna le ponía «—»,
+//     que se lee «no se sabe», y mandaba a la persona a abrir el desglose para encontrar una
+//     línea sola que repetía la fila de arriba.
 //
 // Ante un empate gana el más RECIENTE: si dos meses gastaron igual, el que importa para decidir es
 // el último, no el primero.
-func mesPico(meses []GastoMes) string {
-	if len(meses) < 2 {
+func mesPico(meses []GastoMes, rangoDeUnMes bool) string {
+	if len(meses) == 0 || rangoDeUnMes {
 		return ""
 	}
 	pico, mayor := "", decimal.Zero
@@ -514,6 +525,59 @@ func estadoDeConsumo(consumidoPct decimal.Decimal, u Umbrales) string {
 	}
 }
 
+// montosPrevios devuelve período→monto de lo que HAY CARGADO HOY para ese departamento y esa
+// partida en el rango. Vacío si no hay nada.
+//
+// Se consulta antes de escribir o borrar para que el evento de auditoría pueda decir de cuánto a
+// cuánto cambió el presupuesto. Sin esto, un evento dice «Ana puso ₡5.000.000» y no contesta la
+// pregunta que se hace en la reunión —si eso fue subir, bajar o dejarlo igual—; y un borrado no
+// deja constancia de cuánto era, porque la fila desaparece.
+//
+// Reusa la consulta del rango en vez de agregar un método al repositorio: es la misma que la
+// pantalla de carga ya hace, y el rango acá es el de un acto (un mes, o el año que se declara).
+func (s *Service) montosPrevios(ctx context.Context, empresaID, deptoID, clasifID, desde, hasta string) map[string]string {
+	lineas, err := s.repo.PresupuestoDelRango(ctx, empresaID, desde, hasta)
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, l := range lineas {
+		if l.DepartamentoID == deptoID && l.ClasificacionID == clasifID {
+			out[l.Periodo] = l.Monto
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// anteriorDeUnMes arma el valor_anterior de un acto sobre un solo mes.
+//
+// SE ESCRIBE AUNQUE NO HUBIERA NADA ANTES, con el monto vacío. Así `valor_anterior IS NULL`
+// significa una sola cosa —que el evento es de antes de que esto se registrara (15-dic-2026)— y la
+// pantalla puede decir «no se registró» sin confundirlo con «no había presupuesto». Si el vacío y
+// la ausencia se vieran iguales, cada evento viejo parecería un alta nueva.
+func anteriorDeUnMes(previos map[string]string, periodo string) any {
+	return map[string]string{"periodo": periodo, "monto": previos[periodo]}
+}
+
+// anteriorDeUnRango arma el valor_anterior de una declaración de varios meses.
+//
+// Lleva el detalle mes a mes y no un solo monto porque los meses pisados no tienen por qué valer
+// lo mismo: declarar el año encima de un presupuesto que se había corregido mes a mes borra esas
+// correcciones, y el evento es el único lugar donde queda qué se borró.
+func anteriorDeUnRango(previos map[string]string, desde, hasta string) any {
+	if previos == nil {
+		previos = map[string]string{}
+	}
+	return map[string]any{
+		"desde": desde, "hasta": hasta,
+		"meses_con_monto": itoa(len(previos)),
+		"montos":          previos,
+	}
+}
+
 // GuardarPresupuesto fija el monto autorizado en un mes. Con `clasifID` vacío es el TOTAL del
 // departamento; con valor, el subpresupuesto de esa partida dentro del departamento.
 //
@@ -528,6 +592,7 @@ func (s *Service) GuardarPresupuesto(ctx context.Context, empresaID, deptoID, cl
 	if m.IsNegative() {
 		return ErrPresupuestoNegativo
 	}
+	previos := s.montosPrevios(ctx, empresaID, deptoID, clasifID, periodo, periodo)
 	if err := s.repo.GuardarPresupuesto(ctx, empresaID, deptoID, clasifID, periodo, m.StringFixed(2), nota, usuarioID); err != nil {
 		return err
 	}
@@ -538,6 +603,7 @@ func (s *Service) GuardarPresupuesto(ctx context.Context, empresaID, deptoID, cl
 	s.audit.Registrar(ctx, shared.Evento{
 		EmpresaID: &empresaID, Entidad: "presupuesto_departamento", EntidadID: &deptoID,
 		Accion: accion, UsuarioID: &usuarioID,
+		ValorAnterior: anteriorDeUnMes(previos, periodo),
 		ValorNuevo: map[string]string{
 			"periodo": periodo, "monto": m.StringFixed(2), "nota": nota, "clasificacion_id": clasifID,
 		},
@@ -570,6 +636,7 @@ func (s *Service) GuardarPresupuestoEnRango(ctx context.Context, empresaID, dept
 	if err != nil {
 		return ResumenPresupuestoGuardado{}, err
 	}
+	previos := s.montosPrevios(ctx, empresaID, deptoID, clasifID, desde, hasta)
 	creados, reemplazados, err := s.repo.GuardarPresupuestoEnMeses(
 		ctx, empresaID, deptoID, clasifID, meses, m.StringFixed(2), nota, usuarioID)
 	if err != nil {
@@ -582,6 +649,7 @@ func (s *Service) GuardarPresupuestoEnRango(ctx context.Context, empresaID, dept
 	s.audit.Registrar(ctx, shared.Evento{
 		EmpresaID: &empresaID, Entidad: "presupuesto_departamento", EntidadID: &deptoID,
 		Accion: accion, UsuarioID: &usuarioID,
+		ValorAnterior: anteriorDeUnRango(previos, desde, hasta),
 		ValorNuevo: map[string]string{
 			"desde": desde, "hasta": hasta, "meses": itoa(len(meses)),
 			"monto": m.StringFixed(2), "nota": nota, "clasificacion_id": clasifID,
@@ -597,6 +665,9 @@ func (s *Service) GuardarPresupuestoEnRango(ctx context.Context, empresaID, dept
 // BorrarPresupuesto quita un monto autorizado. Con `clasifID` vacío borra el total del departamento;
 // los subpresupuestos de sus partidas quedan, y el control los muestra como «repartido sin total».
 func (s *Service) BorrarPresupuesto(ctx context.Context, empresaID, deptoID, clasifID, periodo, usuarioID string) error {
+	// EL MONTO SE LEE ANTES DE BORRARLO: después ya no existe. Este es el único momento en que se
+	// puede dejar constancia de cuánto era lo que se quitó.
+	previos := s.montosPrevios(ctx, empresaID, deptoID, clasifID, periodo, periodo)
 	if err := s.repo.BorrarPresupuesto(ctx, empresaID, deptoID, clasifID, periodo); err != nil {
 		return err
 	}
@@ -607,7 +678,8 @@ func (s *Service) BorrarPresupuesto(ctx context.Context, empresaID, deptoID, cla
 	s.audit.Registrar(ctx, shared.Evento{
 		EmpresaID: &empresaID, Entidad: "presupuesto_departamento", EntidadID: &deptoID,
 		Accion: accion, UsuarioID: &usuarioID,
-		ValorNuevo: map[string]string{"periodo": periodo, "clasificacion_id": clasifID},
+		ValorAnterior: anteriorDeUnMes(previos, periodo),
+		ValorNuevo:    map[string]string{"periodo": periodo, "clasificacion_id": clasifID},
 	})
 	return nil
 }

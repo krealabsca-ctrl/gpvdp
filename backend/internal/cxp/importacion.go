@@ -389,3 +389,82 @@ func normEnc(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	return strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ñ", "n", "ü", "u").Replace(s)
 }
+
+// tipoDeClave dice qué clase de comprobante es, leyendo la clave numérica de 50 dígitos.
+// Devuelve "" cuando la clave no sirve para decidirlo (largo distinto de 50, o no es numérica):
+// ahí manda lo de siempre y el documento nace como cuenta por pagar.
+//
+// ── POR QUÉ ESTO EXISTE (15-dic-2026) ───────────────────────────────────────────────────────
+//
+// El .xlsx de facturación trae todos los comprobantes del mes en la misma lista y NO dice cuál
+// es cuál, así que hasta hoy todos entraban como factura por pagar. Medido en la base: 90 notas
+// de crédito vivas por ₡64.979.819,54 registradas como cuentas por pagar, y 65 de ellas con una
+// factura gemela viva del mismo proveedor por el mismo monto (₡59.758.040,56).
+//
+// Una nota de crédito es lo contrario de una factura: el proveedor RESTA lo que le debemos. Verla
+// como factura cuenta la deuda dos veces —la factura original y la nota, las dos vivas— y, si
+// alguien la programa, le paga al proveedor un dinero que él nos estaba rebajando.
+//
+// ── DE DÓNDE SALE LA TABLA ──────────────────────────────────────────────────────────────────
+//
+// Del anexo técnico de Hacienda (ANEXO 1 «Especificaciones técnicas y formato de los documentos
+// electrónicos», DGT-R-48-2016), que la repite en sus notas 2/, 9/ y 15/, textual:
+//
+//	«Tipo de Documento Código · Factura electrónica 01 · Nota de débito electrónica 02 ·
+//	 Nota de crédito electrónica 03»
+//
+// EL ORDEN IMPORTA Y ES CONTRAINTUITIVO: la nota de crédito es 03, NO 02. Se verificó contra la
+// fuente oficial a propósito, porque hay guías de proveedores de software que publican otro orden
+// (una da 02 = tiquete, 03 = nota de crédito, 04 = nota de débito) y tomar el equivocado invierte
+// el efecto: bloquearía notas de débito, que SÍ se cobran, y dejaría pasar las de crédito.
+//
+// El código vive en el consecutivo de 20 dígitos, que ocupa las posiciones 22-41 de la clave y se
+// descompone en 3 sucursal + 5 punto de venta + 2 TIPO + 10 número. El tipo cae entonces en las
+// posiciones 30-31 (índices 29:31). Comprobado contra una factura real del expediente:
+// 506·140926·003101635087·002·00001·[01]·0000215398·1·01008166.
+//
+// ── POR QUÉ SOLO SE MARCA LA NOTA DE CRÉDITO ────────────────────────────────────────────────
+//
+// Es la única cuyo tratamiento ya está decidido y construido (mig 0106: se aplica contra la
+// factura y el neto la resta). La nota de DÉBITO el proveedor la cobra de verdad, así que sigue
+// siendo una cuenta por pagar como siempre; y el tiquete es una compra igual que la factura.
+// Cambiarles el tipo sin que nadie lo haya pedido les cerraría la puerta del pago sin motivo.
+// tipoDeClave lee de la clave de Hacienda qué clase de comprobante es.
+//
+// El tipo vive en las posiciones 30-31 (índices [29:31]), dentro del consecutivo de 20 dígitos:
+// 3 de sucursal + 5 de punto de venta + 2 de TIPO + 10 de número. Fuente: ANEXO 1 de la
+// DGT-R-48-2016, leído del PDF oficial de hacienda.go.cr, donde lo dice tres veces.
+//
+// ATENCIÓN AL ORDEN, que es contraintuitivo y ya costó una medición invertida: la nota de DÉBITO
+// es 02 y la de CRÉDITO es 03, no al revés.
+//
+//	01  factura electrónica          → el caso normal, no se marca
+//	02  nota de débito electrónica   → se tipifica; SÍ se paga (ver documento.go)
+//	03  nota de crédito electrónica  → se tipifica y nace bloqueada: no se paga, se resta
+//	04  tiquete electrónico          → se tipifica y nace bloqueado: compra de mostrador
+//
+// Devuelve "" para cualquier otra cosa, incluida una clave que no sean 50 dígitos: una clave
+// malformada no debe cambiarle el tipo a nada.
+func tipoDeClave(clave string) string {
+	clave = strings.TrimSpace(clave)
+	if len(clave) != 50 {
+		return ""
+	}
+	for _, r := range clave {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	switch clave[29:31] {
+	case codigoHaciendaNotaCredito:
+		return TipoNotaCredito
+	case codigoHaciendaNotaDebito:
+		return TipoNotaDebito
+	case codigoHaciendaTiquete:
+		return TipoTiquete
+	}
+	return ""
+}
+
+// codigoHaciendaNotaCredito es el código de «Nota de crédito electrónica» en la clave (ver arriba).
+const codigoHaciendaNotaCredito = "03"

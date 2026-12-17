@@ -39,7 +39,7 @@ var (
 	ErrPeriodoInvalido = errors.New("grupo: el período tiene que ser AAAA-MM")
 	// ErrSinEmpresasVisibles indica que el usuario no puede ver ninguna empresa con ese permiso. No
 	// es un fallo del servidor: es que no tiene acceso, y hay que decirlo así.
-	ErrSinEmpresasVisibles = errors.New("grupo: no tenés acceso de lectura a ninguna empresa, así que no hay nada que consolidar")
+	ErrSinEmpresasVisibles = errors.New("grupo: no tiene acceso de lectura a ninguna empresa, así que no hay nada que consolidar")
 )
 
 // Resumen arma la vista consolidada del período.
@@ -140,7 +140,7 @@ func (s *Service) Resumen(ctx context.Context, usuarioID, rol, periodo string) (
 	// ver —eso filtraría información— pero SÍ se dice cuántas son: un total que omite una empresa en
 	// silencio se lee como el número del grupo.
 	if totalEmpresas > len(visibles) {
-		out.Excluidas = []string{fmt.Sprintf("%d empresa(s) del sistema no se incluyen porque no tenés acceso de lectura", totalEmpresas-len(visibles))}
+		out.Excluidas = []string{fmt.Sprintf("%d empresa(s) del sistema no se incluyen porque no tiene acceso de lectura", totalEmpresas-len(visibles))}
 	}
 	out.Aviso = avisoDelGrupo(out)
 	out.Completo = len(out.Excluidas) == 0 && todasConfiables(out.Empresas)

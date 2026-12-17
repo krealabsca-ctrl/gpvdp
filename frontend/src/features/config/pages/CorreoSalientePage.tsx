@@ -146,7 +146,7 @@ function Editor({ cfg }: { cfg: CorreoSaliente }) {
         onSuccess: (res) => {
           toast.success(
             res.tiene_password
-              ? "Guardado. Probá el envío para confirmar que el buzón acepta la contraseña."
+              ? "Guardado. Pruebe el envío para confirmar que el buzón acepta la contraseña."
               : "Guardado. El buzón queda sin autenticación.",
           );
         },
@@ -357,7 +357,7 @@ function Editor({ cfg }: { cfg: CorreoSaliente }) {
         <CardHeader>
           <CardTitle>Probar el envío</CardTitle>
           <p className="mt-0.5 text-xs text-content-muted">
-            Manda un correo de prueba a <b className="text-content">tu propia dirección</b>
+            Manda un correo de prueba a <b className="text-content">su propia dirección</b>
             {user?.email ? ` (${user.email})` : ""}. No se puede elegir el destino a propósito.
             Prueba lo GUARDADO, así que primero se guarda y después se prueba.
           </p>
@@ -399,11 +399,11 @@ function Editor({ cfg }: { cfg: CorreoSaliente }) {
               loading={probar.isPending}
               disabled={espera > 0 || !sinCambios}
             >
-              {espera > 0 ? `Probar (esperá ${espera} s)` : "Enviarme un correo de prueba"}
+              {espera > 0 ? `Probar (espere ${espera} s)` : "Enviarme un correo de prueba"}
             </Button>
             {!sinCambios && (
               <span className="text-xs text-content-muted">
-                Guardá los cambios primero: la prueba usa lo que está guardado, no lo que dice el
+                Guarde los cambios primero: la prueba usa lo que está guardado, no lo que dice el
                 formulario.
               </span>
             )}

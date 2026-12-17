@@ -40,7 +40,7 @@ func (h *Handler) Generar(c *gin.Context) {
 		Periodo string `json:"periodo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí de qué período")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga de qué período")
 		return
 	}
 	res, err := h.svc.Generar(c.Request.Context(), cl.EmpresaID, req.Periodo, cl.UsuarioID())
@@ -66,7 +66,7 @@ func (h *Handler) RevertirGeneracion(c *gin.Context) {
 		Motivo  string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí qué período y por qué")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga qué período y por qué")
 		return
 	}
 	res, err := h.svc.Revertir(c.Request.Context(), cl.EmpresaID, req.Periodo, req.Motivo, cl.UsuarioID())

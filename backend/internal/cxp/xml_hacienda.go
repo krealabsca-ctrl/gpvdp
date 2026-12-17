@@ -537,9 +537,15 @@ func parsearFacturasXML(data []byte) ([]FilaImportada, ResumenImportacion, error
 			traza.Versiones = append(traza.Versiones, v)
 		}
 
-		// Lista blanca por la RAÍZ del documento. Todo lo que no sea factura electrónica se cuenta
-		// y se informa, pero no genera deuda.
-		if tipo != TipoFacturaElectronica {
+		// Lista blanca por la RAÍZ del documento. Todo lo que no sea factura electrónica ni nota de
+		// crédito se cuenta y se informa, pero no genera deuda.
+		//
+		// La NOTA DE CRÉDITO entra desde el 15-dic-2026, por la misma puerta y sin generar deuda:
+		// `filaAInput` le pone el tipo leyendo la clave y `CrearDocumento` la bloquea para pago.
+		// Antes se descartaba acá con el comentario «la nota de crédito RESTA: entraría sumando»,
+		// que era cierto mientras no hubiera dónde ponerla; la mig 0106 le hizo lugar y esta puerta
+		// se quedó cerrada, así que la factura seguía viva por su total.
+		if tipo != TipoFacturaElectronica && tipo != TipoNotaCreditoElectronica {
 			etiqueta := nombreDeTipo[tipo]
 			if etiqueta == "" {
 				etiqueta = tipo

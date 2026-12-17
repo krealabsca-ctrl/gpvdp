@@ -86,8 +86,8 @@ export function TipoCambioPage() {
 
   function registrarCotizacion(e: FormEvent) {
     e.preventDefault();
-    if (!fecha) return toast.error("Ingresá una fecha.");
-    if (!valor.trim() || Number.isNaN(Number(valor))) return toast.error("Ingresá un valor numérico.");
+    if (!fecha) return toast.error("Ingrese una fecha.");
+    if (!valor.trim() || Number.isNaN(Number(valor))) return toast.error("Ingrese un valor numérico.");
 
     registrar.mutate(
       { fecha, valor: valor.trim(), fuente },
@@ -109,7 +109,7 @@ export function TipoCambioPage() {
       },
       onError: (err) => {
         if (esStatus(err, 403)) {
-          toast.error("No tenés permiso (o falta MFA) para congelar el tipo de cambio.");
+          toast.error("No tiene permiso (o falta MFA) para congelar el tipo de cambio.");
         } else {
           toast.error(mensajeError(err));
         }
@@ -122,7 +122,7 @@ export function TipoCambioPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Tipo de cambio"
-        description="Registrá cotizaciones del mes y congelá el TC (promedio de día 1, 15 y último)."
+        description="Registre cotizaciones del mes y congele el TC (promedio de día 1, 15 y último)."
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -140,7 +140,7 @@ export function TipoCambioPage() {
                 {ultimoSync.data?.sincronizado && ultimoSync.data.log
                   ? `Último: ${ultimoSync.data.log.exito ? "✓" : "✗"} ${ultimoSync.data.log.fecha}` +
                     (ultimoSync.data.log.exito && ultimoSync.data.log.valor ? ` · ₡${ultimoSync.data.log.valor}` : ` · ${ultimoSync.data.log.mensaje}`)
-                  : "Trae la cotización de la fecha de abajo; si el BCCR no está configurado, cargá el valor a mano."}
+                  : "Trae la cotización de la fecha de abajo; si el BCCR no está configurado, cargue el valor a mano."}
               </span>
             </div>
             <form onSubmit={registrarCotizacion} className="flex flex-col gap-3">

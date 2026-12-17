@@ -39,7 +39,7 @@ import { formatFecha, formatMoneda, hoyCR, toNumber } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { copiarAlPortapapeles } from "@/lib/portapapeles";
 import { useTienePermiso } from "@/features/auth/permisos";
-import { ETIQUETA_ESTADO, ETIQUETA_TIPO, PERMISO_COMPROBANTE, TONO_ESTADO, esViaExpresa, puedeAccion, sePuedeCortar, textoRequisitoAprobacion, totalesPorMoneda, seVaciaLaPestanaDeBanco } from "@/features/cxp/dominio";
+import { ETIQUETA_ESTADO, ETIQUETA_TIPO, PERMISO_COMPROBANTE, TONO_ESTADO, esViaExpresa, motivoNoCortable, puedeAccion, sePuedeCortar, textoRequisitoAprobacion, totalesPorMoneda, seVaciaLaPestanaDeBanco } from "@/features/cxp/dominio";
 import { fraseEnvioOK } from "@/features/cxp/comprobanteDominio";
 import {
   useAdjuntarComprobante,
@@ -219,11 +219,14 @@ function normalizarVencimiento(v: string | null): string {
 // todo usuario con cxp.ver). Así un validador de área (cxp.ver + cxp.validar_depto) solo ve
 // «Por validar», «Pagadas» y «Archivo» (estas dos, filtradas a su departamento en el backend);
 // las fases de conta/tesorería/aprobación quedan ocultas. El backend reverifica igual.
-const FASES: {
+//
+// Se exporta para poder probar la tabla sin montar la página entera: lo que hay que fijar es que
+// las pestañas del ciclo de pago pidan por FASE, no una lista de estados que el backend ya no
+// usa para decidir la cola.
+export const FASES: {
   k: FaseKey;
   label: string;
   estados: string;
-  lote?: string;
   permisos?: string[];
   abierta?: boolean;
   contabilidad?: "si" | "no";
@@ -256,8 +259,15 @@ const FASES: {
     usaFase: true,
     permisos: ["cxp.aprobar_contabilidad", "cxp.marcar_contabilidad"],
   },
-  { k: "pag", label: "📅 Por pagar", estados: "APROBADO,PROGRAMADO", lote: "sin", permisos: ["cxp.tesoreria"] },
-  { k: "bco", label: "🏦 En banco", estados: "PROGRAMADO,REBOTADA", lote: "con", permisos: ["cxp.tesoreria"] },
+  // ── «POR PAGAR» Y «EN BANCO» TAMBIÉN SE PIDEN POR FASE (16-dic-2026) ──────────────────────
+  //
+  // Pedían `lote: sin` / `lote: con`, que era equivalente a la fase mientras tener corte y estar
+  // en el banco fueran lo mismo. Dejaron de serlo: un corte recién armado está ABIERTO, es un
+  // borrador que todavía se revisa, se le sacan facturas y hasta se descarta. Ahora la frontera
+  // es el ESTADO DEL CORTE, y eso solo lo sabe la fórmula del backend; si estas dos pestañas
+  // siguieran preguntando por `lote`, el número del encabezado y las filas discreparían.
+  { k: "pag", label: "📅 Por pagar", estados: "APROBADO,PROGRAMADO", usaFase: true, permisos: ["cxp.tesoreria"] },
+  { k: "bco", label: "🏦 En banco", estados: "PROGRAMADO,REBOTADA", usaFase: true, permisos: ["cxp.tesoreria"] },
   { k: "pgd", label: "✅ Pagadas", estados: "PAGADO,CONCILIADO" },
   { k: "arc", label: "🗂 Archivo", estados: "DENEGADO,ANULADO,LIQUIDADA" },
   // Cartera abierta: NO es una fase del flujo, es la POBLACIÓN que cuenta el tablero (todo
@@ -472,7 +482,6 @@ export function BandejaPage() {
     fase: conf.usaFase ? conf.k : undefined,
     estados: conf.usaFase ? estadoFiltro || undefined : estadoFiltro || conf.estados,
     abierta: conf.abierta,
-    lote: conf.lote,
     contabilidad: conf.contabilidad,
     q: q || undefined,
     proveedor_id: provFiltro || undefined,
@@ -666,7 +675,7 @@ export function BandejaPage() {
 
   function revisar(doc: Documento) {
     // La reposición de caja chica (REINTEGRO) no exige clasificación: el gasto vive en los vales.
-    if (!doc.concepto_id && doc.tipo !== "REINTEGRO") return toast.error("⚠ Primero clasificá el gasto");
+    if (!doc.concepto_id && doc.tipo !== "REINTEGRO") return toast.error("⚠ Primero clasifique el gasto");
     if (doc.tipo === "VIATICOS")
       return pedirMotivo("liquidar", [doc.id], `Liquidar viáticos — ${doc.proveedor}`, "Viáticos → Liquidada (sin pago)");
     accion([doc.id], "revisar", "Revisada → Por validar (área)");
@@ -1037,8 +1046,8 @@ export function BandejaPage() {
       {guardAprobar && (
         <ConfirmDialog
           titulo="Hay anticipos sin aplicar"
-          descripcion={`${guardAprobar.provs.join(", ")} ${guardAprobar.provs.length === 1 ? "tiene" : "tienen"} anticipos con saldo disponible. Si aprobás sin aplicarlos, la factura sigue por su monto completo y el anticipo queda como saldo sin usar.`}
-          impacto={["Para netear: abrí el expediente de la factura (⋯ → 🔗 Aplicar anticipo) y volvé a aprobar por el neto."]}
+          descripcion={`${guardAprobar.provs.join(", ")} ${guardAprobar.provs.length === 1 ? "tiene" : "tienen"} anticipos con saldo disponible. Si aprueba sin aplicarlos, la factura sigue por su monto completo y el anticipo queda como saldo sin usar.`}
+          impacto={["Para netear: abra el expediente de la factura (⋯ → 🔗 Aplicar anticipo) y vuelva a aprobar por el neto."]}
           textoConfirmar="Aprobar igual"
           tono="peligro"
           pendiente={trans.isPending}
@@ -1051,7 +1060,7 @@ export function BandejaPage() {
         />
       )}
 
-      {/* Paginado. Antes acá decía «Mostrando 200 de 4.471 — afiná los filtros para ver el resto»:
+      {/* Paginado. Antes acá decía «Mostrando 200 de 4.471 — afine los filtros para ver el resto»:
           decía la verdad pero era un callejón sin salida, porque no existía forma de ver el resto.
           Ahora el total sigue a la vista (para que cuadre con el tablero) y además se camina. */}
       {docsQ.data && docsQ.data.total > 0 && (
@@ -1081,7 +1090,7 @@ export function BandejaPage() {
           ).length,
           hayFiltros,
         }) ? (
-        <EmptyState message={hayFiltros ? "Sin resultados con estos filtros." : fase === "rec" ? "Nada pendiente. Importá facturación para empezar." : "Nada pendiente en esta fase ✓"} />
+        <EmptyState message={hayFiltros ? "Sin resultados con estos filtros." : fase === "rec" ? "Nada pendiente. Importe facturación para empezar." : "Nada pendiente en esta fase ✓"} />
       ) : fase === "rec" ? (
         <TabRecibidas
           items={items}
@@ -1268,7 +1277,7 @@ export function BandejaPage() {
                   toast.success(
                     `Lote #${lote.numero} en borrador: ${lote.cantidad} factura(s)` +
                       (lote.modo_pago === "PROVEEDOR" ? ", agrupadas por proveedor" : "") +
-                      `. Revisalo acá arriba y mandalo a la gerencia; la macro sale cuando lo aprueben.`,
+                      `. Revíselo acá arriba y mandalo a la gerencia; la macro sale cuando lo aprueben.`,
                   );
                   // Se QUEDA en «Por pagar»: es donde está la franja del borrador, y donde se
                   // marcan las facturas que todavía falten por meterle.
@@ -1312,8 +1321,8 @@ export function BandejaPage() {
         <TabBanco
           items={items}
           lotes={lotesQ.data ?? []}
-          onPagada={(id) => accion([id], "pagar", "Pagada ✓ — adjuntá el comprobante en Pagadas")}
-          onRebota={(id) => pedirMotivo("rebotar", [id], "Motivo del rebote (banco)", "Rebotada — podés reintentarla en otro corte")}
+          onPagada={(id) => accion([id], "pagar", "Pagada ✓ — adjunte el comprobante en Pagadas")}
+          onRebota={(id) => pedirMotivo("rebotar", [id], "Motivo del rebote (banco)", "Rebotada — puede reintentarla en otro corte")}
           onReintentar={(id) => accion([id], "reintentar", "De vuelta en Por pagar")}
           onReporte={(loteId, numero) => setViendoReporte({ loteId, numero })}
           onMacro={async (loteId, numero) => {
@@ -1513,7 +1522,7 @@ function MedioPagoDialog({
         />
         <p className="mb-3 mt-1 text-[11px] text-content-muted">
           {listo
-            ? "Queda en el expediente con tu nombre y la fecha."
+            ? "Queda en el expediente con su nombre y la fecha."
             : `Faltan ${faltan} caracteres — es lo único que permite reconstruir un doble pago meses después.`}
         </p>
 
@@ -1877,7 +1886,7 @@ function CeldaProveedor({
         )}
         {anticipoDisp && (
           <span
-            title="Este proveedor tiene un anticipo con saldo. Abrí el expediente para aplicarlo."
+            title="Este proveedor tiene un anticipo con saldo. Abra el expediente para aplicarlo."
             className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent"
           >
             🔗 anticipo
@@ -2051,7 +2060,7 @@ function TabRecibidas(props: {
     <div className="flex flex-col gap-3">
       {autos > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-pendiente/30 bg-pendiente/10 px-3 py-2 text-sm text-content">
-          ✨ <b>{autos} pre-clasificadas (AUTO)</b> por memoria del proveedor — revisá y confirmá.
+          ✨ <b>{autos} pre-clasificadas (AUTO)</b> por memoria del proveedor — revise y confirme.
         </div>
       )}
       {sel.size > 0 && (
@@ -2334,7 +2343,7 @@ function ValidarDialog({
           className="mb-3 min-h-16 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-content placeholder:text-content-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
         <p className="mb-3 text-[11px] text-content-muted">
-          Al validar quedás como responsable de la conformidad. No podrás además aprobar esta factura en Finanzas (segregación de funciones).
+          Al validar queda como responsable de la conformidad. No podrá además aprobar esta factura en Finanzas (segregación de funciones).
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onCancelar}>
@@ -2373,7 +2382,7 @@ function EscalarDialog({
           {gastoRuta(doc) || "Gasto sin clasificar"} · {formatMoneda(doc.total, doc.moneda || "CRC")} · {doc.departamento || "sin departamento"}
         </p>
         <div className="mb-3 rounded-lg border border-pendiente/40 bg-pendiente/10 px-3 py-2 text-[12.5px] text-content">
-          ⚠ Solo procede si el área <b>no tiene validador asignado</b> o la factura <b>ya está vencida</b>. Queda registrado como <b>escalamiento</b> a tu nombre (no podrás además aprobarla).
+          ⚠ Solo procede si el área <b>no tiene validador asignado</b> o la factura <b>ya está vencida</b>. Queda registrado como <b>escalamiento</b> a su nombre (no podrá además aprobarla).
         </div>
         <label className="mb-1 block text-xs font-medium text-content">Motivo del escalamiento (obligatorio)</label>
         <textarea
@@ -2754,7 +2763,11 @@ function TabPagar(props: {
   // acá —es plata que se debe y esconderla sería peor— pero no se puede marcar: el 25 de setiembre
   // de 2026 se marcaron tres bloqueadas, el corte se abortó entero y el mensaje no decía por qué.
   const cortables = items.filter(sePuedeCortar);
-  const bloqueadas = items.length - cortables.length;
+  // Los dos motivos van por separado: «bloqueada» es un problema que alguien tiene que resolver,
+  // «ya cortada» es trabajo hecho. Contarlos juntos diría que hay tres facturas trancadas cuando
+  // dos están esperando la firma de la gerencia en el corte de al lado.
+  const bloqueadas = items.filter((d) => d.bloqueado_para_pago).length;
+  const yaCortadas = items.length - cortables.length - bloqueadas;
 
   return (
     <div className="flex flex-col gap-3">
@@ -2778,11 +2791,11 @@ function TabPagar(props: {
         📅 <span>
           <b className="text-content">Pago semanal:</b> el dinero sale el viernes{" "}
           <b className="text-content">{formatFecha(VIERNES)}</b>. La lista abre{" "}
-          <b className="text-content">sin nada marcado</b>: marcá lo que vas a pagar en este corte y
-          generá el lote.
+          <b className="text-content">sin nada marcado</b>: marque lo que va a pagar en este corte y
+          genere el lote.
           <br />
-          <b className="text-content">¿Solo las urgentes?</b> Filtrá por prioridad{" "}
-          <b className="text-content">AA</b> arriba y usá «Marcar las visibles»: el lote y la macro
+          <b className="text-content">¿Solo las urgentes?</b> Filtre por prioridad{" "}
+          <b className="text-content">AA</b> arriba y use «Marcar las visibles»: el lote y la macro
           salen solo con esas.
         </span>
       </div>
@@ -2808,7 +2821,12 @@ function TabPagar(props: {
         </span>
         {bloqueadas > 0 && (
           <span className="text-negativo">
-            🔒 {bloqueadas} no se pagan por banco y no se pueden marcar (mirá el motivo en su fila).
+            🔒 {bloqueadas} no se pagan por banco y no se pueden marcar (vea el motivo en su fila).
+          </span>
+        )}
+        {yaCortadas > 0 && (
+          <span className="text-pendiente">
+            📋 {yaCortadas} ya están en un corte armado y se pagan desde ahí.
           </span>
         )}
       </div>
@@ -2855,22 +2873,19 @@ function TabPagar(props: {
                     </TD>
                   </TR>,
                   ...g.map((d) => (
-                    <TR key={d.id} className={cn(sel.has(d.id) && "bg-accent/5", d.bloqueado_para_pago && "opacity-70")}>
+                    <TR key={d.id} className={cn(sel.has(d.id) && "bg-accent/5", !sePuedeCortar(d) && "opacity-70")}>
                       <TD>
-                        {/* Bloqueada = el servidor NUNCA la va a dejar entrar al lote. Ofrecer el
-                            tilde es prometer un pago que se va a caer: se deshabilita acá y el
-                            motivo se lee en la fila, no en un toast después de dar «Generar». */}
+                        {/* Bloqueada, o ya cortada = el servidor NUNCA la va a dejar entrar a OTRO
+                            lote. Ofrecer el tilde es prometer un pago que se va a caer: se
+                            deshabilita acá y el motivo se lee en la fila, no en un toast después
+                            de dar «Generar». */}
                         <input
                           type="checkbox"
                           checked={sel.has(d.id)}
                           disabled={!sePuedeCortar(d)}
                           onChange={() => props.onToggle(d.id)}
-                          aria-label={
-                            d.bloqueado_para_pago
-                              ? `${d.proveedor} no se puede cortar: ${d.bloqueo_motivo}`
-                              : `Incluir ${d.proveedor}`
-                          }
-                          title={d.bloqueado_para_pago ? d.bloqueo_motivo : undefined}
+                          aria-label={motivoNoCortable(d) ?? `Incluir ${d.proveedor}`}
+                          title={motivoNoCortable(d) ?? undefined}
                           className="h-4 w-4 rounded accent-accent disabled:cursor-not-allowed disabled:opacity-40"
                         />
                       </TD>
@@ -2887,6 +2902,15 @@ function TabPagar(props: {
                         {d.bloqueado_para_pago && (
                           <span className="mt-0.5 block text-xs font-medium text-negativo">
                             🔒 No se paga por banco — {d.bloqueo_motivo}
+                          </span>
+                        )}
+                        {/* YA ESTÁ CORTADA. Desde que el corte en borrador se trabaja en esta
+                            pestaña, su factura se ve acá y hay que poder distinguirla de una
+                            suelta: si no, se marca para un corte nuevo y el servidor la rechaza
+                            con «ya está en el lote #44» recién al dar «Generar». */}
+                        {!d.bloqueado_para_pago && d.lote_numero && (
+                          <span className="mt-0.5 block text-xs font-medium text-pendiente">
+                            📋 Ya está en el corte #{d.lote_numero} — se paga desde ahí
                           </span>
                         )}
                       </TD>
@@ -3020,8 +3044,10 @@ function TabBanco(props: {
           </span>
         ) : (
           <span>
-            🏦 Subiste la macro al banco. Cuando procese: marcá <b className="text-content">Pagada</b>{" "}
-            o <b className="text-content">Rebotó</b> por línea.
+            🏦 Estos cortes están <b className="text-content">aprobados</b>: la macro ya se puede
+            subir al banco. Cuando el banco procese, marque{" "}
+            <b className="text-content">Pagada</b> o <b className="text-content">Rebotó</b> por
+            línea.
           </span>
         )}
       </div>
@@ -3198,11 +3224,11 @@ function TabPagadas(props: {
           rápida no se encuentra justo cuando hace falta. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-content-muted">
         <span>
-          📎 Adjuntá el comprobante del banco y envialo — el proveedor recibe su respaldo por
+          📎 Adjunte el comprobante del banco y envialo — el proveedor recibe su respaldo por
           correo. Si ya salió, se puede reenviar; el detalle de cada envío está en «Ver».
         </span>
         <span className="text-content-muted">
-          ¿Tenés la carpeta de una corrida entera?{" "}
+          ¿Tiene la carpeta de una corrida entera?{" "}
           <button
             type="button"
             className="font-medium text-accent underline underline-offset-2"

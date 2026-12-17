@@ -54,7 +54,13 @@ func baseDeContratos(t *testing.T) (*pgRepository, string) {
 	// INCLUDING ALL: es lo que trae los CHECK, que es justamente lo que se está probando.
 	if _, err := admin.Exec(ctx,
 		fmt.Sprintf("CREATE TABLE %s.contrato_cxc (LIKE public.contrato_cxc INCLUDING ALL)", esquema)); err != nil {
-		t.Fatalf("copiar contrato_cxc: %v", err)
+		t.Fatalf("crear tabla: %v", err)
+	}
+	// El alta de un contrato consulta el encargado de su asociación, así que la tabla tiene que
+	// existir aunque esta prueba no la use.
+	if _, err := admin.Exec(ctx,
+		fmt.Sprintf("CREATE TABLE %s.cxc_asociacion (LIKE public.cxc_asociacion INCLUDING ALL)", esquema)); err != nil {
+		t.Fatalf("crear cxc_asociacion: %v", err)
 	}
 
 	cfg, err := pgxpool.ParseConfig(dsn)

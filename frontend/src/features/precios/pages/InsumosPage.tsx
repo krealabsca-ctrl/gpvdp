@@ -254,7 +254,7 @@ export function InsumosPage() {
       {insumos.isError && <ErrorState message={mensajeError(insumos.error)} />}
 
       {datos && datos.insumos.length === 0 && (
-        <EmptyState message="No hay insumos — Agregá el primero arriba, o quitá los filtros." />
+        <EmptyState message="No hay insumos — Agregue el primero arriba, o quite los filtros." />
       )}
 
       {datos && datos.insumos.length > 0 && (

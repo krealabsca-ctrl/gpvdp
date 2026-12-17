@@ -333,7 +333,7 @@ function AsientoManual({ onCerrar }: { onCerrar: () => void }) {
                 seleccion={l.cuenta_id ? [l.cuenta_id] : []}
                 onChange={(v) => cambiar(i, "cuenta_id", v.slice(-1)[0] ?? "")}
                 placeholder="Código o nombre…"
-                leyendaVacio="elegí una cuenta"
+                leyendaVacio="elija una cuenta"
               />
               <Input
                 label="Debe"
@@ -433,7 +433,7 @@ function MayorPanel() {
             seleccion={sel}
             onChange={(v) => setSel(v.slice(-1))}
             placeholder="Código o nombre de la cuenta…"
-            leyendaVacio="elegí una cuenta"
+            leyendaVacio="elija una cuenta"
           />
           <Input label="Desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
           <Input label="Hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
@@ -441,7 +441,7 @@ function MayorPanel() {
       </Card>
 
       {sel.length === 0 ? (
-        <EmptyState message="Elegí una cuenta para ver su movimiento." />
+        <EmptyState message="Elija una cuenta para ver su movimiento." />
       ) : mayorQ.isPending ? (
         <LoadingState label="Cargando el mayor" />
       ) : mayorQ.isError ? (

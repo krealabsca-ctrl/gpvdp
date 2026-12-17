@@ -59,7 +59,7 @@ var (
 	// ErrFusionOtroConcepto se usa al fusionar clasificaciones de conceptos distintos sin
 	// que el usuario lo haya confirmado (el movimiento cambia de concepto, no solo de
 	// clasificación: cambia el cuadre).
-	ErrFusionOtroConcepto = errors.New("bancos: la clasificación destino pertenece a otro concepto; confirmá el cambio de concepto")
+	ErrFusionOtroConcepto = errors.New("bancos: la clasificación destino pertenece a otro concepto; confirme el cambio de concepto")
 )
 
 // FusionarClasificaciones mueve todo lo de `origenID` a `destinoID` y borra el origen.

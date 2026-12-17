@@ -87,7 +87,7 @@ export function EntradasPage() {
 
   function enviar() {
     if (!articuloID || !sedeID) {
-      toast.error("Elegí el artículo y la sede que recibe.");
+      toast.error("Elija el artículo y la sede que recibe.");
       return;
     }
     if (nCantidad <= 0) {
@@ -95,13 +95,13 @@ export function EntradasPage() {
       return;
     }
     if (costo.trim() === "") {
-      toast.error("Escribí el costo por unidad.");
+      toast.error("Escriba el costo por unidad.");
       return;
     }
     // Se avisa acá y no después del 422: el backend igual lo rechaza, pero pedirlo antes de mandar
     // evita que el usuario pierda lo que ya escribió.
     if (consignada && proveedorID === "") {
-      toast.error("Elegí de qué proveedor es la mercadería consignada: es a quien se le va a pagar.");
+      toast.error("Elija de qué proveedor es la mercadería consignada: es a quien se le va a pagar.");
       return;
     }
     const lista = numeros

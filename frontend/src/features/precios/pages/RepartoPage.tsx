@@ -320,7 +320,7 @@ export function RepartoPage() {
             </CardHeader>
             <CardContent>
               {r.bolsas.length === 0 ? (
-                <EmptyState message="Todavía no hay gasto repartido — asigná abajo qué driver causa cada gasto." />
+                <EmptyState message="Todavía no hay gasto repartido — asigne abajo qué driver causa cada gasto." />
               ) : (
                 <TableContainer>
                   <Table>
@@ -458,7 +458,7 @@ export function RepartoPage() {
                 value={base.driverId}
                 onChange={(e) => setBase({ ...base, driverId: e.target.value })}
                 options={[
-                  { value: "", label: "Elegí un driver…" },
+                  { value: "", label: "Elija un driver…" },
                   ...drivers.data.drivers.map((d) => ({ value: d.id, label: `${d.nombre} (${d.unidad})` })),
                 ]}
               />
@@ -491,7 +491,7 @@ export function RepartoPage() {
               value={asignar.clasifId}
               onChange={(e) => setAsignar({ ...asignar, clasifId: e.target.value })}
               options={[
-                { value: "", label: "Elegí un gasto…" },
+                { value: "", label: "Elija un gasto…" },
                 ...todos.map((g) => ({
                   value: g.clasificacion_id,
                   label: `${g.clasificacion} — ${money(g.gasto_del_periodo)}`,
@@ -503,7 +503,7 @@ export function RepartoPage() {
               value={asignar.driverId}
               onChange={(e) => setAsignar({ ...asignar, driverId: e.target.value })}
               options={[
-                { value: "", label: "Elegí…" },
+                { value: "", label: "Elija…" },
                 ...drivers.data.drivers.map((d) => ({ value: d.id, label: d.nombre })),
               ]}
             />

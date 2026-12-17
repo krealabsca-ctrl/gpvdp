@@ -110,7 +110,7 @@ export function BancosContablesPage() {
             <p className="text-sm text-content-muted">
               El plan contable trae el IBAN dentro del nombre de la cuenta, así que el sistema
               encontró a cuál corresponde. Abajo se ve cuál propone para cada una; si alguna no
-              te convence, enlazala a mano en vez de aceptar todas.
+              le convence, enlácela a mano en vez de aceptar todas.
             </p>
             <div>
               <Button onClick={aplicarSugerencias} disabled={aceptar.isPending}>

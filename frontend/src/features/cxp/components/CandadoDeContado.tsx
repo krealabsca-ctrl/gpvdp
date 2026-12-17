@@ -73,7 +73,7 @@ export function CandadoDeContado({ proveedorId }: { proveedorId: string }) {
           toast.info(r.que_se_configuro);
         }
       } else {
-        toast.info("No se liberó ninguna. Volvé a abrir la lista.");
+        toast.info("No se liberó ninguna. Vuelva a abrir la lista.");
       }
       setAbierto(false);
       setMotivo("");
@@ -102,7 +102,7 @@ export function CandadoDeContado({ proveedorId }: { proveedorId: string }) {
               nacer la siguiente factura igual de trancada. Ahora el ajuste lo hace la liberación. */}
           <p className="mt-0.5 text-xs text-content-muted">
             El comprobante las declaró de contado, así que nacieron bloqueadas para no pagarlas dos
-            veces (pudieron salir ya por caja chica). Al liberarlas podés dejar configurado que las
+            veces (pudieron salir ya por caja chica). Al liberarlas puede dejar configurado que las
             próximas de este proveedor no nazcan así.
           </p>
         </div>
@@ -148,8 +148,8 @@ export function CandadoDeContado({ proveedorId }: { proveedorId: string }) {
             placeholder="Ej.: el emisor declara contado por costumbre; el convenio firmado es a 8 días."
           />
           <p className="-mt-2 text-xs text-content-muted">
-            Queda guardado en cada factura con tu nombre y la fecha. Es lo que permite reconstruir
-            después quién autorizó el pago, así que escribí la razón de verdad.
+            Queda guardado en cada factura con su nombre y la fecha. Es lo que permite reconstruir
+            después quién autorizó el pago, así que escriba la razón de verdad.
           </p>
 
           {/* QUE NO HAYA QUE VOLVER A HACER ESTO. Liberar arreglaba lo que ya estaba y nada más:

@@ -52,7 +52,7 @@ export function estadoDeAviso(a: Pick<MiAviso, "estado" | "resolucion" | "es_fal
         : // El caso que más confunde: la corrección lo saca de lo que el equipo ve (o, si venía de
           // «Todavía sin partida», lo pasa a «Mi partida»). El servidor no dice adónde fue, a
           // propósito, así que la frase no lo afirma: explica por qué pudo moverse.
-          "Le corrigieron la partida, así que puede haber cambiado de lugar en esta pantalla. Si ya no lo ves en «Mi partida», es porque quedó en la partida que corresponde: no se perdió.",
+          "Le corrigieron la partida, así que puede haber cambiado de lugar en esta pantalla. Si ya no lo ve en «Mi partida», es porque quedó en la partida que corresponde: no se perdió.",
     };
   }
   if (a.resolucion === "SIN_CAMBIO") {

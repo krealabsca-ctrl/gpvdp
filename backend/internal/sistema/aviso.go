@@ -143,7 +143,7 @@ func (a *Aviso) redactar(in Incidente, motivo string) (string, string) {
   Cuándo:     %s
   Dónde:      %s
 
-Entrá a Configuración › Errores del sistema y buscá esa referencia para ver qué pasó.
+Entre a Configuración › Errores del sistema y busque esa referencia para ver qué pasó.
 
 El detalle no viaja por correo a propósito: lleva montos, cédulas y nombres de proveedores.`,
 		motivo, in.Referencia, a.ahora().Format("02/01/2006 15:04"), ruta)

@@ -454,11 +454,26 @@ func (r *pgRepository) LoteDeDocumentoEstaCerrado(ctx context.Context, empresaID
 	return cerrado, nil
 }
 
-// CerrarLote da el corte: ABIERTO → CERRADO.
+// CerrarLote da el corte: ABIERTO o APROBADO → CERRADO.
 //
 // El estado va en el WHERE para que cerrar dos veces no pise la fecha ni el autor del cierre
 // bueno. Devuelve 0 filas si el lote ya estaba cerrado o no existe, y el servicio distingue cuál
 // de las dos cosas fue.
+//
+// ── POR QUÉ TAMBIÉN DESDE APROBADO (16-dic-2026) ────────────────────────────────────────────
+//
+// La mig 0123 dibujó el flujo ABIERTO → EN_APROBACION → APROBADO → CERRADO, pero esta consulta
+// se quedó pidiendo ABIERTO, que era el único estado que existía cuando se escribió (mig 0104).
+// Resultado: el corte que SÍ recorrió el camino nuevo no se podía cerrar nunca. Y el mensaje
+// mentía —0 filas y el lote existiendo se traduce a «lote no encontrado»—, así que quien lo
+// intentara se quedaba buscando un corte que tenía delante.
+//
+// Es justo el estado desde el que hay que cerrar: aprobado es cuando sale la macro, y el cierre
+// confirma el día en que el banco debitó lo que esa macro mandó.
+//
+// ABIERTO se conserva porque es como se cerraron los 66 que ya están cerrados: son de antes del
+// paso de aprobación y seguirían sin poder terminarse. EN_APROBACION no entra a propósito —ese
+// corte lo tiene la gerencia— ni DESCARTADO, que no se pagó.
 func (r *pgRepository) CerrarLote(ctx context.Context, empresaID, loteID, usuarioID, fechaPago string) (int64, error) {
 	// `fecha_pago` es el día en que el banco DEBITÓ, y la confirma quien cierra; `cerrado_en` es
 	// cuándo se registró el cierre. Casi nunca son el mismo día —el banco aplica el viernes y
@@ -467,7 +482,7 @@ func (r *pgRepository) CerrarLote(ctx context.Context, empresaID, loteID, usuari
 		UPDATE lote_pago
 		SET estado = 'CERRADO', cerrado_por = $3::uuid, cerrado_en = now(),
 		    fecha_pago = NULLIF($4, '')::date
-		WHERE empresa_id = $1::uuid AND id = $2::uuid AND estado = 'ABIERTO'`,
+		WHERE empresa_id = $1::uuid AND id = $2::uuid AND estado IN ('ABIERTO', 'APROBADO')`,
 		empresaID, loteID, usuarioID, fechaPago)
 	if err != nil {
 		return 0, fmt.Errorf("cxp: cerrar lote: %w", err)

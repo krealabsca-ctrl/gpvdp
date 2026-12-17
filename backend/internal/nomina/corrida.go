@@ -22,7 +22,7 @@ var (
 	// ErrCorridaNoEncontrada indica que la corrida no existe o no es de la empresa.
 	ErrCorridaNoEncontrada = errors.New("nomina: corrida no encontrada")
 	// ErrCorridaDuplicada indica que ya existe una corrida viva para ese mes y tipo.
-	ErrCorridaDuplicada = errors.New("nomina: ya existe una corrida de ese tipo para el mes (anulá la anterior para rehacerla)")
+	ErrCorridaDuplicada = errors.New("nomina: ya existe una corrida de ese tipo para el mes (anule la anterior para rehacerla)")
 	// ErrCorridaNoEditable exige BORRADOR para recalcular o capturar novedades.
 	ErrCorridaNoEditable = errors.New("nomina: la corrida ya no está en borrador; no se puede modificar")
 	// ErrCorridaNoAprobable exige BORRADOR para aprobar.
@@ -41,7 +41,7 @@ var (
 	ErrMesInvalido = errors.New("nomina: período inválido (año >= 2024, mes 1-12)")
 	// ErrAdelantoPendiente impide aprobar la liquidación con el adelanto del mes aún en
 	// borrador: primero se aprueba (y se descuenta) o se anula — evita pagar el mes 1.5 veces.
-	ErrAdelantoPendiente = errors.New("nomina: el adelanto del mes sigue en borrador; aprobalo o anulalo antes de aprobar la liquidación")
+	ErrAdelantoPendiente = errors.New("nomina: el adelanto del mes sigue en borrador; aprobalo o anúlelo antes de aprobar la liquidación")
 	// ErrLiquidacionCerrada impide crear o aprobar un ADELANTO cuando la liquidación del mes
 	// ya está aprobada o pagada: ese adelanto jamás se descontaría (el mes se pagaría 1.5x).
 	ErrLiquidacionCerrada = errors.New("nomina: la liquidación del mes ya está aprobada o pagada; un adelanto de ese mes jamás se descontaría")
@@ -50,11 +50,11 @@ var (
 	ErrAdelantoDescontado = errors.New("nomina: la liquidación del mes ya descontó este adelanto; debe pagarse (anularlo dejaría al empleado sin ese monto)")
 	// ErrNetoNegativo bloquea aprobar una corrida con colillas en negativo (adelanto muy alto
 	// o novedades insuficientes): se corrige en borrador, nunca se congela un depósito negativo.
-	ErrNetoNegativo = errors.New("nomina: hay colillas con neto negativo; ajustá el adelanto, las novedades o las deducciones antes de aprobar")
+	ErrNetoNegativo = errors.New("nomina: hay colillas con neto negativo; ajuste el adelanto, las novedades o las deducciones antes de aprobar")
 	// ErrAdelantoSinColilla bloquea aprobar la liquidación si hay adelantos pagados del mes de
 	// empleados que ya no aparecen en la corrida (baja posterior al adelanto): sin esta guarda,
 	// ese salario pagado quedaría sin cotizar CCSS ni descontarse (subdeclaración silenciosa).
-	ErrAdelantoSinColilla = errors.New("nomina: hay adelantos del mes de empleados fuera de la corrida (baja posterior); reactivá al empleado o resolvé su liquidación final antes de aprobar")
+	ErrAdelantoSinColilla = errors.New("nomina: hay adelantos del mes de empleados fuera de la corrida (baja posterior); reactive al empleado o resuelva su liquidación final antes de aprobar")
 )
 
 // Corrida es una corrida de nómina (cabecera con totales).

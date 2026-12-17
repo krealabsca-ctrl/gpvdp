@@ -353,6 +353,11 @@ type HojaReporte struct {
 	SinTotales bool
 	// AgruparConSubtotales: además de la banda, escribe el subtotal de cada grupo.
 	AgruparConSubtotales bool
+	// UnidadDeFila nombra lo que es CADA FILA, para el pie del cierre: «TOTAL · 5 gerencia(s)».
+	// Vacío = «movimiento», que es lo que era cada fila cuando este motor nació (el estado de
+	// cuenta). En una hoja cuyas filas son gerencias, partidas o áreas, decir «5 movimiento(s)»
+	// con 2.318 movimientos en la columna de al lado es un número falso al pie del reporte.
+	UnidadDeFila string
 }
 
 // ConstruirLibro arma el .xlsx con todas sus hojas.
@@ -503,7 +508,11 @@ func escribirHoja(f *excelize.File, hoja string, h HojaReporte, est estilosLibro
 
 	// Gran total.
 	if !h.SinTotales && len(h.Filas) > 0 {
-		etiqueta := fmt.Sprintf("TOTAL · %d movimiento(s)", len(h.Filas))
+		unidad := h.UnidadDeFila
+		if unidad == "" {
+			unidad = "movimiento"
+		}
+		etiqueta := fmt.Sprintf("TOTAL · %d %s(s)", len(h.Filas), unidad)
 		if err := escribirFilaTotal(f, hoja, fila, h.Cols, granTot, etiqueta,
 			est.granTotalTexto, est.granTotalMonto); err != nil {
 			return err

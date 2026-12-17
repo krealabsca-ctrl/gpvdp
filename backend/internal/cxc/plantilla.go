@@ -73,6 +73,8 @@ var columnasDeLaPlantilla = []columnaPlantilla{
 	{"Días vencidos", "dias_vencidos", "No", "Número", "Nada; el ERP calcula los suyos con los cargos reales"},
 	{"Score", "score", "No", "Número", "Nada; informativo para comparar contra el sistema viejo"},
 	{"Saldo pendiente", "saldo", "No", "Número", "Nada; informativo. El saldo del ERP sale de sus propios cargos"},
+	{"Gestor", "gestor", "No", "Nombre de la persona que cobra el contrato",
+		"Entra sin gestor y queda en la lista de los que hay que asignar"},
 }
 
 // filaEjemplo es una muestra de cada columna, en el mismo orden. Va en la hoja de AYUDA y no debajo
@@ -83,6 +85,7 @@ var filaEjemplo = []string{
 	"CO198456", "MARÍA RODRÍGUEZ SOLÍS", "1-0888-0777", "8888-7777, 2222-3333", "", "maria@ejemplo.com",
 	"Valle de Paz S.A. - Cartago", "15000.00", "Mensual", "15/1/2026", "", "15", "Débito Automático",
 	"1/1/2026", "Plan Familiar", "Prepago", "", "oct-28", "Activo", "Al día", "0", "750", "0.00",
+	"CARLOS JIMÉNEZ MORA",
 }
 
 // PlantillaCartera arma el .xlsx del machote con los catálogos de la empresa.
@@ -182,9 +185,9 @@ func hojaDeAyuda(f *excelize.File) error {
 	notas := []string{
 		"",
 		"LO QUE CONVIENE SABER ANTES DE LLENARLA",
-		"· Pegá tus datos en la hoja «Contratos» desde la fila 2, debajo del encabezado. La columna «Ejemplo» de acá es solo de muestra: NO la copies a la hoja de datos, porque cualquier fila con número de contrato entra como un contrato más.",
-		"· Las columnas se resuelven por ENCABEZADO, no por posición: podés reordenarlas o agregar columnas de más, que se ignoran.",
-		"· Podés dejar el encabezado que ya trae tu archivo si significa lo mismo (por ejemplo «Sucursal» en vez de «Sede»): el importador acepta varios nombres por columna.",
+		"· Pegue sus datos en la hoja «Contratos» desde la fila 2, debajo del encabezado. La columna «Ejemplo» de acá es solo de muestra: NO la copies a la hoja de datos, porque cualquier fila con número de contrato entra como un contrato más.",
+		"· Las columnas se resuelven por ENCABEZADO, no por posición: puede reordenarlas o agregar columnas de más, que se ignoran.",
+		"· Puede dejar el encabezado que ya trae su archivo si significa lo mismo (por ejemplo «Sucursal» en vez de «Sede»): el importador acepta varios nombres por columna.",
 		"· Ninguna fila se descarta en silencio, con UNA excepción: la que viene sin número de contrato.",
 		"· «Cuarentena» no es un rechazo: el contrato ENTRA, marcado, y queda en una lista para revisar.",
 		"· El ERP no importa saldos ni días vencidos para calcular: los GENERA de los cargos. Esas columnas viajan solo para comparar contra el sistema de origen.",
@@ -238,6 +241,6 @@ func hojaDeValores(f *excelize.File, cat Catalogos) error {
 		}
 	}
 	_ = f.SetCellStr(hojaValores, fmt.Sprintf("A%d", fin+1),
-		"Estos valores salen del catálogo de CxC de esta empresa. Si el que necesitás no está, cargalo primero en el ERP: un valor que no existe deja el contrato sin cobrar.")
+		"Estos valores salen del catálogo de CxC de esta empresa. Si el que necesita no está, cárguelo primero en el ERP: un valor que no existe deja el contrato sin cobrar.")
 	return nil
 }

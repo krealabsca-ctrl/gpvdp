@@ -40,7 +40,7 @@ var (
 	// este freno, el UPDATE de estado choca contra el CHECK `importacion_reversa_coherente` y sale
 	// un 500 sin explicación. El camino correcto es deshacer la reversa, que es lo que dice acá.
 	ErrImportacionRevertidaNoSeConfirma = errors.New(
-		"bancos: esa carga está revertida; deshacé la reversa en vez de volver a confirmarla")
+		"bancos: esa carga está revertida; deshaga la reversa en vez de volver a confirmarla")
 )
 
 // BloqueosReversa enumera lo que YA se apoya en los movimientos de una carga.
@@ -169,7 +169,7 @@ func (e *ReversaBloqueadaError) Error() string {
 		accion = "revertir"
 	}
 	return "bancos: no se puede " + accion + " esta carga porque hay " + e.Bloqueos.Detalle() +
-		". Deshacé eso primero y volvé a intentar."
+		". Deshaga eso primero y vuelva a intentar."
 }
 
 // FiltrosImportaciones son los filtros del listado de cargas.

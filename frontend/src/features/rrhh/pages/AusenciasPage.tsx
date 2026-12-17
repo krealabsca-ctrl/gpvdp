@@ -104,8 +104,8 @@ function IncapacidadesCard({ anio, mes, puedeRegistrar }: { anio: number; mes: n
   function onRegistrar(e: FormEvent) {
     e.preventDefault();
     const n = Number(dias);
-    if (!empleado) return toast.error("Elegí al empleado incapacitado.");
-    if (!fecha) return toast.error("Indicá el primer día de la incapacidad.");
+    if (!empleado) return toast.error("Elija al empleado incapacitado.");
+    if (!fecha) return toast.error("Indique el primer día de la incapacidad.");
     if (!Number.isInteger(n) || n < 1) return toast.error("Los días deben ser un número entero mayor a cero.");
     // El listado muestra el mes seleccionado: si la boleta arranca en otro mes, el registro
     // quedaría fuera de la vista y es fácil volver a digitarlo (doble descuento).
@@ -114,8 +114,8 @@ function IncapacidadesCard({ anio, mes, puedeRegistrar }: { anio: number; mes: n
     const mesF = partes[1] ?? 0;
     if (anioF !== anio || mesF !== mes) {
       return toast.error(
-        `Esa fecha es de ${MESES[mesF - 1] ?? "otro mes"} ${anioF} y estás viendo ${MESES[mes - 1]} ${anio}. ` +
-          "Cambiá el mes de arriba para registrarla y verla en la lista.",
+        `Esa fecha es de ${MESES[mesF - 1] ?? "otro mes"} ${anioF} y está viendo ${MESES[mes - 1]} ${anio}. ` +
+          "Cambie el mes de arriba para registrarla y verla en la lista.",
       );
     }
     const input: IncapacidadInput = {
@@ -152,7 +152,7 @@ function IncapacidadesCard({ anio, mes, puedeRegistrar }: { anio: number; mes: n
           <form onSubmit={onRegistrar} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-6">
             <Select
               label="Empleado *"
-              placeholder={empleadosQ.isPending ? "Cargando…" : "Seleccioná…"}
+              placeholder={empleadosQ.isPending ? "Cargando…" : "Seleccione…"}
               value={empleado}
               onChange={(e) => setEmpleado(e.target.value)}
               options={(empleadosQ.data ?? []).map((emp) => ({ value: emp.id, label: emp.nombre }))}
@@ -278,10 +278,10 @@ function VacacionesCard({ anio, puedeRegistrar }: { anio: number; puedeRegistrar
 
   function onRegistrar(e: FormEvent) {
     e.preventDefault();
-    if (!empleado) return toast.error("Elegí al empleado.");
-    if (!fecha) return toast.error("Indicá el primer día de vacaciones.");
+    if (!empleado) return toast.error("Elija al empleado.");
+    if (!fecha) return toast.error("Indique el primer día de vacaciones.");
     const n = Number(dias.replace(",", "."));
-    if (!(n > 0)) return toast.error("Indicá cuántos días toma.");
+    if (!(n > 0)) return toast.error("Indique cuántos días toma.");
     const input: VacacionInput = { empleado_id: empleado, fecha_inicio: fecha, dias: String(n) };
     registrar.mutate(input, {
       onSuccess: () => {
@@ -314,7 +314,7 @@ function VacacionesCard({ anio, puedeRegistrar }: { anio: number; puedeRegistrar
           <form onSubmit={onRegistrar} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
             <Select
               label="Empleado *"
-              placeholder={saldosQ.isPending ? "Cargando…" : "Seleccioná…"}
+              placeholder={saldosQ.isPending ? "Cargando…" : "Seleccione…"}
               value={empleado}
               onChange={(e) => setEmpleado(e.target.value)}
               options={saldos.map((s) => ({

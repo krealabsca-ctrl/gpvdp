@@ -156,10 +156,10 @@ export function ClasificarPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Clasificación bancaria"
-        description="Clasificá una vez; el motor aprende y hace el resto. Meta: ≥90% automático."
+        description="Clasifique una vez; el motor aprende y hace el resto. Meta: ≥90% automático."
       />
 
-      {/* Lo que estás trabajando AHORA: manda sobre el avance global del motor. */}
+      {/* Lo que está trabajando AHORA: manda sobre el avance global del motor. */}
       {vista && (
         <ResumenSeleccion
           filtros={vista.filtros}
@@ -396,11 +396,11 @@ export function ReportadosTab() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-content-muted">
-        Los equipos que consultan su partida avisaron de estos movimientos. Cambiá la partida en la
-        misma fila: al elegirla se aplica y el aviso se cierra solo. Si lo arreglaste por otro lado
-        —con una regla, dividiéndolo o excluyéndolo— cerralo con «Ya lo corregí». Los marcados{" "}
+        Los equipos que consultan su partida avisaron de estos movimientos. Cambie la partida en la
+        misma fila: al elegirla se aplica y el aviso se cierra solo. Si lo arregló por otro lado
+        —con una regla, dividiéndolo o excluyéndolo— ciérrelo con «Ya lo corregí». Los marcados{" "}
         <b className="text-content">«No aparece en el banco»</b> son plata que el equipo esperaba y
-        no encontró: si existe, hay que clasificarla; si no entró, cerralo explicando eso.
+        no encontró: si existe, hay que clasificarla; si no entró, ciérrelo explicando eso.
       </p>
       <TableContainer>
         <Table>
@@ -459,7 +459,7 @@ export function ReportadosTab() {
                       actual={
                         rep.clasificacion ? `${rep.concepto} › ${rep.clasificacion}` : ""
                       }
-                      placeholder="Sin clasificar — elegí la partida"
+                      placeholder="Sin clasificar — elija la partida"
                       disabled={guardando === rep.id}
                       onElegir={(c) => corregir(rep, c)}
                     />
@@ -1051,7 +1051,7 @@ function MovsTab({
                             diaria ese dividir en plena calificación estorba». Dividir es la
                             excepción —0 de 31.193 movimientos—, y un enlace permanente bajo cada
                             clasificador compite por la atención con el trabajo de todos los días.
-                            Detrás del menú sigue a un clic de donde estás mirando, que es mejor
+                            Detrás del menú sigue a un clic de donde está mirando, que es mejor
                             que mandarlo a otra pantalla donde habría que volver a buscar el
                             movimiento. */}
                         <div className="flex items-start gap-1">
@@ -1644,7 +1644,7 @@ function ReglasTab({
       )}
 
       {todas.length === 0 ? (
-        <EmptyState message="Todavía no hay reglas. Creá una con «+ Nueva regla», o clasificá un movimiento y aceptá la sugerencia del motor." />
+        <EmptyState message="Todavía no hay reglas. Cree una con «+ Nueva regla», o clasifique un movimiento y acepte la sugerencia del motor." />
       ) : reglas.length === 0 ? (
         <EmptyState message="Ninguna regla coincide con el filtro." />
       ) : (
@@ -1697,11 +1697,11 @@ function NuevaReglaForm({
       .map((s) => s.trim())
       .filter(Boolean);
     if (lista.length === 0) {
-      toast.error("Escribí al menos una palabra clave.");
+      toast.error("Escriba al menos una palabra clave.");
       return;
     }
     if (!destino) {
-      toast.error("Elegí la clasificación que asigna la regla.");
+      toast.error("Elija la clasificación que asigna la regla.");
       return;
     }
     crear.mutate(

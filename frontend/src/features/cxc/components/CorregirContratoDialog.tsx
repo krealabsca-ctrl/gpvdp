@@ -51,7 +51,7 @@ export function CorregirContratoDialog({
 
     // Lo único que sí se resuelve acá es no mandar un pedido vacío.
     if (cambios.cuota === undefined && cambios.dia_pago === undefined && !cambios.modalidad_id) {
-      toast.error("Escribí al menos la cuota, el día de pago o la modalidad.");
+      toast.error("Escriba al menos la cuota, el día de pago o la modalidad.");
       return;
     }
 
@@ -109,7 +109,7 @@ export function CorregirContratoDialog({
               value={modalidadId}
               onChange={(e) => setModalidadId(e.target.value)}
               options={[
-                { value: "", label: contrato.modalidad ? "Sin cambios" : "Elegí una modalidad" },
+                { value: "", label: contrato.modalidad ? "Sin cambios" : "Elija una modalidad" },
                 ...(catalogos?.modalidades ?? []).map((m) => ({ value: m.id, label: m.nombre })),
               ]}
             />

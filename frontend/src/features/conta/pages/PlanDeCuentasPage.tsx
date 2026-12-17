@@ -140,7 +140,7 @@ export function PlanDeCuentasPage() {
           «Contabilidad» en el menú hace suponer que ya hay asientos. */}
       <div className="rounded-lg border border-accent/40 bg-accent/5 px-4 py-3 text-sm text-content">
         <b>Esta pantalla todavía no contabiliza nada.</b> Es el paso 1 de 6: tener el plan de
-        cuentas dentro del sistema. Lo siguiente es relacionarlo con las partidas que ya usás a
+        cuentas dentro del sistema. Lo siguiente es relacionarlo con las partidas que ya usa a
         diario, y recién después se generan asientos.
       </div>
 
@@ -358,7 +358,7 @@ function Previsualizacion({
       <p className="mt-4 text-sm font-medium text-content">¿De quién es este plan?</p>
       <p className="mt-0.5 text-xs text-content-muted">
         Un plan del <b className="text-content">grupo</b> lo comparten las tres empresas. Uno de la{" "}
-        <b className="text-content">empresa</b> es solo de la que tenés activa. Se puede cambiar
+        <b className="text-content">empresa</b> es solo de la que tiene activa. Se puede cambiar
         después volviendo a importar.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">

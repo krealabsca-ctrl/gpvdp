@@ -106,11 +106,24 @@ export function Sidebar({ estado }: { estado: EstadoSidebar }) {
                       isActive ? "text-accent" : "text-content-muted group-hover:text-content",
                     )}
                   />
+                  {/* El `title` acompaña a cada `truncate`: medido el 14-dic-2026, con el menú en
+                      su ancho normal (161 px útiles) se cortan 46 de las 86 descripciones y 3 de
+                      los nombres de pantalla —«Duplicados y exclusiones», «Pagos del sistema
+                      anterior» y «Vacaciones e incapacidades»—, a los que les faltan entre 9 y
+                      30 px. Sin `title`, ese texto no se podía recuperar ni pasando el mouse: la
+                      descripción que existe justo para explicar la pantalla quedaba en «Qué
+                      salidas ya estaban aplic…». Acortar los textos es harina de otro costal y
+                      lo decide quien nombra las pantallas; esto solo deja leer lo que ya dicen. */}
                   <span className="flex min-w-0 flex-col leading-tight">
-                    <span className={cn("truncate text-sm font-medium", isActive ? "text-accent" : "text-content")}>
+                    <span
+                      title={page.label}
+                      className={cn("truncate text-sm font-medium", isActive ? "text-accent" : "text-content")}
+                    >
                       {page.label}
                     </span>
-                    <span className="truncate text-[11px] text-content-muted">{page.descripcion}</span>
+                    <span title={page.descripcion} className="truncate text-[11px] text-content-muted">
+                      {page.descripcion}
+                    </span>
                   </span>
                 </>
               )}

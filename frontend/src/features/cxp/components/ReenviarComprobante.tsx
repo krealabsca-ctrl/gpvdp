@@ -68,8 +68,8 @@ export function ReenviarComprobante({
         />
         <p className="mb-4 mt-1 text-[11px] text-content-muted">
           {doc.proveedor_email
-            ? "Podés cambiarlo para mandárselo a otra persona; la ficha no se toca."
-            : "Este proveedor no tiene correo en la ficha: el que escribas queda guardado ahí."}
+            ? "Puede cambiarlo para mandárselo a otra persona; la ficha no se toca."
+            : "Este proveedor no tiene correo en la ficha: el que escriba queda guardado ahí."}
         </p>
 
         <div className="mb-4 rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs text-content-muted">

@@ -30,14 +30,14 @@ var (
 	// la misma transacción y enlazarlas haría desaparecer la diferencia de los libros sin rastro.
 	ErrReemisionDistintoMonto = errors.New("bancos: esos dos movimientos no tienen el mismo monto; una reemisión del banco conserva la cifra")
 	// ErrReemisionYaEnlazada: alguno de los dos ya participa de otro enlace.
-	ErrReemisionYaEnlazada = errors.New("bancos: alguno de esos dos movimientos ya está enlazado a otro; deshacé ese enlace primero")
+	ErrReemisionYaEnlazada = errors.New("bancos: alguno de esos dos movimientos ya está enlazado a otro; deshaga ese enlace primero")
 	// ErrReemisionFueraDeLibros: alguno ya no cuenta.
 	//
 	// Enlazar algo que ya está fuera de los libros no cambia ningún número y deja un enlace que
 	// miente sobre lo que pasó: diría que se sacó por reemisión cuando salió por otra cosa.
 	ErrReemisionFueraDeLibros = errors.New("bancos: los dos movimientos tienen que estar en los libros para enlazarlos")
 	// ErrMotivoReemisionRequerido: el motivo es obligatorio y la base exige diez caracteres.
-	ErrMotivoReemisionRequerido = errors.New("bancos: decí por qué estos dos movimientos son el mismo hecho (al menos 10 caracteres)")
+	ErrMotivoReemisionRequerido = errors.New("bancos: diga por qué estos dos movimientos son el mismo hecho (al menos 10 caracteres)")
 	// ErrReemisionPeriodoCerrado: el movimiento que saldría está en un mes ya cerrado.
 	//
 	// Cerrar un período es declarar que esos números son definitivos. Sacar plata de un mes cerrado

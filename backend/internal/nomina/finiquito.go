@@ -24,7 +24,7 @@ var (
 	// ErrFiniquitoNoEncontrado indica que el finiquito no existe o no es de la empresa.
 	ErrFiniquitoNoEncontrado = errors.New("nomina: finiquito no encontrado")
 	// ErrFiniquitoDuplicado indica que el empleado ya tiene un finiquito vivo.
-	ErrFiniquitoDuplicado = errors.New("nomina: el empleado ya tiene un finiquito vivo (anulá el anterior para rehacerlo)")
+	ErrFiniquitoDuplicado = errors.New("nomina: el empleado ya tiene un finiquito vivo (anule el anterior para rehacerlo)")
 	// ErrFiniquitoNoEditable exige BORRADOR para modificar o recalcular.
 	ErrFiniquitoNoEditable = errors.New("nomina: el finiquito ya no está en borrador; no se puede modificar")
 	// ErrFiniquitoNoAprobable exige BORRADOR para aprobar.
@@ -41,9 +41,9 @@ var (
 	ErrDiasVacacionesInvalidos = errors.New("nomina: los días de vacaciones pendientes deben estar entre 0 y 365")
 	// ErrFiniquitoRespaldaCorrida impide anular un finiquito en el que ya se apoyó una
 	// liquidación aprobada o pagada (esa liquidación omitió al empleado contando con él).
-	ErrFiniquitoRespaldaCorrida = errors.New("nomina: una liquidación aprobada o pagada se apoyó en este finiquito; no se puede anular (anulá primero esa corrida)")
+	ErrFiniquitoRespaldaCorrida = errors.New("nomina: una liquidación aprobada o pagada se apoyó en este finiquito; no se puede anular (anule primero esa corrida)")
 	// ErrFiniquitoModificado indica que otra sesión editó el borrador mientras se aprobaba.
-	ErrFiniquitoModificado = errors.New("nomina: el finiquito cambió mientras se aprobaba; revisá los datos y volvé a aprobar")
+	ErrFiniquitoModificado = errors.New("nomina: el finiquito cambió mientras se aprobaba; revise los datos y vuelva a aprobar")
 )
 
 // Finiquito es la liquidación de cese de un empleado.

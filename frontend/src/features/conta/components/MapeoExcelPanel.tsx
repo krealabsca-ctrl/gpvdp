@@ -65,7 +65,7 @@ export function MapeoExcelPanel() {
         if (r.aplicadas > 0) {
           toast.success(`${r.aplicadas} partida(s) decidida(s) desde el archivo`);
         } else if (r.rechazos.length > 0) {
-          toast.error("No entró ninguna fila: revisá los rechazos");
+          toast.error("No entró ninguna fila: revise los rechazos");
         }
       },
       onError: (e) => toast.error(mensajeError(e)),
@@ -77,7 +77,7 @@ export function MapeoExcelPanel() {
       <CardHeader>
         <CardTitle>Llenarlo en Excel</CardTitle>
         <CardDescription>
-          Bajá la hoja con las partidas que faltan —ordenadas por la plata que mueven— y el plan de
+          Baje la hoja con las partidas que faltan —ordenadas por la plata que mueven— y el plan de
           cuentas en la segunda hoja. Se llena la columna <strong>Código de cuenta</strong>, o el{" "}
           <strong>motivo</strong> si esa partida no se contabiliza, y se vuelve a subir. Lo que ya
           está decidido viaja también, así que el archivo sirve para revisar y corregir.
@@ -110,7 +110,7 @@ export function MapeoExcelPanel() {
         </div>
         <p className="text-xs text-content-muted">
           La columna de la cuenta sale <strong>vacía</strong>: el sistema no adivina a qué cuenta va
-          cada partida. Esa decisión es contable y queda escrita con tu nombre.
+          cada partida. Esa decisión es contable y queda escrita con su nombre.
         </p>
 
         {res && (
@@ -135,8 +135,8 @@ export function MapeoExcelPanel() {
             {res.rechazos.length > 0 && (
               <>
                 <p className="text-sm">
-                  <strong>{res.rechazos.length} fila(s) no entraron.</strong> El resto sí: corregí
-                  estas en el archivo y volvé a subirlo, no hace falta empezar de nuevo.
+                  <strong>{res.rechazos.length} fila(s) no entraron.</strong> El resto sí: corrija
+                  estas en el archivo y vuelva a subirlo, no hace falta empezar de nuevo.
                 </p>
                 <TableContainer>
                   <Table>

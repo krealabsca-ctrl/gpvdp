@@ -102,7 +102,7 @@ export function EmpleadosPage() {
         <EmptyState
           message={
             puedeGestionar
-              ? "No hay empleados con ese filtro. Usá «Nuevo empleado» para registrar la primera ficha."
+              ? "No hay empleados con ese filtro. Use «Nuevo empleado» para registrar la primera ficha."
               : "No hay empleados con ese filtro."
           }
         />
@@ -191,9 +191,9 @@ function DeduccionesCard({ empleado, puedeGestionar }: { empleado: Empleado; pue
   function onAgregar(e: FormEvent) {
     e.preventDefault();
     const c = montoParaApi(cuota);
-    if (!concepto) return toast.error("Elegí el concepto de la deducción.");
-    if (!etiqueta.trim()) return toast.error("Poné una etiqueta (ej. «Préstamo Asociación»).");
-    if (!c || Number(c) <= 0) return toast.error("Indicá la cuota por quincena/mes.");
+    if (!concepto) return toast.error("Elija el concepto de la deducción.");
+    if (!etiqueta.trim()) return toast.error("Ponga una etiqueta (ej. «Préstamo Asociación»).");
+    if (!c || Number(c) <= 0) return toast.error("Indique la cuota por quincena/mes.");
     const input: DeduccionInput = {
       concepto_id: concepto,
       etiqueta: etiqueta.trim(),
@@ -234,7 +234,7 @@ function DeduccionesCard({ empleado, puedeGestionar }: { empleado: Empleado; pue
           <form onSubmit={onAgregar} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-6">
             <Select
               label="Concepto *"
-              placeholder={conceptosQ.isPending ? "Cargando…" : "Seleccioná…"}
+              placeholder={conceptosQ.isPending ? "Cargando…" : "Seleccione…"}
               value={concepto}
               onChange={(e) => setConcepto(e.target.value)}
               options={conceptosDeduccion.map((c) => ({ value: c.id, label: c.nombre }))}
@@ -369,10 +369,10 @@ function EmpleadoDialog({ empleado, onCerrar }: { empleado: Empleado | null; onC
   function onGuardar(e: FormEvent) {
     e.preventDefault();
     const s = montoParaApi(salario);
-    if (!nombre.trim()) return toast.error("Indicá el nombre completo.");
-    if (!identificacion.trim()) return toast.error("Indicá la identificación.");
-    if (!fechaIngreso) return toast.error("Indicá la fecha de ingreso.");
-    if (!s || Number(s) <= 0) return toast.error("Indicá el salario base (mayor a cero).");
+    if (!nombre.trim()) return toast.error("Indique el nombre completo.");
+    if (!identificacion.trim()) return toast.error("Indique la identificación.");
+    if (!fechaIngreso) return toast.error("Indique la fecha de ingreso.");
+    if (!s || Number(s) <= 0) return toast.error("Indique el salario base (mayor a cero).");
     const input: EmpleadoInput = {
       nombre: nombre.trim(),
       tipo_identificacion: tipoId,
@@ -427,7 +427,7 @@ function EmpleadoDialog({ empleado, onCerrar }: { empleado: Empleado | null; onC
             <Input label="Identificación *" value={identificacion} onChange={(e) => setIdentificacion(e.target.value)} placeholder="1-1420-0356" />
             <Select
               label="Departamento"
-              placeholder="Seleccioná…"
+              placeholder="Seleccione…"
               value={departamento}
               onChange={(e) => setDepartamento(e.target.value)}
               options={(departamentosQ.data ?? []).map((d) => ({ value: d.id, label: d.nombre }))}

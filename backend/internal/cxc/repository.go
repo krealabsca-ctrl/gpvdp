@@ -30,6 +30,18 @@ type Repository interface {
 	// Contratos y cargos
 	ListarContratos(ctx context.Context, empresaID string, f FiltrosContratos) (ListaContratos, error)
 	ContratoPorNumero(ctx context.Context, empresaID, numero string) (Contrato, error)
+
+	// Reparto de la cartera por persona (mig 0132)
+	ListarGestores(ctx context.Context, empresaID, desde, hasta string, tolPromesa, diasSinGestionar int) ([]Gestor, int, error)
+	HayCobrosEnElPeriodo(ctx context.Context, empresaID, desde, hasta string) (bool, error)
+	HayGestionesEnElPeriodo(ctx context.Context, empresaID, desde, hasta string) (bool, error)
+	GuardarPlazoCredito(ctx context.Context, empresaID, asociacionID string, dias int) error
+	GuardarEncargadoDeAsociacion(ctx context.Context, empresaID, asociacionID, gestorID string) (int, error)
+	GuardarGestor(ctx context.Context, empresaID, id, nombre, usuarioID string, activo bool) (Gestor, error)
+	AsignarGestorPorFiltro(ctx context.Context, empresaID string, f FiltrosContratos, gestorID, usuarioID string) (int, error)
+	AsignarGestorAContratos(ctx context.Context, empresaID string, numeros []string, gestorID, usuarioID string) (int, error)
+	GestorDelUsuario(ctx context.Context, empresaID, usuarioID string) (string, error)
+	UsuariosDeLaEmpresa(ctx context.Context, empresaID string) ([]UsuarioRef, error)
 	// CorregirContrato arregla los datos que dejaron al contrato fuera de la generación de cargos
 	// y vuelve a DERIVAR la marca de revisión (nadie la desmarca a mano).
 	CorregirContrato(ctx context.Context, empresaID, contratoID string, cambios map[string]any) (Contrato, error)
@@ -113,11 +125,15 @@ type Resolucion struct {
 	Modalidades  map[string]string `json:"modalidades"`  // nombre → id
 	FormasPago   map[string]string `json:"formas_pago"`  // nombre → id
 	Asociaciones map[string]string `json:"asociaciones"` // nombre → id
+	// Gestores: quién cobra. Catálogo igual que los otros (mig 0132); el archivo lo alimenta
+	// con la columna «Gestor» y el supervisor lo corrige después.
+	Gestores map[string]string `json:"gestores"` // nombre → id
 	// Nuevas: las entradas que NO existían y se crearían.
 	SedesNuevas        []string `json:"sedes_nuevas"`
 	AsociacionesNuevas []string `json:"asociaciones_nuevas"`
 	ModalidadesNuevas  []string `json:"modalidades_desconocidas"`
 	FormasPagoNuevas   []string `json:"formas_pago_desconocidas"`
+	GestoresNuevos     []string `json:"gestores_nuevos"`
 }
 
 // Aplicado es el resultado de escribir los contratos.
@@ -139,6 +155,9 @@ type ContratoGenerable struct {
 	Cuota       decimal.Decimal
 	MesesCiclo  int
 	Quincenal   bool
+	// PlazoCreditoDias: el crédito de la asociación que cobra este contrato (0 = ninguna, o contado).
+	// Sale del catálogo de asociaciones y no del contrato: el plazo lo concede la asociación.
+	PlazoCreditoDias int
 	// Motivo: por qué este contrato NO puede generar cargos ("" = sí puede).
 	//
 	// Lo resuelve el SQL y viaja en la fila en vez de filtrarse en el WHERE. Es a propósito: antes
@@ -288,9 +307,11 @@ func (r *pgRepository) ResolverCatalogo(ctx context.Context, empresaID string, f
 	res := Resolucion{
 		Sedes: map[string]string{}, Modalidades: map[string]string{},
 		FormasPago: map[string]string{}, Asociaciones: map[string]string{},
+		Gestores: map[string]string{},
 	}
 	// Nombres distintos que trae el archivo.
 	sedes, modalidades, formas, asociaciones := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	gestores := map[string]bool{}
 	for _, f := range filas {
 		if n := nombreSede(f); n != "" {
 			sedes[n] = true
@@ -303,6 +324,9 @@ func (r *pgRepository) ResolverCatalogo(ctx context.Context, empresaID string, f
 		}
 		if f.Asociacion != "" {
 			asociaciones[f.Asociacion] = true
+		}
+		if f.GestorOrigen != "" {
+			gestores[f.GestorOrigen] = true
 		}
 	}
 	cargar := func(tabla string, nombres map[string]bool, dest map[string]string, nuevas *[]string) error {
@@ -350,6 +374,9 @@ func (r *pgRepository) ResolverCatalogo(ctx context.Context, empresaID string, f
 		return Resolucion{}, err
 	}
 	if err := cargar("cxc_asociacion", asociaciones, res.Asociaciones, &res.AsociacionesNuevas); err != nil {
+		return Resolucion{}, err
+	}
+	if err := cargar("cxc_gestor", gestores, res.Gestores, &res.GestoresNuevos); err != nil {
 		return Resolucion{}, err
 	}
 	return res, nil
@@ -410,6 +437,15 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 		}
 		res.Asociaciones[n] = id
 	}
+	// Un gestor nuevo es SOLO UN NOMBRE: no trae cuenta ni permisos, así que crearlo no le da
+	// acceso a nadie. Por eso puede nacer del archivo, igual que una sede.
+	for _, n := range res.GestoresNuevos {
+		id, err := crear("cxc_gestor", n, nil)
+		if err != nil {
+			return Aplicado{}, err
+		}
+		res.Gestores[n] = id
+	}
 
 	var out Aplicado
 	const upsert = `
@@ -418,13 +454,21 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 			servicio, tipo_servicio, modalidad_id, forma_pago_id, asociacion_id,
 			dia_pago, cuota_vigente, fecha_inicial, fecha_primer_cobro, tarjeta_vence,
 			score_origen, estado_origen, morosidad_origen, dias_vencidos_origen, saldo_origen,
-			revision_pendiente, revision_motivo, fecha_proximo_pago
+			revision_pendiente, revision_motivo, fecha_proximo_pago, gestor_origen, gestor_id
 		) VALUES (
 			$1::uuid, $2, NULLIF($3,'')::uuid, $4, $5, $6, $7,
 			$8, $9, NULLIF($10,'')::uuid, NULLIF($11,'')::uuid, NULLIF($12,'')::uuid,
 			NULLIF($13,'')::smallint, $14::numeric, NULLIF($15,'')::date, NULLIF($16,'')::date, NULLIF($17,'')::date,
 			NULLIF($18,'')::int, $19, $20, NULLIF($21,'')::int, NULLIF($22,'')::numeric,
-			$23, $24, NULLIF($25,'')::date
+			$23, $24, NULLIF($25,'')::date, $26,
+			-- EL GESTOR DE UN CONTRATO NUEVO: manda el archivo ($27); si viene sin gestor y el
+			-- contrato entra por una asociación, queda a nombre del encargado de esa asociación.
+			-- Es la regla del negocio para las ventas nuevas de asociación, y evita que cada una
+			-- nazca sin dueño. Solo aplica al INSERT: en el UPDATE de abajo manda lo que ya había.
+			COALESCE(
+				NULLIF($27,'')::uuid,
+				(SELECT a.gestor_id FROM cxc_asociacion a WHERE a.id = NULLIF($12,'')::uuid)
+			)
 		)
 		ON CONFLICT (empresa_id, numero) DO UPDATE SET
 			-- UN CAMPO QUE EL ARCHIVO NO TRAE NO BORRA EL QUE YA HABÍA.
@@ -475,6 +519,22 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 			morosidad_origen = COALESCE(NULLIF(EXCLUDED.morosidad_origen,''), contrato_cxc.morosidad_origen),
 			dias_vencidos_origen = COALESCE(EXCLUDED.dias_vencidos_origen, contrato_cxc.dias_vencidos_origen),
 			saldo_origen = COALESCE(EXCLUDED.saldo_origen, contrato_cxc.saldo_origen),
+			-- El gestor se CONSERVA si el archivo no lo trae: es la decisión de la Jefatura —una vez
+			-- cargado se mantiene— y un recorte sin esa columna dejaría la cartera sin dueño otra vez.
+			gestor_origen = COALESCE(NULLIF(EXCLUDED.gestor_origen,''), contrato_cxc.gestor_origen),
+			-- LO QUE ASIGNÓ UNA PERSONA, EL ARCHIVO NO LO TOCA.
+			--
+			-- Decisión de la Jefatura: la reasignación la hace el supervisor y la importación no
+			-- la pisa. La columna gestor_asignado_por con valor significa que alguien lo decidió a mano,
+			-- y entonces este contrato ya no se mueve por archivo. Si nadie lo tocó, manda el
+			-- archivo: el gestor entra, y cambia cuando cambia allá.
+			--
+			-- La columna gestor_origen SÍ se sigue actualizando arriba aunque la asignación esté
+			-- congelada: es lo que deja ver que el sistema viejo dice otra cosa que el supervisor.
+			gestor_id = CASE
+				WHEN contrato_cxc.gestor_asignado_por IS NOT NULL THEN contrato_cxc.gestor_id
+				ELSE COALESCE(EXCLUDED.gestor_id, contrato_cxc.gestor_id)
+			END,
 			revision_pendiente = EXCLUDED.revision_pendiente,
 			revision_motivo = EXCLUDED.revision_motivo,
 			actualizado_en = now()
@@ -517,7 +577,8 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 			f.Servicio, f.TipoServicio, modID, formaID, res.Asociaciones[f.Asociacion],
 			textoODefecto(f.DiaPago), cuota.String(), f.FechaInicial, f.PrimerCobro, f.TarjetaVence,
 			punteroInt(f.ScoreOrigen), f.EstadoOrigen, f.MorosidadOrigen, punteroInt(f.DiasVencidosOrigen),
-			punteroDecimal(f.SaldoOrigen), motivos != "", motivos, f.ProximoPago,
+			punteroDecimal(f.SaldoOrigen), motivos != "", motivos, f.ProximoPago, f.GestorOrigen,
+			res.Gestores[f.GestorOrigen],
 		).Scan(&insertado)
 		if err != nil {
 			return Aplicado{}, fmt.Errorf("cxc: guardar contrato %s: %w", f.Numero, err)

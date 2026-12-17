@@ -138,7 +138,7 @@ export function ConsultasLentasPage() {
 
           {datos?.disponible && datos.consultas.length === 0 && (
             <p className="py-6 text-center text-sm text-content-muted">
-              Todavía no hay consultas medidas. Usá el sistema un rato y volvé.
+              Todavía no hay consultas medidas. Use el sistema un rato y vuelva.
             </p>
           )}
 

@@ -33,6 +33,7 @@ package bancos
 import (
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/shopspring/decimal"
 )
@@ -101,6 +102,24 @@ func RecortarAMisPartidas(ctrl ControlIngreso, partidas []PartidaDelUsuario) MiI
 		}
 		mi.Lineas = append(mi.Lineas, l)
 	}
+	// DE MAYOR A MENOR POR LO QUE ENTRÓ, y no en el orden que traía el control de Finanzas.
+	//
+	// Medido el 16-dic-2026 sobre las 13 partidas de un cobrador: ese orden heredado dejaba
+	// «Asociaciones / Cooperativas» —₡250 639 873,51, el 45,7 % de TODO su ingreso— en la posición
+	// 11 de 13, detrás de una partida de ₡7 279 (0,0 %). Quien abre esta pantalla pregunta de
+	// dónde viene la plata; lo primero que leía era lo que no mueve nada.
+	//
+	// Estable, para que dos partidas del mismo monto no bailen entre una carga y otra.
+	sort.SliceStable(mi.Lineas, func(i, j int) bool {
+		a, errA := decimal.NewFromString(mi.Lineas[i].Real)
+		b, errB := decimal.NewFromString(mi.Lineas[j].Real)
+		if errA != nil || errB != nil {
+			// Un real ilegible no se adelanta ni se atrasa: se queda donde estaba.
+			return false
+		}
+		return a.GreaterThan(b)
+	})
+
 	mi.MetaTotal = meta.StringFixed(2)
 	mi.RealTotal = real.StringFixed(2)
 	mi.Diferencia = real.Sub(meta).StringFixed(2)
@@ -119,10 +138,10 @@ func avisoDeMiIngreso(mi MiIngreso, meta decimal.Decimal) string {
 		// servicio, con ErrSinPartidasDeIngreso.
 		return ""
 	case meta.IsZero():
-		return "Ninguna de tus partidas tiene meta declarada en este rango: lo que ves es lo que entró, " +
+		return "Ninguna de sus partidas tiene meta declarada en este rango: lo que ve es lo que entró, " +
 			"sin nada contra qué compararlo."
 	case mi.SinMeta > 0:
-		return fmt.Sprintf("%d de tus partidas registró ingreso sin meta propia: entra en el total pero "+
+		return fmt.Sprintf("%d de sus partidas registró ingreso sin meta propia: entra en el total pero "+
 			"no se juzga.", mi.SinMeta)
 	}
 	return ""

@@ -35,6 +35,46 @@ type reglaParametro struct {
 // Se actualiza cuando un parámetro empieza a ser leído: mover una línea de «pendiente» a
 // «leidoPor» es lo que desbloquea su edición en la pantalla.
 var reglasParametros = map[string]reglaParametro{
+	// LAS METAS DEL GESTOR. Vacía = el indicador se muestra sin juzgarse; con valor, la pantalla
+	// de Gestores lo pinta contra ella. Esa es la respuesta a «qué se le mide al gestor»: lo
+	// decide Cobranza llenando estas casillas, no el código.
+	"META_COBERTURA_GESTION": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, para juzgar la cobertura de gestión",
+		nota:     "vacío = el indicador se muestra pero no se evalúa",
+	},
+	"META_CUMPLIMIENTO_PROMESAS": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, para juzgar el cumplimiento de promesas",
+		nota:     "vacío = el indicador se muestra pero no se evalúa",
+	},
+	"META_RECUPERADO": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, para juzgar la recuperación",
+		nota:     "vacío = el indicador se muestra pero no se evalúa",
+	},
+	"META_CONTACTOS_EFECTIVOS": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, para juzgar cuántos de sus intentos llegan a la persona",
+		nota:     "vacío = el indicador se muestra pero no se evalúa",
+	},
+	"META_PROMESAS_OBTENIDAS": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, para juzgar cuántos de sus contactos cierran en compromiso",
+		nota:     "vacío = el indicador se muestra pero no se evalúa",
+	},
+	// Esta es un TECHO y no un piso: acá MENOS es mejor, y pasarse del número es lo que incumple.
+	"META_SIN_GESTIONAR": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, como máximo tolerable de cartera vencida sin tocar",
+		nota:     "vacío = no se evalúa; acá MENOS es mejor, la meta es un techo",
+	},
+	// Mide CAMBIOS de dato tras una gestión con dato malo, no correcciones verificadas.
+	"META_DATOS_CORREGIDOS": {
+		tipo: "porcentaje_opcional", min: 0, max: 100,
+		leidoPor: "la pantalla de Gestores, para juzgar cuántos datos malos se arreglaron después",
+		nota:     "vacío = no se evalúa; mide cambios de dato, no correcciones verificadas",
+	},
 	"DIAS_SIN_GESTIONAR": {
 		tipo: "entero", min: 1, max: 3650,
 		leidoPor: "la cola de cobro, para marcar un contrato como desatendido",
@@ -182,6 +222,18 @@ func validarParametro(clave, valor string) error {
 		m, err := decimal.NewFromString(strings.TrimSpace(valor))
 		if err != nil || m.Sign() < 0 {
 			return &ErrParametroInvalido{Clave: clave, Motivo: "tiene que ser un monto de cero o más"}
+		}
+	case "porcentaje_opcional":
+		// Vacío es una respuesta válida y SIGNIFICA algo: «este indicador no se evalúa». Por eso
+		// no es un entero con un centinela, sino un tipo propio: borrar la meta es la forma de
+		// decir que el indicador vuelve a ser informativo.
+		if strings.TrimSpace(valor) == "" {
+			return nil
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(valor))
+		if err != nil || n < r.min || n > r.max {
+			return &ErrParametroInvalido{Clave: clave,
+				Motivo: fmt.Sprintf("tiene que ser un porcentaje entre %d y %d (o quedar vacío para no evaluar)", r.min, r.max)}
 		}
 	case "fecha_opcional":
 		if strings.TrimSpace(valor) == "" {

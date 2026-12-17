@@ -11,6 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
   TableProperties,
+  Copy as CopyIcon,
   Scale as ScaleIcon,
   Banknote,
   BarChart3,
@@ -109,7 +110,7 @@ export const MODULES: NavModule[] = [
       // Va PRIMERA a propósito: para los roles de consulta por segmento es la única página del
       // módulo, y `primeraRutaAccesible` recorre esta lista en orden para aterrizarlos. Si
       // estuviera al final, el equipo de Asociaciones entraría a «Sin acceso» y de ahí se iría.
-      { label: "Mi partida", descripcion: "Lo que entró en tu segmento", to: "/mi-segmento", icon: Landmark, permiso: "bancos.ver_mi_segmento" },
+      { label: "Mi partida", descripcion: "Lo que entró en su segmento", to: "/mi-segmento", icon: Landmark, permiso: "bancos.ver_mi_segmento" },
       { label: "Dashboard", descripcion: "KPIs del período", to: "/", end: true, icon: LayoutDashboard, permiso: "bancos.ver_dashboard" },
       { label: "Clasificar", descripcion: "Bandeja: motor, traslados y reglas", to: "/clasificar", icon: ClipboardCheck, permiso: "bancos.ver_clasificar", anchoCompleto: true },
       // El Importador no tiene nada que LEER: es el formulario de carga. Su permiso de lectura es
@@ -206,6 +207,20 @@ export const MODULES: NavModule[] = [
         icon: CalendarRange,
         permiso: "bancos.ver_control",
       },
+      // Última del grupo, y con el permiso de CARGAR y no el de ver (mig 0138).
+      //
+      // Iba con `bancos.ver_control` por herencia de cuando el formulario vivía al pie del
+      // control, y eso le ofrecía la pantalla a todo el que pudiera LEER el presupuesto:
+      // Supervisor, Auxiliar, Gerencia General y Auditor entraban a un formulario cuyo botón
+      // de guardar el servidor les iba a rechazar. Una pantalla que existe para cargar no se
+      // le ofrece a quien no puede cargar.
+      {
+        label: "Cargar presupuesto",
+        descripcion: "Montos, gerencias y áreas",
+        to: "/presupuesto/administrar",
+        icon: PiggyBank,
+        permiso: "bancos.cargar_presupuesto",
+      },
       { label: "Proyecciones", descripcion: "Cierre de mes", to: "/proyecciones", icon: TrendingUp, permiso: "bancos.ver_proyecciones" },
     ],
   },
@@ -230,7 +245,7 @@ export const MODULES: NavModule[] = [
       // la cartera.
       {
         label: "Ciclo de efectivo",
-        descripcion: "DSO, DPO y cuánto financiás vos",
+        descripcion: "DSO, DPO y cuánto financia usted",
         to: "/ratios",
         icon: Timer,
         permiso: "ratios.ver",
@@ -279,6 +294,7 @@ export const MODULES: NavModule[] = [
       // (el acta mensual de Bancos)—. Va con `cxp.ver` y no con un permiso de tesorería: es una
       // cifra de cuadre y tiene que alcanzarla quien audita, no solo quien paga.
       { label: "Arqueo de pagos", descripcion: "Lo que dice que se pagó y el banco no debitó", to: "/cxp/arqueo", icon: ScaleIcon },
+      { label: "Facturas repetidas", descripcion: "Mismo proveedor, monto y día", to: "/cxp/repetidos", icon: CopyIcon },
       // Va PEGADO al Dashboard porque son las dos preguntas grandes y se confunden: el Dashboard
       // mira cómo va el PROCESO (qué debemos, qué vence, qué está trabado) y esto mira EN QUÉ SE
       // VA LA PLATA. El subtítulo nombra el ítem y el precio, que es lo que no está en ningún otro
@@ -344,7 +360,9 @@ export const MODULES: NavModule[] = [
         icon: BellRing,
         permiso: "cxc.preventivo",
       },
+      { label: "Mi cartera", descripcion: "Los contratos que me toca cobrar", to: "/cxc/cartera?mio=1", icon: UserCheck },
       { label: "Cartera", descripcion: "Contratos, cargos y saldo", to: "/cxc/cartera", icon: HandCoins, anchoCompleto: true },
+      { label: "Gestores", descripcion: "Quién cobra qué, y quién no tiene dueño", to: "/cxc/gestores", icon: UserCheck },
       { label: "Cobros", descripcion: "Lo que entró y a qué se aplicó", to: "/cxc/cobros", icon: Coins },
       { label: "Arreglos de pago", descripcion: "Planes pactados y cartera morosa", to: "/cxc/arreglos", icon: Handshake, permiso: "cxc.arreglos" },
       { label: "Asociaciones", descripcion: "Planillas solidaristas: esperado vs cobrado", to: "/cxc/asociaciones", icon: Building2 },
@@ -412,8 +430,8 @@ export const MODULES: NavModule[] = [
       // es toda la función. Y el nombre es parte de ella —ya nos costó una vez que horas extra y
       // vacaciones existieran y nadie las hallara porque el menú decía «Ausencias»—, así que acá
       // dice textualmente lo que la persona viene a hacer.
-      { label: "Pedir mis vacaciones", descripcion: "Tu saldo y tus solicitudes", to: "/rrhh/mis-vacaciones", icon: CalendarDays, permiso: "rrhh.vacaciones.mias" },
-      { label: "Vacaciones del equipo", descripcion: "Aprobar los días de tu gente", to: "/rrhh/vacaciones-equipo", icon: UserCheck, permiso: "rrhh.vacaciones.equipo" },
+      { label: "Pedir mis vacaciones", descripcion: "Su saldo y sus solicitudes", to: "/rrhh/mis-vacaciones", icon: CalendarDays, permiso: "rrhh.vacaciones.mias" },
+      { label: "Vacaciones del equipo", descripcion: "Aprobar los días de su gente", to: "/rrhh/vacaciones-equipo", icon: UserCheck, permiso: "rrhh.vacaciones.equipo" },
       { label: "Finiquitos", descripcion: "Cese conforme al CT + provisiones", to: "/rrhh/finiquitos", icon: HandCoins },
       { label: "Parámetros", descripcion: "Cargas, renta y conceptos", to: "/rrhh/parametros", icon: SlidersHorizontal },
     ],
@@ -433,7 +451,7 @@ export const MODULES: NavModule[] = [
     pages: [
       {
         label: "Consolidado",
-        descripcion: "Las empresas que podés ver, sumadas",
+        descripcion: "Las empresas que puede ver, sumadas",
         to: "/grupo",
         icon: Building2,
         end: true,

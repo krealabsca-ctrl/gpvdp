@@ -326,7 +326,7 @@ export function ProveedoresPage() {
               />
               <Select
                 label="Tipo de identificación"
-                placeholder="Seleccioná…"
+                placeholder="Seleccione…"
                 value={form.tipo_identificacion}
                 onChange={(e) => set("tipo_identificacion", e.target.value)}
                 options={TIPO_OPTIONS}
@@ -407,8 +407,8 @@ export function ProveedoresPage() {
                           // arriba» con el plazo en cero sería prometer que vencen el día que se
                           // emiten, y lo que hace el sistema es seguir tomando el vencimiento del
                           // comprobante. El candado sí se levanta: son dos efectos distintos.
-                          "Sus facturas nuevas NO nacerán trancadas aunque el comprobante diga «contado». Como el plazo de arriba está en 0, el vencimiento lo sigue poniendo el comprobante: si tenés el plazo pactado, escribilo arriba. Esto no toca las que ya entraron."
-                      : "Se usa lo que trae el comprobante: si declara un plazo que no es el pactado —hay proveedores que ponen 90 días por defecto— vence cuando él diga, y si declara «contado» la factura nace trancada para pago por banco. Si este proveedor siempre declara contado y en realidad es a crédito, elegí «A esta ficha»."}
+                          "Sus facturas nuevas NO nacerán trancadas aunque el comprobante diga «contado». Como el plazo de arriba está en 0, el vencimiento lo sigue poniendo el comprobante: si tiene el plazo pactado, escríbalo arriba. Esto no toca las que ya entraron."
+                      : "Se usa lo que trae el comprobante: si declara un plazo que no es el pactado —hay proveedores que ponen 90 días por defecto— vence cuando él diga, y si declara «contado» la factura nace trancada para pago por banco. Si este proveedor siempre declara contado y en realidad es a crédito, elija «A esta ficha»."}
                   </p>
                 </>
               )}
@@ -433,7 +433,7 @@ export function ProveedoresPage() {
                   )}
                 </div>
                 <span className="text-[11px] text-content-muted">
-                  Sus facturas nacerán pre-clasificadas con esto. Podés buscar o crear una categoría nueva ahí mismo.
+                  Sus facturas nacerán pre-clasificadas con esto. Puede buscar o crear una categoría nueva ahí mismo.
                 </span>
               </div>
               <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-content">

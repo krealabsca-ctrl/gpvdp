@@ -108,7 +108,12 @@ function mensualConVentana(): MiIngresoMensual {
         diferencia: "",
         cumplido_pct: "",
         estado: "SIN_META",
-        en_curso: false,
+        en_curso: true,
+        // Viene proyección en la respuesta A PROPÓSITO: con la ventana puesta la pantalla la
+        // tiene que callar igual. Proyectar a fin de mes una ventana que ya puede estar cerrada
+        // no significa nada, y si el servidor la manda igual, el que decide es la pantalla.
+        proyectado: "9000000.00",
+        estado_proyectado: "SIN_META",
       },
     ],
     meses_comparables: 0,
@@ -122,9 +127,25 @@ function mensualConVentana(): MiIngresoMensual {
     ventana: { desde: 15, hasta: 20 },
     aviso:
       "Estás viendo solo del 15 al 20 de cada mes. La meta se declara por mes completo, así que " +
-      "no hay contra qué comparar esos días: se muestra lo que entró, sin cumplimiento. Quitá el " +
+      "no hay contra qué comparar esos días: se muestra lo que entró, sin cumplimiento. Quite el " +
       "rango de días para volver a verlo.",
   };
+}
+
+/** La serie SIN recortar: el mismo canal de cobro con el total del rango entero. */
+function serieDelRangoEntero() {
+  return {
+    desde: "2026-01",
+    hasta: "2026-11",
+    partidas: [
+      {
+        clasificacion_id: "c-dat",
+        clasificacion: "Datafonos",
+        total: "95855286.35",
+        serie: [{ periodo: "2026-08", monto: "95855286.35", movs: 1397 }],
+      },
+    ],
+  } as never;
 }
 
 function serieConVentana() {
@@ -180,7 +201,7 @@ describe("El rango de días en «Mi ingreso»", () => {
 
     await userEvent.type(screen.getByLabelText("Día desde"), "15");
 
-    await screen.findByText(/Poné los dos días para filtrar/);
+    await screen.findByText(/Ponga los dos días para filtrar/);
     // Y la meta sigue ahí: la tabla NO se recortó.
     expect(screen.getAllByText("Meta").length).toBeGreaterThan(0);
     expect(estaRecortada()).toBe(false);
@@ -211,7 +232,9 @@ describe("El rango de días en «Mi ingreso»", () => {
     // Las columnas que no se pueden sostener desaparecen…
     expect(screen.queryByText("Diferencia")).toBeNull();
     expect(screen.queryByText("Estado")).toBeNull();
-    expect(screen.queryByText("Al cierre del mes")).toBeNull();
+    // La proyección ya no es una columna sino una línea debajo de la tabla (16-dic-2026): se
+    // calla por la misma razón por la que se callaba la columna.
+    expect(screen.queryByText(/Al ritmo de hoy/)).toBeNull();
     // …y las que sí, se quedan: esconder la meta no es esconder el dato.
     expect(screen.getAllByText("Ingresó").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/5\D120\D000/).length).toBeGreaterThan(0);
@@ -232,24 +255,60 @@ describe("El rango de días en «Mi ingreso»", () => {
     await screen.findByText(/Entró del 15 al 20 de cada mes/);
   });
 
-  // «POR DÓNDE ENTRÓ» SE RECORTA TAMBIÉN, y por eso sale de la serie y no del otro endpoint.
+  /**
+   * LA MATRIZ SE RECORTA TAMBIÉN, y por eso sale de la serie y no del otro endpoint.
+   *
+   * Hasta el 17-dic esto se medía sobre «Por dónde entró», la tabla que estaba debajo. Se quitó
+   * por repetir lo que dice la matriz, y la medición se mudó a la matriz sin cambiar de
+   * pregunta: con la ventana puesta, ninguna cifra del rango entero puede quedarse en pantalla.
+   * Los dos endpoints valen a propósito ₡95,8 M y ₡5,1 M, para que la confusión se vea.
+   */
   it("no deja el total del rango entero debajo de la tabla recortada", async () => {
     vi.mocked(bancosApi.miIngreso).mockResolvedValue(resumen());
     vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(mensualNormal());
-    vi.mocked(bancosApi.miSerieDeIngreso).mockResolvedValue(serieConVentana());
+    vi.mocked(bancosApi.miSerieDeIngreso).mockResolvedValue(serieDelRangoEntero());
     // Antes de poner la ventana, el total del rango entero SÍ está: así la prueba distingue
     // «desapareció porque la ventana lo recortó» de «nunca estuvo».
     render(<MiIngresoPage />, { wrapper: envoltorio });
-    await screen.findByText(/95\D855\D286/);
+    // Sale DOS veces: la celda del mes y el total de la fila, que con un solo mes valen igual.
+    await screen.findAllByText(/95\D855\D286/);
 
     vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(mensualConVentana());
+    vi.mocked(bancosApi.miSerieDeIngreso).mockResolvedValue(serieConVentana());
     await userEvent.type(screen.getByLabelText("Día desde"), "15");
     await userEvent.type(screen.getByLabelText("Día hasta"), "20");
 
     // Lo que entró EN LA VENTANA, sacado de la serie…
     await waitFor(() => expect(screen.getAllByText(/5\D120\D000/).length).toBeGreaterThan(0));
-    // …y NO los ₡95,8 M del rango entero, que es lo que traía el otro endpoint.
-    expect(screen.queryByText(/95\D855\D286/)).toBeNull();
+    // …y NO los ₡95,8 M del rango entero, que es lo que sigue trayendo `miIngreso`.
+    expect(screen.queryAllByText(/95\D855\D286/)).toHaveLength(0);
+  });
+
+  /**
+   * LOS MOVIMIENTOS NO SE PIERDEN CON LA VENTANA PUESTA.
+   *
+   * Con la ventana, la meta y la diferencia no se dibujan —la meta se autoriza por MES COMPLETO
+   * y medirla contra seis días diría «no llegó» siempre—, así que lo que queda es lo que entró y
+   * cuántos movimientos lo trajeron. Esa cuenta es justo la que dice cuánto cabe en esos días.
+   *
+   * Antes era una columna que podía esconderse en pantalla angosta; desde que el mes a mes es
+   * una matriz, es una fila del pie. El dato es el mismo y la prueba cuida lo mismo: que esté.
+   */
+  it("con la ventana puesta los movimientos se quedan", async () => {
+    vi.mocked(bancosApi.miIngreso).mockResolvedValue(resumen());
+    vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(mensualNormal());
+    vi.mocked(bancosApi.miSerieDeIngreso).mockResolvedValue(serieConVentana());
+    await conLaVentanaPuesta();
+
+    const filaMovs = [...document.querySelectorAll("tbody tr")].find((tr) =>
+      tr.querySelector("td")?.textContent?.startsWith("Movimientos"),
+    );
+    expect(filaMovs, "la fila de movimientos desapareció con la ventana puesta").toBeTruthy();
+    // Y la meta SÍ se calla, que es la otra mitad de la decisión.
+    const filaMeta = [...document.querySelectorAll("tbody tr")].find((tr) =>
+      tr.querySelector("td")?.textContent?.startsWith("Meta"),
+    );
+    expect(filaMeta, "con la ventana puesta no se mide contra la meta").toBeFalsy();
   });
 
   // QUITARLO VUELVE TODO A SU LUGAR: un apagado que se quedara pegado rompería el uso de siempre.

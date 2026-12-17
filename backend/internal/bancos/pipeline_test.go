@@ -11,6 +11,11 @@ import (
 
 // fakeRepo implementa Repository en memoria para probar el servicio.
 type fakeRepo struct {
+	// Auditoría del presupuesto: lo que el repositorio devolvería, y lo que el service le pidió
+	// (para comprobar que el tope y el filtro por área llegan hasta la consulta).
+	eventosPresupuesto   []EventoAuditoriaCrudo
+	pidioAuditoriaDepto  string
+	pidioAuditoriaLimite int
 	// areasDelUsuario: el alcance de «Mi presupuesto» (mig 0124). Nil por defecto a propósito.
 	areasDelUsuario []AreaDelUsuario
 	// Y el de la mitad de ingreso (mig 0125), por partida.
@@ -97,6 +102,13 @@ type fakeRepo struct {
 	// Outlook del año (la tercera columna).
 	realPorMes  map[string][2]decimal.Decimal
 	metasPorMes map[string][2]decimal.Decimal
+	// Lo que el repositorio devuelve CUANDO hay recorte, para poder probar que el outlook de un
+	// área no se arma con los números de la empresa entera.
+	realPorMesAmbito  map[string][2]decimal.Decimal
+	metasPorMesAmbito map[string][2]decimal.Decimal
+	nombreAmbito      string
+	errNombreAmbito   error
+	ambitosPedidos    []AmbitoOutlook
 	// Subpresupuesto por partida y administración del catálogo de departamentos
 	presuClasifID  string
 	usoDepto       UsoDepartamento

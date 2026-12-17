@@ -32,7 +32,7 @@ func (h *Handler) PrevisualizarCarpeta(c *gin.Context) {
 		Nombres []string `json:"nombres"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mandá la lista de nombres de archivo")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mande la lista de nombres de archivo")
 		return
 	}
 	if len(in.Nombres) > topeArchivosCarpeta {

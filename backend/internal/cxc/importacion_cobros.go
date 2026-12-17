@@ -144,9 +144,10 @@ func LeerCobros(h Hoja, r ReglasCobros) ([]FilaCobro, error) {
 			f.Motivos = append(f.Motivos, "sin fecha de pago legible")
 		}
 
-		// El año no viene en el Concepto: se toma del de la fecha de pago.
-		anio := anioDe(f.FechaPago)
-		f.Aplicaciones = LeerAplicacionesDelConcepto(f.Concepto, anio)
+		// El año no viene en el Concepto: sale de la fecha del pago, eligiendo el que deja
+		// el período más cerca de ese mes. El monto del pago va también porque es la única
+		// restricción dura con que desambiguar un corte ambiguo («…24/75000.00»).
+		f.Aplicaciones = LeerAplicacionesDelConcepto(f.Concepto, f.FechaPago, monto)
 		// Si el origen decía a qué períodos iba y la suma no cuadra con el monto, hay que
 		// mirarlo: no se corrige en silencio ni se descarta la información.
 		if len(f.Aplicaciones) > 0 {
@@ -174,15 +175,24 @@ func LeerCobros(h Hoja, r ReglasCobros) ([]FilaCobro, error) {
 //
 //	"M/JULIO - Ice Corporacion Brunca Zafiro5000.00"
 //	"1Q/JULIO - Adepsa Zafiro2500.00, PAGO PARCIAL - 2Q/JULIO - … cuota250.00"
+//	"PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00"   ← el plan termina en dígito
 //
 // Es la pieza que permite reconstruir la historia de cargos en la migración: el sistema de
 // origen YA sabía a qué período iba cada cobro, solo que lo guardaba en un texto donde
 // nadie podía sumarlo ni auditarlo.
-func LeerAplicacionesDelConcepto(concepto string, anio int) []AplicacionLeida {
-	if strings.TrimSpace(concepto) == "" || anio == 0 {
+//
+// `total` es el valor del pago y se usa para DESAMBIGUAR, no para corregir: cuando el plan
+// termina en dígito («MEMORIAL 24/7» + «5000.00» = «…24/75000.00») el corte del monto tiene
+// varias lecturas posibles, y la única restricción dura es que los tramos sumen el pago. Si
+// exactamente una combinación suma el total, esa es. Si ninguna o más de una lo hacen, se
+// deja la lectura directa y la fila queda con el aviso de descuadre: antes que adivinar un
+// monto, se prefiere que una persona lo mire.
+func LeerAplicacionesDelConcepto(concepto string, fechaRef string, total decimal.Decimal) []AplicacionLeida {
+	if strings.TrimSpace(concepto) == "" {
 		return nil
 	}
 	out := []AplicacionLeida{}
+	candidatos := [][]decimal.Decimal{}
 	// Cada tramo va separado por coma. La coma no aparece dentro de los montos del origen
 	// (usan punto decimal), así que es un separador seguro.
 	for _, tramo := range strings.Split(concepto, ",") {
@@ -192,20 +202,69 @@ func LeerAplicacionesDelConcepto(concepto string, anio int) []AplicacionLeida {
 		}
 		parcial := strings.Contains(strings.ToUpper(t), "PAGO PARCIAL")
 		// El período puede venir después de «PAGO PARCIAL - ».
-		periodo, ok := PeriodoDesdeConcepto(quitarPrefijoParcial(t), anio)
+		periodo, ok := PeriodoDesdeConcepto(quitarPrefijoParcial(t), fechaRef)
 		if !ok {
 			continue
 		}
-		monto, ok := montoAlFinal(t)
-		if !ok {
+		lecturas := montosAlFinal(t)
+		if len(lecturas) == 0 {
 			continue
 		}
-		out = append(out, AplicacionLeida{Periodo: periodo, Monto: monto, Parcial: parcial})
+		out = append(out, AplicacionLeida{Periodo: periodo, Monto: lecturas[0], Parcial: parcial})
+		candidatos = append(candidatos, lecturas)
 	}
 	if len(out) == 0 {
 		return nil
 	}
+	if montos, ok := combinacionQueSuma(candidatos, total); ok {
+		for i := range out {
+			out[i].Monto = montos[i]
+		}
+	}
 	return out
+}
+
+// combinacionQueSuma devuelve la ÚNICA combinación de lecturas cuya suma es `total`.
+// Con cero combinaciones, o con más de una, devuelve false: un empate es ambigüedad real
+// y no se resuelve adivinando.
+func combinacionQueSuma(candidatos [][]decimal.Decimal, total decimal.Decimal) ([]decimal.Decimal, bool) {
+	// Sin total no hay nada contra qué contrastar, y con muchos tramos el recorrido deja de
+	// ser barato. Los datos reales traen uno o dos.
+	if total.Sign() <= 0 || len(candidatos) == 0 || len(candidatos) > 4 {
+		return nil, false
+	}
+	// Un solo tramo cuyo único candidato ya es el total: nada que desambiguar.
+	var unica []decimal.Decimal
+	halladas := 0
+	actual := make([]decimal.Decimal, len(candidatos))
+	var buscar func(i int, suma decimal.Decimal)
+	buscar = func(i int, suma decimal.Decimal) {
+		if halladas > 1 {
+			return
+		}
+		if i == len(candidatos) {
+			if suma.Equal(total) {
+				halladas++
+				if halladas == 1 {
+					unica = append([]decimal.Decimal(nil), actual...)
+				}
+			}
+			return
+		}
+		for _, v := range candidatos[i] {
+			// Poda: los montos son positivos, así que pasarse ya no tiene vuelta.
+			if suma.Add(v).GreaterThan(total) {
+				continue
+			}
+			actual[i] = v
+			buscar(i+1, suma.Add(v))
+		}
+	}
+	buscar(0, decimal.Zero)
+	if halladas != 1 {
+		return nil, false
+	}
+	return unica, true
 }
 
 // quitarPrefijoParcial deja el tramo empezando en el período: «PAGO PARCIAL - 2Q/JULIO …»
@@ -220,14 +279,15 @@ func quitarPrefijoParcial(t string) string {
 	return t
 }
 
-// montoAlFinal saca el número pegado al final del texto («…Zafiro2500.00» → 2500.00).
+// montosAlFinal devuelve las lecturas posibles del número pegado al final del texto, de la
+// más larga a la más corta: «…Zafiro2500.00» solo puede ser 2500.00, pero «…24/75000.00»
+// puede ser 75000.00 o 5000.00 porque el nombre del plan termina en dígito.
 //
-// Toma la corrida MÁXIMA de dígitos y separadores al final y la interpreta con `montoDe`,
-// que ya sabe de puntos de miles y comas decimales. Es a propósito: una versión anterior
-// leía de derecha a izquierda aceptando un solo separador y con «1.084.200,50» devolvía
-// **200,50** — un monto aplicado 5 400 veces menor, en silencio. Preferible no leer nada y
-// que la fila quede sin detalle, que leer mal.
-func montoAlFinal(t string) (decimal.Decimal, bool) {
+// La corrida se toma entera y se interpreta con `montoDe`, que ya sabe de puntos de miles y
+// comas decimales. Es a propósito: una versión anterior leía de derecha a izquierda
+// aceptando un solo separador y con «1.084.200,50» devolvía **200,50** —un monto aplicado
+// 5 400 veces menor, en silencio—.
+func montosAlFinal(t string) []decimal.Decimal {
 	fin := len(t)
 	// Un punto de cierre de oración no es parte del monto («…de cuota250.00.»).
 	for fin > 0 && (t[fin-1] == ' ' || t[fin-1] == '.') {
@@ -249,16 +309,29 @@ func montoAlFinal(t string) (decimal.Decimal, bool) {
 	for i < fin && !esDigito(t[i]) {
 		i++
 	}
-	if i >= fin {
-		return decimal.Zero, false
+	out := []decimal.Decimal{}
+	for ; i < fin; i++ {
+		if !esDigito(t[i]) {
+			break // un recorte no puede arrancar en un separador
+		}
+		v, err := montoDe(t[i:fin])
+		if err != nil || v.Sign() <= 0 {
+			continue
+		}
+		out = append(out, v)
 	}
-	v, err := montoDe(t[i:fin])
-	if err != nil || v.Sign() <= 0 {
-		return decimal.Zero, false
-	}
-	return v, true
+	return out
 }
 
+// montoAlFinal es la lectura directa: la corrida más larga. Se conserva porque es la que
+// vale cuando no hay con qué desambiguar.
+func montoAlFinal(t string) (decimal.Decimal, bool) {
+	v := montosAlFinal(t)
+	if len(v) == 0 {
+		return decimal.Zero, false
+	}
+	return v[0], true
+}
 func esDigito(c byte) bool { return c >= '0' && c <= '9' }
 
 func anioDe(fecha string) int {

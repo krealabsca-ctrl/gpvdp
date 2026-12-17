@@ -171,7 +171,7 @@ export function CatalogoGastoPage() {
           }}
         />
       ) : conceptos.length === 0 ? (
-        <EmptyState message="Todavía no hay rubros de gasto visibles para Contabilidad. Abrí el primero con «+ Nuevo rubro»." />
+        <EmptyState message="Todavía no hay rubros de gasto visibles para Contabilidad. Abra el primero con «+ Nuevo rubro»." />
       ) : (
         <div className="flex flex-col gap-3">
           {conceptos.map((con) => (

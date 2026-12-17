@@ -134,7 +134,7 @@ func PuntuarTraslado(s SenalesTraslado) (int, string, []string) {
 	case s.DiceCobro || s.VecesElMonto >= vecesParaRecurrente || puntaje < puntajeRevisar:
 		return puntaje, TrasladoDescartado, razones
 	case s.CandidatosDelMovimiento > 1:
-		razones = append(razones, fmt.Sprintf("hay %d parejas posibles: elegí cuál", s.CandidatosDelMovimiento))
+		razones = append(razones, fmt.Sprintf("hay %d parejas posibles: elija cuál", s.CandidatosDelMovimiento))
 		return puntaje, TrasladoAmbiguo, razones
 	// PROBABLE exige respaldo en la DESCRIPCIÓN, no solo que los números calcen: dos montos
 	// grandes y redondos del mismo día pueden ser un pago a proveedor y un depósito de

@@ -61,7 +61,7 @@ const TONO: Record<EstadoIngreso, { clase: string; texto: string }> = {
 
 export function PresupuestoIngresoPanel({ desde, hasta }: { desde: string; hasta: string }) {
   const empresaId = useEmpresaId();
-  const puedeEditar = useTienePermiso()("bancos.ajustes");
+  const puedeEditar = useTienePermiso()("bancos.cargar_presupuesto");
   const [abierto, setAbierto] = useState(false);
 
   const ctrlQ = useQuery({

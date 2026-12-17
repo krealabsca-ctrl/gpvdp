@@ -50,7 +50,7 @@ export function rangoCompleto(r: RangoDias): boolean {
 export function reparoDelRango(r: RangoDias): string {
   if (r.desde === "" && r.hasta === "") return "";
   if (r.desde === "" || r.hasta === "") {
-    return "Poné los dos días para filtrar; con uno solo se sigue viendo el mes completo.";
+    return "Ponga los dos días para filtrar; con uno solo se sigue viendo el mes completo.";
   }
   const d = Number(r.desde);
   const h = Number(r.hasta);

@@ -914,7 +914,7 @@ function FormularioResponsabilidad(props: {
               label="Mes de arranque del ciclo"
               value={String(v.mes_ancla ?? "")}
               onChange={(e) => set({ mes_ancla: Number(e.target.value) })}
-              options={[{ value: "", label: "Elegí un mes" }, ...MESES.map((m, i) => ({ value: String(i + 1), label: m }))]}
+              options={[{ value: "", label: "Elija un mes" }, ...MESES.map((m, i) => ({ value: String(i + 1), label: m }))]}
             />
           ) : (
             <div className="flex items-end pb-2 text-xs text-content-muted">

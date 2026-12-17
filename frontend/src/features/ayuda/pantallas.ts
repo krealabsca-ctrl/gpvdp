@@ -21,9 +21,9 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     queEs: "Acá se cargan los estados de cuenta que baja cada banco.",
     puntos: [
       "Un archivo por cuenta, y puede traer varios meses: no hace falta subir mes por mes.",
-      "Volver a subir un archivo que ya cargaste es seguro. El sistema reconoce lo repetido y lo descarta, así que ante la duda, subilo.",
-      "Primero muestra lo que entendió y recién después confirmás. Nada entra a los libros antes de eso.",
-      "Si dice «formato de banco no reconocido»: revisá que sea la hoja correcta del Excel y que no le falten filas de arriba. Si el banco no está entre los seis de fábrica, agregalo en «Formatos de banco».",
+      "Volver a subir un archivo que ya cargó es seguro. El sistema reconoce lo repetido y lo descarta, así que ante la duda, subilo.",
+      "Primero muestra lo que entendió y recién después confirma. Nada entra a los libros antes de eso.",
+      "Si dice «formato de banco no reconocido»: revise que sea la hoja correcta del Excel y que no le falten filas de arriba. Si el banco no está entre los seis de fábrica, agregalo en «Formatos de banco».",
     ],
     guia: "cierre-de-mes",
   },
@@ -31,19 +31,19 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     ruta: "/clasificar",
     queEs: "Decirle a cada movimiento del banco a qué partida pertenece.",
     puntos: [
-      "El motor propone a partir de lo que ya clasificaste antes. Clasificá una vez bien y la próxima llega propuesto.",
-      "Con muchos movimientos iguales, usá la pestaña «Patrones»: agrupa lo sin clasificar por la forma de la descripción y resolvés el grupo entero.",
+      "El motor propone a partir de lo que ya clasificó antes. Clasifique una vez bien y la próxima llega propuesto.",
+      "Con muchos movimientos iguales, use la pestaña «Patrones»: agrupa lo sin clasificar por la forma de la descripción y resuelve el grupo entero.",
       "Un movimiento que salió de los libros —una carga revertida, un duplicado corregido— se sigue viendo acá, marcado y sin sumar.",
     ],
     guia: "cierre-de-mes",
   },
   {
     ruta: "/mi-segmento",
-    queEs: "Lo que entró al banco en las partidas que tu rol consulta. Solo ingresos.",
+    queEs: "Lo que entró al banco en las partidas que su rol consulta. Solo ingresos.",
     puntos: [
-      "El alcance lo pone tu rol, no se elige: ves tus partidas y ninguna otra.",
-      "Si buscás un depósito y no aparece, fijate en el aviso de «también aparece en» antes de concluir que no entró: puede ser de otro mes.",
-      "«Falta un movimiento» levanta el aviso a Finanzas con la fecha y el monto que esperabas.",
+      "El alcance lo pone su rol, no se elige: ve sus partidas y ninguna otra.",
+      "Si busca un depósito y no aparece, fíjese en el aviso de «también aparece en» antes de concluir que no entró: puede ser de otro mes.",
+      "«Falta un movimiento» levanta el aviso a Finanzas con la fecha y el monto que esperaba.",
     ],
   },
   // Las dos de abajo son para gente de FUERA de Finanzas —jefes de área, gerencias—, que entra
@@ -52,20 +52,20 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     ruta: "/mi-presupuesto",
     queEs: "Ejecución del presupuesto de su área en el mes, contra el monto autorizado.",
     puntos: [
-      "El alcance va por persona: ves las áreas de las que sos responsable y ninguna otra.",
-      "Si no hay presupuesto cargado, igual ves lo gastado, pero sin semáforo: no hay contra qué compararlo. Lo carga quien administra el presupuesto.",
+      "El alcance va por persona: ve las áreas de las que es responsable y ninguna otra.",
+      "Si no hay presupuesto cargado, igual ve lo gastado, pero sin semáforo: no hay contra qué compararlo. Lo carga quien administra el presupuesto.",
       "Un mes a medio clasificar consume menos de lo que consumió. Si el aviso dice que falta clasificar, el porcentaje todavía va a subir.",
-      "No muestra movimientos del banco: es el total de tu área, no el detalle de cada pago.",
+      "No muestra movimientos del banco: es el total de su área, no el detalle de cada pago.",
     ],
   },
   {
     ruta: "/mi-ingreso",
     queEs: "Ingreso registrado en sus partidas de cobro en el mes, contra la meta declarada.",
     puntos: [
-      "El alcance va por persona y por partida: ves tus canales de cobro y ninguno más.",
+      "El alcance va por persona y por partida: ve sus canales de cobro y ninguno más.",
       "Acá superar la meta es lo bueno: la diferencia en verde es a favor, en rojo es lo que falta.",
-      "Si no hay meta declarada, ves lo que entró sin nada contra qué compararlo. La declara Finanzas en el presupuesto de ingreso.",
-      "Un depósito que nadie clasificó todavía no aparece en ninguna partida. Si esperabas uno y no está, puede estar sin clasificar.",
+      "Si no hay meta declarada, ve lo que entró sin nada contra qué compararlo. La declara Finanzas en el presupuesto de ingreso.",
+      "Un depósito que nadie clasificó todavía no aparece en ninguna partida. Si esperaba uno y no está, puede estar sin clasificar.",
     ],
   },
   {
@@ -91,10 +91,10 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     ruta: "/formatos",
     queEs: "Enseñarle al sistema a leer el estado de cuenta de un banco que no viene de fábrica.",
     puntos: [
-      "Primero subí un archivo de ese banco: la grilla te muestra las columnas con su número, y el sistema completa lo que puede.",
-      "«Probar» corre el formato contra el archivo y muestra los movimientos ya leídos. Nada se guarda hasta que vos lo digas.",
-      "Mirá que lo que ENTRÓ esté en crédito y lo que SALIÓ en débito: si están cambiados, el archivo se lee al revés.",
-      "Los seis bancos de fábrica siguen funcionando igual. Lo que configurés acá se prueba antes que ellos.",
+      "Primero suba un archivo de ese banco: la grilla le muestra las columnas con su número, y el sistema completa lo que puede.",
+      "«Probar» corre el formato contra el archivo y muestra los movimientos ya leídos. Nada se guarda hasta que usted lo diga.",
+      "Vea que lo que ENTRÓ esté en crédito y lo que SALIÓ en débito: si están cambiados, el archivo se lee al revés.",
+      "Los seis bancos de fábrica siguen funcionando igual. Lo que configure acá se prueba antes que ellos.",
     ],
     guia: "banco-nuevo",
   },
@@ -113,7 +113,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     ruta: "/cxp/bandeja",
     queEs: "Todas las facturas de proveedores. Cada pestaña es una fase, y avanzan de izquierda a derecha.",
     puntos: [
-      "Una factura no salta fases: si no avanza, falta una firma o la validación del área. Mirá la columna «Firmas».",
+      "Una factura no salta fases: si no avanza, falta una firma o la validación del área. Vea la columna «Firmas».",
       "En «Por pagar» se arma el corte: se marcan las facturas, se crea el lote y se baja la macro para el banco.",
       "Las notas de crédito y los anticipos se aplican ANTES de aprobar: lo que se aprueba es el neto, y es la cifra con la que se arma la macro.",
     ],
@@ -134,7 +134,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     queEs: "El maestro de proveedores: cuenta IBAN, retención, condición de pago y gasto predeterminado.",
     puntos: [
       "Sin cuenta IBAN el banco rechaza la línea de pago, así que esos proveedores no se pueden pagar por transferencia.",
-      "Si un proveedor siempre declara «contado» en sus comprobantes pero el convenio es a crédito, marcalo una vez acá y sus facturas nuevas dejan de nacer trancadas.",
+      "Si un proveedor siempre declara «contado» en sus comprobantes pero el convenio es a crédito, márquelo una vez acá y sus facturas nuevas dejan de nacer trancadas.",
       "El gasto predeterminado hace que sus facturas lleguen ya clasificadas.",
     ],
     guia: "cuando-algo-no-sale-derecho",
@@ -162,11 +162,11 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
   },
   {
     ruta: "/conta/mapeo",
-    queEs: "A qué cuenta del plan corresponde cada partida que ya usás a diario.",
+    queEs: "A qué cuenta del plan corresponde cada partida que ya usa a diario.",
     puntos: [
       "Tampoco genera asientos todavía. Es el paso 2, y el porcentaje de arriba dice cuánto falta para poder generarlos: se mide sobre las partidas que SE USAN, porque una que nadie usó no impide contabilizar.",
-      "Trabajá en familias: filtrá «caja chica», marcá todas y mandalas de una vez a su cuenta. De a una no se termina nunca.",
-      "Si una partida no produce asiento —un traslado entre cuentas propias, por ejemplo— declarala no contabilizable y escribí por qué. Eso también es terminarla.",
+      "Trabaje en familias: filtre «caja chica», marque todas y mandalas de una vez a su cuenta. De a una no se termina nunca.",
+      "Si una partida no produce asiento —un traslado entre cuentas propias, por ejemplo— declarala no contabilizable y escriba por qué. Eso también es terminarla.",
       "El aviso ⚠ de naturaleza cruzada no bloquea: avisa. La caja chica es «Gasto» en el sistema y «Activo» en el plan, y las dos cosas están bien; lo que no puede pasar es que nadie lo mire.",
     ],
   },
@@ -175,7 +175,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     queEs: "Qué cuenta contable representa cada cuenta del banco: la otra mitad de todo asiento.",
     puntos: [
       "Un asiento necesita DOS cuentas. En «Mapeo contable» se dice a qué cuenta va la partida; acá, cuál es la cuenta del banco.",
-      "Varias se enlazan solas: el plan contable trae el IBAN dentro del nombre de la cuenta, así que el sistema encuentra a cuál corresponde. Mirá la sugerencia antes de aceptarla.",
+      "Varias se enlazan solas: el plan contable trae el IBAN dentro del nombre de la cuenta, así que el sistema encuentra a cuál corresponde. Vea la sugerencia antes de aceptarla.",
       "Hay dos números de avance y miden cosas distintas: cuántas cuentas faltan, y cuánto movimiento cubren las que ya están. Pocas cuentas pueden cubrir casi todo el movimiento.",
       "El aviso ⚠ sale cuando dos cuentas del banco apuntan a la misma cuenta contable: sus movimientos quedarían mezclados en el mismo mayor.",
     ],
@@ -185,7 +185,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     queEs: "Convertir los movimientos del banco de un mes en asientos contables.",
     puntos: [
       "Contabiliza POR CAJA: el asiento nace cuando la plata se movió, no cuando llegó la factura. Es como opera la empresa hoy, pero no cumple NIIF.",
-      "Primero mostrá qué va a pasar y después confirmá. Lo que queda fuera se explica por motivo, y cada motivo enlaza a la pantalla donde se arregla.",
+      "Primero muestre qué va a pasar y después confirme. Lo que queda fuera se explica por motivo, y cada motivo enlaza a la pantalla donde se arregla.",
       "Generar dos veces el mismo mes NO duplica nada: lo que ya tiene asiento se salta solo.",
       "Si algo salió mal, «Revertir» anula los asientos del mes con un motivo —no los borra— y después se puede volver a generar corregido.",
     ],
@@ -212,7 +212,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
   },
   {
     ruta: "/ratios",
-    queEs: "Cuántos días tardás en cobrar (DSO), cuántos en pagar (DPO), y cuántos financiás la operación con plata propia.",
+    queEs: "Cuántos días tarda en cobrar (DSO), cuántos en pagar (DPO), y cuántos financia la operación con plata propia.",
     puntos: [
       "Es lo primero que pregunta un banco o un comprador. El DPO alto no es gratis: pagar tarde se negocia con precio, y a partir de cierto punto el proveedor deja de vender.",
       "El número principal se calcula por AGOTAMIENTO: descuenta la cartera contra lo facturado de cada mes, del más reciente al más viejo. No promedia, y por eso resiste meses dispares —acá los hay, de ₡73 a ₡187 millones—.",
@@ -222,7 +222,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
   },
   {
     ruta: "/flujo-caja",
-    queEs: "Cuánto vas a tener en el banco cada una de las próximas 13 semanas, y en cuál te quedás corto.",
+    queEs: "Cuánto va a tener en el banco cada una de las próximas 13 semanas, y en cuál le queda corto.",
     puntos: [
       "Proyecta el SALDO, no el neto. Un mes puede cerrar positivo y aun así dejar la cuenta en rojo el día 12: lo que decide si se paga la planilla es el saldo en una fecha.",
       "No proyecta por fecha de vencimiento. Con casi toda la cartera vencida, eso pondría todo en la semana 1 y el reporte no serviría: la cartera atrasada se desagota al ritmo que declara la política de caja.",
@@ -245,7 +245,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     queEs: "El diario —lo que se registró— y el mayor —qué tiene cada cuenta—.",
     puntos: [
       "Van a estar vacíos hasta que se apruebe de qué documento sale cada asiento. Mientras tanto se pueden escribir a mano, que es como se cargan los ajustes y las reclasificaciones.",
-      "Un asiento que no cuadra no se puede guardar: el sistema no lo acepta aunque se insista. Arriba del botón se ve la diferencia mientras escribís.",
+      "Un asiento que no cuadra no se puede guardar: el sistema no lo acepta aunque se insista. Arriba del botón se ve la diferencia mientras escribe.",
       "Los asientos NO se borran: se anulan con un motivo. Quedan en el libro, visibles y sin efecto, porque borrarlos dejaría un hueco en la numeración.",
       "En el mayor, el saldo arranca de lo anterior al rango. El signo sigue a la naturaleza de la cuenta: un pasivo con saldo acreedor sale positivo.",
     ],
@@ -256,7 +256,7 @@ export const AYUDA_POR_PANTALLA: AyudaDePantalla[] = [
     ruta: "/incidentes",
     queEs: "Donde se canjea la referencia de un error por su causa exacta.",
     puntos: [
-      "Cuando alguien dice «me dio error», pedile los seis caracteres del final del mensaje y buscalos acá.",
+      "Cuando alguien dice «me dio error», pídale los seis caracteres del final del mensaje y buscalos acá.",
       "Da igual si los dicta en minúscula.",
       "Lo que aparece son detalles técnicos del sistema por dentro: por eso esta pantalla tiene su propio permiso.",
     ],

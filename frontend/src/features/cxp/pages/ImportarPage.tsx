@@ -81,7 +81,7 @@ export function ImportarPage() {
 
   function subir() {
     if (!archivo) {
-      toast.error("Seleccioná el Excel de facturación, o los XML de los comprobantes.");
+      toast.error("Seleccione el Excel de facturación, o los XML de los comprobantes.");
       return;
     }
     previsualizar.mutate(archivo, {
@@ -122,7 +122,7 @@ export function ImportarPage() {
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <PageHeader
         title="Importar facturación"
-        description="Subí el Excel de facturación, o directamente los XML de los comprobantes electrónicos (uno, varios, o un .zip). El sistema detecta duplicados por clave y da de alta los proveedores que falten."
+        description="Suba el Excel de facturación, o directamente los XML de los comprobantes electrónicos (uno, varios, o un .zip). El sistema detecta duplicados por clave y da de alta los proveedores que falten."
       />
 
       <Card>
@@ -142,7 +142,7 @@ export function ImportarPage() {
               dragOver ? "border-accent bg-accent/5" : "border-border",
             )}
           >
-            <p className="text-sm text-content-muted">Arrastrá el .xlsx, los .xml o un .zip aquí, o</p>
+            <p className="text-sm text-content-muted">Arrastre el .xlsx, los .xml o un .zip aquí, o</p>
             <Button
               type="button"
               variant="secondary"
@@ -269,7 +269,7 @@ function PreviewBlock({ preview }: { preview: PreviewImportacion }) {
               <>
                 {" "}
                 Se descartaron <b className="text-content">{resumen.sin_clave}</b> por no traer clave
-                — si esperabas más facturas, ahí está la diferencia.
+                — si esperaba más facturas, ahí está la diferencia.
               </>
             )}
           </p>

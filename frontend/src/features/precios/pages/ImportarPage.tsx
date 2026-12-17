@@ -162,7 +162,7 @@ export function ImportarPreciosPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Importar el catálogo" description="Cargar insumos y costos desde el archivo de costeo." />
-        <EmptyState message="No tenés permiso para importar el catálogo. Pedí «Editar insumos, costos y recetas»." />
+        <EmptyState message="No tiene permiso para importar el catálogo. Pida «Editar insumos, costos y recetas»." />
       </div>
     );
   }
@@ -311,7 +311,7 @@ export function ImportarPreciosPage() {
 
                   <div className="text-sm">
                     <b>Hay que decidir si el costo es el mismo en todas las sedes.</b> Los números
-                    de tu archivo:
+                    de su archivo:
                   </div>
 
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -472,7 +472,7 @@ export function ImportarPreciosPage() {
                 onChange={(e) => setVigenteDesde(e.target.value)}
               />
               <Input
-                label={`Escribí ${plan.confirmar_con} para confirmar`}
+                label={`Escriba ${plan.confirmar_con} para confirmar`}
                 value={confirmacion}
                 onChange={(e) => setConfirmacion(e.target.value)}
                 placeholder={String(plan.confirmar_con)}

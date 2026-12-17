@@ -113,7 +113,7 @@ func (s *Service) ActualizarArticulo(ctx context.Context, empresaID, id string, 
 		return err
 	}
 	if actual.ModoControl != a.ModoControl {
-		return fmt.Errorf("%w: «%s» se controla %s y eso no se cambia con historia encima; creá el artículo correcto y dá de baja este",
+		return fmt.Errorf("%w: «%s» se controla %s y eso no se cambia con historia encima; cree el artículo correcto y dá de baja este",
 			ErrModoInvalido, actual.Nombre, etiquetaModo(actual.ModoControl))
 	}
 	a.Codigo = strings.ToUpper(strings.TrimSpace(a.Codigo))

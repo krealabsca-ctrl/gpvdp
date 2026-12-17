@@ -14,20 +14,20 @@ var (
 	// NO es un fallo del sistema y por eso tiene su propio centinela: es alguien que entra al ERP
 	// y no está en planilla, o una ficha a la que todavía no le asignaron su usuario. La pantalla
 	// tiene que poder decirle qué pedirle a RRHH en vez de mostrar un error técnico.
-	ErrSinEmpleadoLigado = errors.New("nomina: tu usuario no está ligado a ninguna ficha de empleado; pedíselo a Recursos Humanos")
+	ErrSinEmpleadoLigado = errors.New("nomina: su usuario no está ligado a ninguna ficha de empleado; pedíselo a Recursos Humanos")
 	// ErrSinDepartamentosACargo: tiene el permiso de aprobar, pero no es jefatura de ningún
 	// departamento. El permiso abre la puerta; la jefatura decide de quién.
-	ErrSinDepartamentosACargo = errors.New("nomina: no estás asignado como jefatura de ningún departamento")
+	ErrSinDepartamentosACargo = errors.New("nomina: no está asignado como jefatura de ningún departamento")
 	// ErrTransicionVacacionInvalida: la vacación no está en el estado que esa acción requiere, o
 	// es de un departamento que no tenés a cargo.
-	ErrTransicionVacacionInvalida = errors.New("nomina: esa vacación ya cambió de estado o no es de tu equipo")
+	ErrTransicionVacacionInvalida = errors.New("nomina: esa vacación ya cambió de estado o no es de su equipo")
 	// ErrJefaturaNoEncontrada: no existe esa asignación de jefatura.
 	ErrJefaturaNoEncontrada = errors.New("nomina: no se encontró esa jefatura")
 	// ErrMotivoRechazoRequerido: rechazar sin decir por qué deja al colaborador sin saber si
 	// puede volver a pedir las mismas fechas.
-	ErrMotivoRechazoRequerido = errors.New("nomina: decí por qué se rechaza la solicitud")
+	ErrMotivoRechazoRequerido = errors.New("nomina: diga por qué se rechaza la solicitud")
 	// ErrNoEsTuVacacion: se intentó cancelar una solicitud de otra persona.
-	ErrNoEsTuVacacion = errors.New("nomina: esa solicitud no es tuya")
+	ErrNoEsTuVacacion = errors.New("nomina: esa solicitud no es suya")
 	// ErrRolJefaturaInvalido: el rol de una jefatura solo puede ser TITULAR o SUPLENTE.
 	ErrRolJefaturaInvalido = errors.New("nomina: el rol de la jefatura tiene que ser «TITULAR» o «SUPLENTE»")
 	// ErrDepartamentoNoEncontrado: ese departamento no existe en esta empresa. Es su propio

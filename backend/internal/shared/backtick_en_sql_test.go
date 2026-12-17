@@ -60,7 +60,7 @@ func TestNingunComentarioSQLUsaAcentoGrave(t *testing.T) {
 	if len(hallazgos) > 0 {
 		t.Errorf("hay %d comentario(s) SQL con acento grave dentro de un raw string: cierran la "+
 			"consulta y el compilador falla en otra línea con un mensaje que no habla del problema. "+
-			"Escribí el nombre sin acentos graves.\n  %s",
+			"Escriba el nombre sin acentos graves.\n  %s",
 			len(hallazgos), strings.Join(hallazgos, "\n  "))
 	}
 }

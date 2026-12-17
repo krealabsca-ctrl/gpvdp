@@ -124,7 +124,7 @@ func (r *pgRepository) ListarImportaciones(ctx context.Context, empresaID string
 		LEFT JOIN usuario ur ON ur.id = i.revertida_por
 		-- LEFT JOIN LATERAL y no subconsultas sueltas: las seis medidas de los movimientos salen de
 		-- UNA pasada por la carga. Y una carga de 0 movimientos igual devuelve su fila (con ceros),
-		-- que es justo la que confunde al usuario («¿la subí o no?»).
+		-- que es justo la que confunde al usuario («¿la suba o no?»).
 		LEFT JOIN LATERAL (
 		    SELECT COUNT(*) AS movs,
 		           COUNT(*) FILTER (WHERE NOT m.incluido) AS excluidos,

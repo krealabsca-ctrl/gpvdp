@@ -4,6 +4,7 @@ package cxp
 
 import (
 	"context"
+	"sort"
 
 	"github.com/shopspring/decimal"
 )
@@ -26,7 +27,10 @@ func (s *Service) ReporteDeLote(ctx context.Context, empresaID, loteID string) (
 	if err != nil {
 		return ReporteLote{}, err
 	}
-	total := decimal.Zero
+	// Un acumulador POR MONEDA, no uno solo: ver `TotalDelCorte`. Antes acá había un `total` que
+	// sumaba las transferencias una tras otra sin mirar en qué moneda salía cada una, y el número
+	// que resultaba se publicaba como `total_crc`.
+	porMoneda := map[string]decimal.Decimal{}
 	for _, id := range ids {
 		var av AvisoDePago
 		if lote.ModoPago == ModoProveedor {
@@ -42,11 +46,31 @@ func (s *Service) ReporteDeLote(ctx context.Context, empresaID, loteID string) (
 		if av.IBAN == "" {
 			rep.SinIBAN++
 		}
-		total = total.Add(decOrCero(av.TotalCRC))
+		m := normalizarMoneda(av.Moneda)
+		porMoneda[m] = porMoneda[m].Add(decOrCero(av.TotalCRC))
 	}
 	rep.Transferencias = len(rep.Pagos)
-	rep.TotalCRC = total.StringFixed(2)
+	rep.Totales = totalesDelCorte(porMoneda)
 	return rep, nil
+}
+
+// totalesDelCorte ordena los totales con colones primero, igual que la macro y el aviso de pago:
+// es la moneda de casi toda la operación y quien lee el papel la espera arriba.
+func totalesDelCorte(porMoneda map[string]decimal.Decimal) []TotalDelCorte {
+	out := make([]TotalDelCorte, 0, len(porMoneda))
+	for moneda, monto := range porMoneda {
+		out = append(out, TotalDelCorte{Moneda: moneda, Total: monto.StringFixed(2)})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Moneda == "CRC" {
+			return true
+		}
+		if out[j].Moneda == "CRC" {
+			return false
+		}
+		return out[i].Moneda < out[j].Moneda
+	})
+	return out
 }
 
 // idsDeTransferencias devuelve qué hay que recorrer según el modo: las remesas del lote, o las

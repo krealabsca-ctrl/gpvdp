@@ -25,11 +25,11 @@ var (
 	ErrCatalogoInvalido = errors.New("cxp: concepto o clasificación no válidos")
 	// ErrSinPermisoCartera indica que el usuario pidió la cartera abierta (la deuda total de la
 	// empresa) sin tener cxp.cartera_abierta.
-	ErrSinPermisoCartera = errors.New("cxp: no tenés permiso para ver la cartera abierta completa")
+	ErrSinPermisoCartera = errors.New("cxp: no tiene permiso para ver la cartera abierta completa")
 	// ErrDeptoRequerido indica que falta asignar el departamento antes de validar por área.
-	ErrDeptoRequerido = errors.New("cxp: asigná el departamento antes de validar")
+	ErrDeptoRequerido = errors.New("cxp: asigne el departamento antes de validar")
 	// ErrNoEsValidador indica que el usuario no es validador (titular/suplente) del departamento del documento.
-	ErrNoEsValidador = errors.New("cxp: no sos validador de este departamento")
+	ErrNoEsValidador = errors.New("cxp: no es validador de este departamento")
 	// ErrRespaldoRequerido indica que falta adjuntar el respaldo para validar por área (regla dura).
 	ErrRespaldoRequerido = errors.New("cxp: se requiere respaldo para validar")
 	// ErrValidadorNoAprueba indica que quien validó el área no puede además aprobar la misma factura (segregación).
@@ -42,9 +42,9 @@ var (
 	ErrMotivoAnticipoRequerido = errors.New("cxp: el anticipo requiere el motivo y su respaldo (cotización/contrato)")
 	// ErrNoAprobadorContabilidad: la factura es «de Contabilidad» (se salta la validación de área)
 	// y el usuario no tiene el permiso propio para aprobar esa excepción.
-	ErrNoAprobadorContabilidad = errors.New("cxp: no tenés permiso para aprobar facturas de Contabilidad (se saltan la validación de área)")
+	ErrNoAprobadorContabilidad = errors.New("cxp: no tiene permiso para aprobar facturas de Contabilidad (se saltan la validación de área)")
 	// ErrMotivoContabilidadRequerido: marcar UNA factura a mano exige decir por qué (queda en auditoría).
-	ErrMotivoContabilidadRequerido = errors.New("cxp: indicá el motivo para marcar la factura como de Contabilidad")
+	ErrMotivoContabilidadRequerido = errors.New("cxp: indique el motivo para marcar la factura como de Contabilidad")
 	// ErrContabilidadNoModificable: la factura ya salió del tramo donde la marca cambia algo.
 	ErrContabilidadNoModificable = errors.New("cxp: la marca solo se cambia antes de aprobar la factura")
 	// ErrMarcadorNoAprueba: quien marcó a mano la factura como «de Contabilidad» no puede además
@@ -64,7 +64,7 @@ var (
 	// el usuario sí puede tocar: la pantalla de Correo saliente (permiso admin.correo). Las cuatro
 	// variables del servidor siguen valiendo como caída para las empresas que no configuraron el
 	// suyo.
-	ErrCorreoNoConfigurado = errors.New("cxp: el correo saliente no está configurado; configurá el servidor de esta empresa en Configuración › Correo saliente, o pedí que definan SMTP_ADDR, SMTP_FROM, SMTP_USER y SMTP_PASS en el servidor")
+	ErrCorreoNoConfigurado = errors.New("cxp: el correo saliente no está configurado; configure el servidor de esta empresa en Configuración › Correo saliente, o pida que definan SMTP_ADDR, SMTP_FROM, SMTP_USER y SMTP_PASS en el servidor")
 	// ErrParametroInvalido: la clave del umbral no existe o el valor no es un número >= 0.
 	ErrParametroInvalido = errors.New("cxp: parámetro de validación no válido")
 )
@@ -95,6 +95,50 @@ const (
 	TipoViaticos  = "VIATICOS"
 	TipoReintegro = "REINTEGRO"
 	TipoInterno   = "INTERNO"
+)
+
+// Tiquete electrónico y nota de débito (16-dic-2026), los otros dos códigos que la clave de
+// Hacienda distingue y el sistema trataba como facturas corrientes.
+//
+// ── EL TIQUETE: POR QUÉ NACE BLOQUEADO ──────────────────────────────────────────────────────
+//
+// Un tiquete electrónico es el comprobante de una venta en punto de venta: la compra de mostrador.
+// Medido el 16-dic sobre datos reales, 31 vivos por ₡964.610,45 — Supermercados Unidos ₡204.975,
+// Auto Mercado ₡194.818, China Mall ₡100.300, Megasuper, Cesar Pizza.
+//
+// Tres cosas medidas dicen que ese gasto ya salió por otra puerta y que volver a pagarlo sería
+// pagarlo dos veces:
+//
+//	· Ninguno se ha pagado NUNCA por el sistema: 0 de 31 en siete meses, 0 anulados.
+//	· Los 31 siguen en RECIBIDO sin avanzar un paso; el más viejo lleva 336 días. Una deuda real
+//	  de ₡204.975 no espera 336 días sin que el proveedor reclame.
+//	· Esos mismos proveedores emiten sobre todo FACTURAS —Supermercados Unidos, 187 facturas
+//	  contra 1 tiquete—, así que el tiquete es la compra suelta de mostrador, no la relación de
+//	  crédito que sí se paga por banco.
+//
+// Nada de eso es una PRUEBA de que ya se pagaron, y por eso el tiquete se bloquea en vez de
+// anularse: queda vivo y visible en el expediente, el gasto sigue registrado y contado, pero no
+// puede llegar al archivo del banco sin que una persona lo libere. Si alguno sí se debe, se
+// libera y se paga. Es el mismo trato que el sistema ya le da a los viáticos y al «contado»
+// declarado en el XML.
+//
+// ── LA NOTA DE DÉBITO: SE TIPIFICA, PERO NO SE BLOQUEA ──────────────────────────────────────
+//
+// Es lo contrario de la nota de crédito: el proveedor cobra MÁS sobre una factura que ya emitió.
+// Así que sí es algo que se paga, y bloquearla sería dejar de pagarle lo que se le debe. Se marca
+// nada más para que se vea qué es —un ajuste, no una compra nueva—. Son 2 vivas por ₡2.672,85.
+//
+// Decisión de la Jefatura del 16-dic-2026 para los dos casos.
+const (
+	TipoTiquete    = "TIQUETE"
+	TipoNotaDebito = "NOTA_DEBITO"
+)
+
+// Los códigos del ANEXO 1 de la DGT-R-48-2016, en las posiciones 30-31 de la clave. Ojo con el
+// orden, que es contraintuitivo: la nota de DÉBITO es 02 y la de CRÉDITO 03.
+const (
+	codigoHaciendaNotaDebito = "02"
+	codigoHaciendaTiquete    = "04"
 )
 
 // esViaExpresa: documentos internos que gestiona Contabilidad (decisión del DF 2026-07-27,

@@ -168,6 +168,14 @@ export const queryKeys = {
       ["bancos", "presupuesto", empresaId, desde, hasta] as const,
     presupuestoRaiz: (empresaId: string) => ["bancos", "presupuesto", empresaId] as const,
     /**
+     * Quién tocó el presupuesto (15-dic-2026). Cuelga de `presupuestoRaiz` a propósito: guardar o
+     * borrar un monto ya invalida esa raíz, así que el historial se refresca solo con el mismo
+     * acto que lo alimenta. Una clave aparte se quedaría mostrando una lista vieja justo después
+     * del cambio que la persona acaba de hacer.
+     */
+    auditoriaPresupuesto: (empresaId: string, departamentoId: string, limite: number) =>
+      ["bancos", "presupuesto", empresaId, "auditoria", departamentoId, limite] as const,
+    /**
      * Presupuesto de INGRESO (mig 0116). Cuelgan de «bancos» y no de «presupuesto» a propósito:
      * guardar una meta de ingreso invalida la raíz del módulo, y con ella el control de gasto y
      * el resultado presupuestado, que son las tres vistas del mismo cambio.
@@ -176,9 +184,14 @@ export const queryKeys = {
       ["bancos", "control-ingreso", empresaId, desde, hasta] as const,
     resultadoPresupuestado: (empresaId: string, desde: string, hasta: string) =>
       ["bancos", "resultado-presupuestado", empresaId, desde, hasta] as const,
-    /** Outlook del año: la tercera columna. Por año, no por rango. */
-    outlook: (empresaId: string, anio: number) =>
-      ["bancos", "outlook", empresaId, anio] as const,
+    /**
+     * Outlook del año: la tercera columna. Por año, no por rango.
+     *
+     * El recorte va EN LA CLAVE: sin él, pedir el gasto de Mercadeo devolvería lo que quedó en
+     * caché del total de la empresa, con el nombre del área encima.
+     */
+    outlook: (empresaId: string, anio: number, departamentoId = "", gerenciaId = "") =>
+      ["bancos", "outlook", empresaId, anio, departamentoId, gerenciaId] as const,
     sedes: (empresaId: string, incluirInactivas: boolean) =>
       ["bancos", "catalogo", empresaId, "sedes", incluirInactivas] as const,
     sedesRaiz: (empresaId: string) => ["bancos", "catalogo", empresaId, "sedes"] as const,
@@ -237,6 +250,8 @@ export const queryKeys = {
     raiz: (empresaId: string) => ["cxc", empresaId] as const,
 
     catalogos: (empresaId: string) => ["cxc", empresaId, "catalogos"] as const,
+    gestores: (empresaId: string, periodo: string) =>
+      ["cxc", empresaId, "gestores", periodo] as const,
     contratos: (empresaId: string, filtros?: unknown) =>
       ["cxc", empresaId, "contratos", filtros ?? null] as const,
     contrato: (empresaId: string, numero: string, soloAbiertos: boolean) =>
@@ -288,6 +303,8 @@ export const queryKeys = {
 
     // El arqueo de excepción (hallazgo 3.1): lo declarado pagado que el banco no debitó.
     arqueo: (empresaId: string) => ["cxp", "arqueo", empresaId] as const,
+
+    repetidos: (empresaId: string) => ["cxp", "repetidos", empresaId] as const,
 
     documentos: (empresaId: string, filtros?: unknown) =>
       ["cxp", "documentos", empresaId, filtros ?? null] as const,

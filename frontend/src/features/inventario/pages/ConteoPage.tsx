@@ -98,7 +98,7 @@ export function ConteoPage() {
 
   function abrirHoja() {
     if (!sedeID) {
-      toast.error("Elegí la sede que se va a contar.");
+      toast.error("Elija la sede que se va a contar.");
       return;
     }
     abrir.mutate(
@@ -518,7 +518,7 @@ function HojaDeConteo({ id, onCerrada }: { id: string; onCerrada: () => void }) 
       {confirmar === "anular" && (
         <ConfirmDialog
           titulo={`Anular el conteo ${hoja.numero}`}
-          descripcion="La hoja se descarta y NO se genera ningún ajuste: el sistema queda diciendo lo mismo que antes. Escribí por qué se anula."
+          descripcion="La hoja se descarta y NO se genera ningún ajuste: el sistema queda diciendo lo mismo que antes. Escriba por qué se anula."
           textoConfirmar="Anular"
           tono="peligro"
           pedirNota
@@ -570,7 +570,7 @@ function FilaConteo({
 
   function enviar() {
     if (contado.trim() === "") {
-      toast.error("Escribí cuántos contaste (0 si no había ninguno).");
+      toast.error("Escriba cuántos contó (0 si no había ninguno).");
       return;
     }
     guardar.mutate(

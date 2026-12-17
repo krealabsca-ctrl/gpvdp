@@ -58,20 +58,7 @@ func (h *Handler) Contratos(c *gin.Context) {
 	if !ok {
 		return
 	}
-	f := FiltrosContratos{
-		Q:            c.Query("q"),
-		SedeID:       c.Query("sede_id"),
-		ModalidadID:  c.Query("modalidad_id"),
-		FormaPagoID:  c.Query("forma_pago_id"),
-		AsociacionID: c.Query("asociacion_id"),
-		Estado:       c.Query("estado"),
-		ConSaldo:     c.Query("con_saldo") == "true",
-		SoloVencido:  c.Query("solo_vencido") == "true",
-		EnRevision:   c.Query("en_revision") == "true",
-		Orden:        c.Query("orden"),
-		Page:         atoiDefault(c.Query("page"), 1),
-		PageSize:     atoiDefault(c.Query("page_size"), 50),
-	}
+	f := filtrosDeQuery(c)
 	lista, err := h.svc.ListarContratos(c.Request.Context(), empresaID, rol, usuarioID, f)
 	if err != nil {
 		h.error(c, err, "contratos")
@@ -270,6 +257,13 @@ func (h *Handler) error(c *gin.Context, err error, op string) {
 		errors.Is(err, ErrPromesaRequerida), errors.Is(err, ErrPromesaFechaInvalida),
 		errors.Is(err, ErrPromesaEnElPasado), errors.Is(err, ErrPromesaMontoInvalido):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, err.Error())
+	// El gestor que no existe en ESTA empresa: 404 con su mensaje, no un 500 que no dice nada.
+	// ErrSinGestorPropio va acá también aunque «Mi cartera» lo atienda antes con un 200
+	// explicativo: si otro endpoint lo devuelve mañana, tiene que salir dicho, no como falla.
+	case errors.Is(err, ErrPlazoCreditoInvalido):
+		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, err.Error())
+	case errors.Is(err, ErrGestorNoEncontrado), errors.Is(err, ErrSinGestorPropio):
+		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, err.Error())
 	case errors.Is(err, ErrTramoNoEncontrado), errors.Is(err, ErrFormaPagoNoEncontrada),
 		errors.Is(err, ErrSedeNoEncontrada), errors.Is(err, ErrUsuarioSinAcceso):
 		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, err.Error())
