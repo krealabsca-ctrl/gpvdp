@@ -41,7 +41,7 @@ func (h *Handler) PedirVacaciones(c *gin.Context) {
 		Observaciones string `json:"observaciones"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí la fecha de inicio y cuántos días")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga la fecha de inicio y cuántos días")
 		return
 	}
 	in := VacacionInput{
@@ -97,7 +97,7 @@ func (h *Handler) ResolverSolicitud(c *gin.Context) {
 		Motivo  string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí si se aprueba o se rechaza")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga si se aprueba o se rechaza")
 		return
 	}
 	err := h.svc.ResolverSolicitud(c.Request.Context(), empresaID, usuarioID, c.Param("id"), req.Aprobar, req.Motivo)
@@ -149,7 +149,7 @@ func (h *Handler) AsignarJefatura(c *gin.Context) {
 		Rol            string `json:"rol"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.DepartamentoID == "" || req.UsuarioID == "" {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí el departamento y el usuario")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga el departamento y el usuario")
 		return
 	}
 	err := h.svc.AsignarJefatura(c.Request.Context(), empresaID, req.DepartamentoID, req.UsuarioID, req.Rol, usuarioID)
@@ -168,7 +168,7 @@ func (h *Handler) QuitarJefatura(c *gin.Context) {
 	}
 	dep, usr := c.Query("departamento_id"), c.Query("usuario_id")
 	if dep == "" || usr == "" {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí el departamento y el usuario")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga el departamento y el usuario")
 		return
 	}
 	if err := h.svc.QuitarJefatura(c.Request.Context(), empresaID, dep, usr); err != nil {
@@ -189,7 +189,7 @@ func (h *Handler) LigarUsuario(c *gin.Context) {
 		UsuarioID string `json:"usuario_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mandá el usuario (vacío para desligar)")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mande el usuario (vacío para desligar)")
 		return
 	}
 	if err := h.svc.LigarUsuario(c.Request.Context(), empresaID, c.Param("id"), req.UsuarioID); err != nil {

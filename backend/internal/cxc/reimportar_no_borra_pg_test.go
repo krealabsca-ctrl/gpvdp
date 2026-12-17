@@ -38,6 +38,7 @@ func completo() FilaContrato {
 		//
 
 		PrimerCobro: "2024-01-15", ProximoPago: "2026-10-01",
+		GestorOrigen: "Tatiana Yescas",
 	}
 }
 
@@ -55,12 +56,12 @@ func TestReimportarParcialNoBorraLoQueNoTrae(t *testing.T) {
 		t.Fatalf("reimportación parcial: %v", err)
 	}
 
-	var cliente, doc, tels, correos, servicio, cuota, proximo string
+	var cliente, doc, tels, correos, servicio, cuota, proximo, gestor string
 	if err := repo.pool.QueryRow(ctx, `
 		SELECT cliente_nombre, documento, telefonos, correos, servicio, cuota_vigente::text,
-		       COALESCE(fecha_proximo_pago::text,'')
+		       COALESCE(fecha_proximo_pago::text,''), gestor_origen
 		  FROM contrato_cxc WHERE empresa_id = $1::uuid AND numero = 'CO500001'`,
-		empresaID).Scan(&cliente, &doc, &tels, &correos, &servicio, &cuota, &proximo); err != nil {
+		empresaID).Scan(&cliente, &doc, &tels, &correos, &servicio, &cuota, &proximo, &gestor); err != nil {
 		t.Fatalf("leer: %v", err)
 	}
 
@@ -76,6 +77,9 @@ func TestReimportarParcialNoBorraLoQueNoTrae(t *testing.T) {
 		{"correos", correos, "yoryina@correo.cr"},
 		{"servicio", servicio, "Plan funerario"},
 		{"próximo pago", proximo, "2026-10-01"},
+		// Decisión de la Jefatura: «una vez que se carga con gestor se conserve así». Un recorte
+		// sin esa columna dejaría la cartera sin dueño otra vez.
+		{"gestor", gestor, "Tatiana Yescas"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s = %q tras la reimportación parcial, quería conservar %q", c.campo, c.got, c.want)
@@ -140,5 +144,31 @@ func TestLaFechaDeProximoPagoAvanzaConCadaArchivo(t *testing.T) {
 	}
 	if proximo != "2026-11-01" {
 		t.Errorf("próximo pago = %s, quería 2026-11-01: la fecha avanza con cada pago", proximo)
+	}
+}
+
+// EL GESTOR SÍ CAMBIA cuando el archivo trae otro: la cartera se reasignó en el sistema de origen
+// y el ERP tiene que reflejarlo. Conservar no es congelar.
+func TestElGestorCambiaCuandoElArchivoTraeOtro(t *testing.T) {
+	repo, empresaID := baseDeContratos(t)
+	ctx := context.Background()
+
+	if _, err := repo.GuardarContratos(ctx, empresaID, []FilaContrato{completo()}, resolucionVacia()); err != nil {
+		t.Fatalf("primera carga: %v", err)
+	}
+	reasignado := completo()
+	reasignado.GestorOrigen = "Marvin Rojas"
+	if _, err := repo.GuardarContratos(ctx, empresaID, []FilaContrato{reasignado}, resolucionVacia()); err != nil {
+		t.Fatalf("segunda carga: %v", err)
+	}
+
+	var gestor string
+	if err := repo.pool.QueryRow(ctx,
+		`SELECT gestor_origen FROM contrato_cxc
+		  WHERE empresa_id = $1::uuid AND numero = 'CO500001'`, empresaID).Scan(&gestor); err != nil {
+		t.Fatalf("leer: %v", err)
+	}
+	if gestor != "Marvin Rojas" {
+		t.Errorf("gestor = %q, quería «Marvin Rojas»: el archivo nuevo manda cuando trae la columna", gestor)
 	}
 }

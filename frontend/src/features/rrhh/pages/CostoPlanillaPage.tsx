@@ -156,7 +156,7 @@ export function CostoPlanillaPage() {
       {isError ? <ErrorState message={mensajeError(error)} /> : null}
 
       {data && data.meses === 0 ? (
-        <EmptyState message="Sin planilla en ese rango: elegí meses que tengan corrida, porque el costo sale de las colillas y no de las fichas." />
+        <EmptyState message="Sin planilla en ese rango: elija meses que tengan corrida, porque el costo sale de las colillas y no de las fichas." />
       ) : null}
 
       {data && data.meses > 0 ? (

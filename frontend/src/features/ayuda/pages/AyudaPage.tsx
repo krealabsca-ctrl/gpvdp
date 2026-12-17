@@ -71,7 +71,7 @@ export function AyudaPage() {
       </Card>
 
       {encontradas.length === 0 ? (
-        <EmptyState message={`No hay nada sobre «${q}». Probá con otra palabra: el buscador mira el texto completo.`} />
+        <EmptyState message={`No hay nada sobre «${q}». Pruebe con otra palabra: el buscador mira el texto completo.`} />
       ) : (
         <div className="flex flex-col gap-3 print:hidden">
           {encontradas.map((g) => (

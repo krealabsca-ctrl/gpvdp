@@ -49,14 +49,14 @@ export const ESTADO_VACACION: Record<
   { texto: string; tono: "neutral" | "accent" | "positivo" | "negativo" | "pendiente"; ayuda: string }
 > = {
   SOLICITADA: {
-    texto: "esperando a tu jefatura",
+    texto: "esperando a su jefatura",
     tono: "pendiente",
-    ayuda: "Todavía podés retirarla. Los días ya están apartados de tu saldo.",
+    ayuda: "Todavía puede retirarla. Los días ya están apartados de su saldo.",
   },
   APROBADA: {
     texto: "aprobada",
     tono: "accent",
-    ayuda: "Tu jefatura dio el visto. Recursos Humanos la confirma cuando la disfrutes.",
+    ayuda: "Su jefatura dio el visto. Recursos Humanos la confirma cuando la disfrutes.",
   },
   CONFIRMADA: {
     texto: "disfrutada",
@@ -66,7 +66,7 @@ export const ESTADO_VACACION: Record<
   RECHAZADA: {
     texto: "rechazada",
     tono: "negativo",
-    ayuda: "No se dio. Los días volvieron a tu saldo y podés pedir otras fechas.",
+    ayuda: "No se dio. Los días volvieron a su saldo y puede pedir otras fechas.",
   },
 };
 
@@ -88,7 +88,7 @@ export function MisVacacionesPage() {
   const pedir = useMutation({
     mutationFn: () => rrhhApi.pedirVacaciones({ fecha_inicio: fecha, dias, observaciones: nota }),
     onSuccess: () => {
-      toast.success("Solicitud enviada a tu jefatura");
+      toast.success("Solicitud enviada a su jefatura");
       setFecha("");
       setDias("");
       setNota("");
@@ -106,7 +106,7 @@ export function MisVacacionesPage() {
     onError: (e) => toast.error(mensajeError(e)),
   });
 
-  if (q.isLoading) return <LoadingState label="Cargando tus vacaciones" />;
+  if (q.isLoading) return <LoadingState label="Cargando sus vacaciones" />;
 
   // Sin ficha ligada NO es un fallo: es alguien que entra al ERP y no está en planilla, o una
   // ficha a la que todavía no le asignaron su usuario. El mensaje del servidor dice qué pedir.
@@ -127,12 +127,12 @@ export function MisVacacionesPage() {
       <header>
         <h1 className="text-2xl font-semibold">Mis vacaciones</h1>
         <p className="text-sm text-content-muted">
-          Tu saldo y tus solicitudes. Nadie más ve esta pantalla.
+          Su saldo y sus solicitudes. Nadie más ve esta pantalla.
         </p>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Dato n={saldo.pendiente} label="días podés pedir hoy" grande />
+        <Dato n={saldo.pendiente} label="días puede pedir hoy" grande />
         <Dato n={saldo.disfrutado} label="ya disfrutados" />
         <Dato n={saldo.reservado} label="pedidos o aprobados sin tomar" />
       </div>
@@ -145,7 +145,7 @@ export function MisVacacionesPage() {
         <CardHeader>
           <CardTitle>Pedir días</CardTitle>
           <CardDescription>
-            Se envía a tu jefatura. Mientras espera respuesta, los días quedan apartados de tu saldo.
+            Se envía a su jefatura. Mientras espera respuesta, los días quedan apartados de su saldo.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -185,11 +185,11 @@ export function MisVacacionesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Lo que pedí</CardTitle>
+          <CardTitle>Lo que pida</CardTitle>
         </CardHeader>
         <CardContent>
           {sols.length === 0 ? (
-            <p className="py-6 text-center text-sm text-content-muted">Todavía no pediste vacaciones.</p>
+            <p className="py-6 text-center text-sm text-content-muted">Todavía no pidió vacaciones.</p>
           ) : (
             <TableContainer>
               <Table>

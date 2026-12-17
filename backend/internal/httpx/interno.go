@@ -107,5 +107,5 @@ func AbortInterno(c *gin.Context, log *zap.Logger, op string, err error) {
 	// El mensaje dice qué hacer con la referencia. «error interno · ref 3F8A2C» a secas se lee
 	// como ruido técnico y se cierra sin copiarlo, que es justo lo que no puede pasar.
 	Abort(c, http.StatusInternalServerError, CodeErrorInterno,
-		"Error interno del sistema. Pasá esta referencia a soporte para encontrar la causa exacta: "+ref)
+		"Error interno del sistema. Pase esta referencia a soporte para encontrar la causa exacta: "+ref)
 }

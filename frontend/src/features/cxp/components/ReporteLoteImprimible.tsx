@@ -26,7 +26,9 @@
  */
 
 import { formatFecha, formatMoneda, toNumber } from "@/lib/format";
+import type { Moneda } from "@/lib/format";
 import type { ReporteLote } from "@/api/cxp";
+import { monedaDe } from "@/features/cxp/dominio";
 
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -84,8 +86,13 @@ function hasta999(n: number): string {
  * Los céntimos van en quebrado y no en letras, que es como se escribe en un documento de pago en
  * Costa Rica. Sobre mil millones devuelve "" y el documento omite la línea: antes que arriesgar una
  * cifra mal escrita en un papel que alguien firma, es preferible que no esté.
+ *
+ * LA MONEDA SE DICE (16-dic-2026). La palabra estaba fija en «colones», así que el total de un
+ * corte en dólares se escribía con letras en la moneda equivocada justo en la línea que existe
+ * para que el monto no se pueda alterar. Por defecto sigue siendo colones.
  */
-export function montoEnLetras(valor: string): string {
+export function montoEnLetras(valor: string, moneda: Moneda = "CRC"): string {
+  const [singular, plural] = moneda === "USD" ? ["dólar", "dólares"] : ["colón", "colones"];
   // Se parsea acá y no con `toNumber`, que colapsa el vacío y lo ilegible a CERO. Esa conversión es
   // la correcta para mostrar un saldo en pantalla, pero no acá: un total ausente se imprimiría como
   // «cero colones», que en un documento firmado no es un dato faltante sino la AFIRMACIÓN de que no
@@ -97,7 +104,7 @@ export function montoEnLetras(valor: string): string {
   const entero = Math.floor(n);
   const centimos = Math.round((n - entero) * 100);
   const quebrado = `${String(centimos).padStart(2, "0")}/100`;
-  if (entero === 0) return `cero colones con ${quebrado}`;
+  if (entero === 0) return `cero ${plural} con ${quebrado}`;
 
   const millones = Math.floor(entero / 1_000_000);
   const miles = Math.floor((entero % 1_000_000) / 1000);
@@ -110,7 +117,7 @@ export function montoEnLetras(valor: string): string {
   else if (miles > 1) partes.push(`${hasta999(miles)} mil`);
   if (resto > 0) partes.push(hasta999(resto));
 
-  return `${partes.join(" ")} ${entero === 1 ? "colón" : "colones"} con ${quebrado}`;
+  return `${partes.join(" ")} ${entero === 1 ? singular : plural} con ${quebrado}`;
 }
 
 /**
@@ -121,7 +128,9 @@ export function abrirReporteLoteImprimible(r: ReporteLote, empresa: string): boo
   const ventana = window.open("", "_blank", "width=900,height=1000");
   if (!ventana) return false;
 
-  const m = (v: string) => formatMoneda(v, "CRC");
+  // CADA CIFRA EN SU MONEDA. Antes era `formatMoneda(v, "CRC")` fijo, así que el papel que la
+  // gerencia firma escribía ₡ sobre montos en dólares.
+  const m = (v: string, moneda?: string) => formatMoneda(v, monedaDe(moneda));
   const agrupado = r.modo_pago === "PROVEEDOR";
   const impreso = new Date().toLocaleString("es-CR", {
     year: "numeric",
@@ -141,11 +150,11 @@ export function abrirReporteLoteImprimible(r: ReporteLote, empresa: string): boo
           <td>${esc(l.gasto || "—")}</td>
           <td class="c">${l.fecha_emision ? formatFecha(l.fecha_emision) : "—"}</td>
           <td class="c">${l.fecha_vencimiento ? formatFecha(l.fecha_vencimiento) : "—"}</td>
-          <td class="r">${m(l.total_crc)}</td>
+          <td class="r">${m(l.total_crc, l.moneda)}</td>
           <td class="r${toNumber(l.anticipos_crc) > 0 ? " neg" : ""}">${
-            toNumber(l.anticipos_crc) > 0 ? `−${m(l.anticipos_crc)}` : "—"
+            toNumber(l.anticipos_crc) > 0 ? `−${m(l.anticipos_crc, l.moneda)}` : "—"
           }</td>
-          <td class="r b">${m(l.neto_crc)}</td>
+          <td class="r b">${m(l.neto_crc, l.moneda)}</td>
         </tr>`,
         )
         .join("");
@@ -156,6 +165,7 @@ export function abrirReporteLoteImprimible(r: ReporteLote, empresa: string): boo
         p.lineas.length > 1
           ? `<tr class="sub"><td colspan="6">Subtotal de la transferencia (${p.lineas.length} facturas)</td><td class="r b">${m(
               p.total_crc,
+              p.moneda,
             )}</td></tr>`
           : "";
 
@@ -174,7 +184,7 @@ export function abrirReporteLoteImprimible(r: ReporteLote, empresa: string): boo
             p.iban ? esc(p.iban.toUpperCase()) : "cuenta no registrada"
           } · cód. ${esc(p.huella || "—")}</div>
         </div>
-        <div class="monto">${m(p.total_crc)}</div>
+        <div class="monto">${m(p.total_crc, p.moneda)}</div>
       </div>
       <table>
         <thead>
@@ -189,7 +199,22 @@ export function abrirReporteLoteImprimible(r: ReporteLote, empresa: string): boo
     })
     .join("");
 
-  const letras = montoEnLetras(r.total_crc);
+  // EL TOTAL, UNO POR MONEDA. Es LO QUE SE AUTORIZA, así que con dos monedas van los dos números
+  // y sus dos líneas en letras: el banco las debita con dos archivos distintos y en el corte no
+  // hay un tipo de cambio con el que convertirlas.
+  const granTotal = (r.totales ?? [])
+    .map((t) => {
+      const letras = montoEnLetras(t.total, monedaDe(t.moneda));
+      return `
+        <div class="granTotal">
+          <div class="k">Total a pagar${
+            (r.totales ?? []).length > 1 ? ` · ${esc(monedaDe(t.moneda))}` : ""
+          }</div>
+          <div class="v">${m(t.total, t.moneda)}</div>
+          ${letras ? `<div class="letras">${esc(letras.charAt(0).toUpperCase() + letras.slice(1))}</div>` : ""}
+        </div>`;
+    })
+    .join("");
   const alerta =
     r.sin_iban > 0
       ? `<p class="aviso">⚠ <b>${r.sin_iban} transferencia(s) sin cuenta IBAN.</b> El banco rechaza esas líneas:
@@ -334,11 +359,7 @@ export function abrirReporteLoteImprimible(r: ReporteLote, empresa: string): boo
       </div>
       <!-- El total, dominante: es LO QUE SE AUTORIZA. Lo demás es contexto, y una caja que les dé a
            todos el mismo peso obliga a buscar el dato que importa. -->
-      <div class="granTotal">
-        <div class="k">Total a pagar</div>
-        <div class="v">${m(r.total_crc)}</div>
-        ${letras ? `<div class="letras">${esc(letras.charAt(0).toUpperCase() + letras.slice(1))}</div>` : ""}
-      </div>
+      ${granTotal}
     </div>
 
     ${alerta}

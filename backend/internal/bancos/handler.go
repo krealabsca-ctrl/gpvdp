@@ -145,10 +145,10 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, "la tolerancia de traslado debe estar entre 0% y 5%")
 	case errors.Is(err, ErrBCCRNoConfigurado):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio,
-			"la sincronización con el BCCR no está configurada; registrá la cotización manualmente o configurá las credenciales del BCCR")
+			"la sincronización con el BCCR no está configurada; registre la cotización manualmente o configure las credenciales del BCCR")
 	case errors.Is(err, ErrMonedaNoCoincide):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio,
-			"la moneda del archivo no coincide con la de la cuenta seleccionada; elegí la cuenta correcta")
+			"la moneda del archivo no coincide con la de la cuenta seleccionada; elija la cuenta correcta")
 	case errors.Is(err, ErrFechaInvalida):
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "fecha inválida (se espera YYYY-MM-DD)")
 	case errors.Is(err, ErrExportacionVacia):
@@ -216,6 +216,9 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 	// una meta de ingreso solo va sobre una partida de ingreso.
 	case errors.Is(err, ErrAnioInvalido):
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, sinPrefijoPaquete(err))
+	// 404 y no 400: para esta empresa esa área no existe, y un 400 insinuaría que existe en otra.
+	case errors.Is(err, ErrAmbitoDesconocido):
+		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, sinPrefijoPaquete(err))
 	case errors.Is(err, ErrLineaNoEsDeIngreso):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoPaquete(err))
 	// Consulta por segmento (mig 0077). `ErrFueraDeAlcance` es 404 y no 403 a propósito: para ese
@@ -337,7 +340,7 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, fechasIlegibles.Error())
 	case errors.Is(err, ErrIBANNoCoincide):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio,
-			"el IBAN del archivo no coincide con la cuenta seleccionada; elegí la cuenta correcta antes de importar")
+			"el IBAN del archivo no coincide con la cuenta seleccionada; elija la cuenta correcta antes de importar")
 	case errors.Is(err, ErrClasificacionInvalida):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, "la clasificación no corresponde al concepto")
 	case errors.Is(err, ErrCotizacionesIncompletas):

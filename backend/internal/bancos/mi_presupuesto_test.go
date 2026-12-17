@@ -159,7 +159,7 @@ func TestMiPresupuestoAvisaDelSubpresupuestoSobregirado(t *testing.T) {
 		{DepartamentoID: "d-mer", Departamento: "Mercadeo", Rol: "TITULAR"},
 	})
 
-	if !strings.Contains(mp.Aviso, "En una de tus áreas") {
+	if !strings.Contains(mp.Aviso, "En una de sus áreas") {
 		t.Errorf("con un área sobregirada tiene que ir en singular: %q", mp.Aviso)
 	}
 	if !strings.Contains(mp.Aviso, "promete plata que el total no tiene") {

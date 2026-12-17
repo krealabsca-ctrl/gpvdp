@@ -39,7 +39,7 @@ func (r *pgRepository) EliminarBanco(ctx context.Context, empresaID, bancoID str
 	}
 	if cuentas > 0 {
 		return &CatalogoEnUsoError{Detalle: fmt.Sprintf(
-			"%d cuenta(s) — eliminá o desactivá las cuentas primero, o desactivá el banco", cuentas)}
+			"%d cuenta(s) — elimine o desactive las cuentas primero, o desactive el banco", cuentas)}
 	}
 	tag, err := r.pool.Exec(ctx,
 		`DELETE FROM banco WHERE empresa_id = $1::uuid AND id = $2::uuid`, empresaID, bancoID)
@@ -133,7 +133,7 @@ func (r *pgRepository) EliminarCuenta(ctx context.Context, empresaID, cuentaID s
 		return err
 	}
 	if !uso.libre() {
-		return &CatalogoEnUsoError{Detalle: uso.detalle() + " — desactivá la cuenta en vez de eliminarla"}
+		return &CatalogoEnUsoError{Detalle: uso.detalle() + " — desactive la cuenta en vez de eliminarla"}
 	}
 	tag, err := r.pool.Exec(ctx,
 		`DELETE FROM cuenta_bancaria WHERE empresa_id = $1::uuid AND id = $2::uuid`, empresaID, cuentaID)
@@ -188,7 +188,7 @@ func (r *pgRepository) ActualizarCuenta(ctx context.Context, empresaID, cuentaID
 	if (c.Moneda != nil || c.IBAN != nil) && uso.Movimientos > 0 {
 		return &CambioNoPermitidoError{Motivo: fmt.Sprintf(
 			"la cuenta ya tiene %d movimiento(s) importados: cambiarle la moneda o el IBAN "+
-				"reinterpretaría montos que ya están en el cuadre. Creá la cuenta correcta y desactivá esta",
+				"reinterpretaría montos que ya están en el cuadre. Cree la cuenta correcta y desactive esta",
 			uso.Movimientos)}
 	}
 

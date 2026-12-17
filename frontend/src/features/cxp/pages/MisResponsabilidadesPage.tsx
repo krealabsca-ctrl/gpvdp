@@ -71,7 +71,7 @@ export function MisResponsabilidadesPage() {
         description={
           pendientes === 0
             ? "Lo que me toca cumplir este mes."
-            : `Tenés ${pendientes} ${pendientes === 1 ? "cosa pendiente" : "cosas pendientes"} este mes.`
+            : `Tiene ${pendientes} ${pendientes === 1 ? "cosa pendiente" : "cosas pendientes"} este mes.`
         }
       />
 
@@ -97,10 +97,10 @@ export function MisResponsabilidadesPage() {
       ) : q.isError ? (
         <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />
       ) : filas.length === 0 ? (
-        <EmptyState message="No tenés ninguna responsabilidad asignada en este mes.">
+        <EmptyState message="No tiene ninguna responsabilidad asignada en este mes.">
           <p className="max-w-lg text-sm text-content-muted">
-            Acá aparece lo que alguien puso a tu nombre como titular o suplente. Si esperabas ver algo, pedile a
-            Contabilidad que te asigne en{" "}
+            Acá aparece lo que alguien puso a su nombre como titular o suplente. Si esperaba ver algo, pídale a
+            Contabilidad que le asigne en{" "}
             <Link to="/cxp/responsabilidades" className="text-accent underline">
               Responsabilidades
             </Link>

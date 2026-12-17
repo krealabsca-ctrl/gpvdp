@@ -12,6 +12,13 @@ import (
 func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 
 type fakeRepo struct {
+	// Facturas repetidas (mig 0140).
+	repetidos          []GrupoRepetido
+	idsDelGrupo        []string
+	errDelGrupo        error
+	revisadoLlamado    bool
+	revisadoDocumentos int
+	revisadoNota       string
 	// Prioridades configurables (mig 0121). `codigosPrioridad` es lo que el servicio consulta para
 	// no dejar marcar una factura con un código que no existe en el catálogo: esa validación
 	// reemplazó al CHECK que la migración quitó de la base.
@@ -1277,4 +1284,23 @@ func (f *fakeRepo) BloqueadasDeProveedores(context.Context, string, []string) (i
 }
 func (f *fakeRepo) LiberarDeProveedores(context.Context, string, []string, string, string) (int64, error) {
 	return 0, nil
+}
+
+// ── Facturas repetidas (mig 0140) ─────────────────────────────────────────────────────────────
+// El fake guarda lo que le pidieron para que las pruebas de los guardarraíles puedan comprobar
+// que la anulación NO llegó a pasar cuando el guardarraíl la frenó.
+
+func (f *fakeRepo) Repetidos(context.Context, string) ([]GrupoRepetido, error) {
+	return f.repetidos, nil
+}
+
+func (f *fakeRepo) DocumentosDelGrupo(context.Context, string, string, string, string, string) ([]string, error) {
+	return f.idsDelGrupo, f.errDelGrupo
+}
+
+func (f *fakeRepo) MarcarRepetidoRevisado(_ context.Context, _, _, _, _, _ string, documentos int, nota, _ string) error {
+	f.revisadoDocumentos = documentos
+	f.revisadoNota = nota
+	f.revisadoLlamado = true
+	return nil
 }

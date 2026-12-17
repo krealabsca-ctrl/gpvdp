@@ -24,6 +24,7 @@ import {
   Input,
   LoadingState,
   PageHeader,
+  Select,
   Table,
   TableContainer,
   TBody,
@@ -41,6 +42,9 @@ import { usePeriodoActivo } from "@/app/PeriodoProvider";
 import { useTienePermiso } from "@/features/auth/permisos";
 import {
   useAbrirPlanilla,
+  useGestores,
+  useGuardarEncargado,
+  useGuardarPlazoCredito,
   useCandidatosDeposito,
   useDesvincularDeposito,
   usePanoramaAsociaciones,
@@ -69,6 +73,12 @@ export function AsociacionesPage() {
   const q = usePanoramaAsociaciones(periodo);
   const p = q.data;
   const tiene = useTienePermiso();
+  const toast = useToast();
+  const encargado = useGuardarEncargado();
+  const gestores = useGestores();
+  const plazo = useGuardarPlazoCredito();
+  // El mismo permiso que reparte la cartera: fijar el crédito cambia cuándo se le exige a quién.
+  const puedeEditar = tiene("cxc.asignar_gestor");
   const puedeConciliar = tiene("cxc.aplicar");
   const puedeAbrir = tiene("cxc.cobros");
   const [abierta, setAbierta] = useState("");
@@ -80,6 +90,24 @@ export function AsociacionesPage() {
         description="Lo que cada asociación debería traer este mes contra lo que trajo. Es el canal por donde entra la mayoría del recaudo."
         actions={<Badge tone="accent">período {periodo}</Badge>}
       />
+      {/* LA VENTANA PARA CORREGIR LOS PLAZOS.
+          El plazo se aplica AL GENERAR el cargo, no al consultarlo: mientras no haya cargos,
+          cambiar un plazo corrige toda la cartera hacia atrás; después solo alcanza a lo nuevo.
+          El aviso se apaga solo cuando deja de ser cierto. */}
+      {q.data && q.data.cargos_generados === 0 && (
+        <Card className="border-acento/40 bg-acento/5">
+          <p className="text-sm">
+            <b>Todavía está a tiempo de dejar los plazos como van.</b> En esta empresa no hay
+            cargos generados, así que cambiar el crédito de una asociación hoy corrige{" "}
+            <b>toda su cartera</b>.
+          </p>
+          <p className="mt-1 text-xs text-content-muted">
+            Una vez que se generen los cargos, el plazo que se cambie solo aplicará a los cargos
+            nuevos: los que ya estén creados conservan la fecha con la que nacieron.
+          </p>
+        </Card>
+      )}
+
 
       {q.isPending ? (
         <LoadingState label="Cruzando cargos contra cobros" />
@@ -139,6 +167,8 @@ export function AsociacionesPage() {
                 <TR>
                   <TH>Asociación</TH>
                   <TH className="text-right">Contratos</TH>
+                  <TH className="text-right">Crédito</TH>
+                  <TH>Encargado</TH>
                   <TH className="text-right">Cargos del mes</TH>
                   <TH className="text-right">Esperado</TH>
                   <TH className="text-right">Registrado</TH>
@@ -158,7 +188,107 @@ export function AsociacionesPage() {
                         <span className="font-medium">{f.asociacion}</span>
                         {f.patrono && <span className="block text-[11px] text-content-muted">{f.patrono}</span>}
                       </TD>
-                      <TD className="text-right tabular-nums">{f.contratos.toLocaleString("es-CR")}</TD>
+                      {/* El total y, debajo, cuántos no tienen dueño: es lo que el encargado
+                          adoptaría. Va EN LA FILA y no en un diálogo, porque son 35 asociaciones
+                          que se llenan de una sentada y un diálogo por fila sería un castigo.
+                          El número se lee antes de tocar el selector de al lado. */}
+                      <TD className="text-right tabular-nums">
+                        {f.contratos.toLocaleString("es-CR")}
+                        {f.sin_duenio > 0 && (
+                          <div className="text-xs font-normal text-pendiente">
+                            {f.sin_duenio.toLocaleString("es-CR")} sin dueño
+                          </div>
+                        )}
+                      </TD>
+                      {/* El crédito de la asociación, editable acá porque es el único lugar donde
+                          se ven todas. Corre DESDE EL CIERRE del período cobrado: la asociación
+                          deduce de la planilla durante el mes y paga después. */}
+                      <TD className="text-right">
+                        {puedeEditar ? (
+                          <Input
+                            type="number"
+                            min={0}
+                            max={180}
+                            defaultValue={f.plazo_credito_dias}
+                            onBlur={(e) => {
+                              const campo = e.target;
+                              const dias = Number(campo.value);
+                              // UN CAMPO QUE NO SE GUARDÓ NO PUEDE QUEDAR MOSTRANDO LO ESCRITO.
+                              //
+                              // `max={180}` no impide TECLEAR 28180: el navegador solo marca el
+                              // campo como inválido. Pasó de verdad probando esto —un dedo pegado
+                              // sobre el valor existente— y el servidor lo rechazó bien, pero la
+                              // pantalla seguía diciendo 28180 con 30 guardado en la base. Quien
+                              // llena 35 filas seguidas no vuelve a mirar: se va creyendo que
+                              // guardó. Por eso el campo se devuelve al valor bueno, acá y en
+                              // cualquier error del servidor.
+                              const volver = () => {
+                                campo.value = String(f.plazo_credito_dias);
+                              };
+                              if (Number.isNaN(dias) || dias < 0 || dias > 180) {
+                                toast.error(
+                                  `${f.asociacion}: el crédito va de 0 a 180 días. Quedó en ${f.plazo_credito_dias}.`,
+                                );
+                                volver();
+                                return;
+                              }
+                              if (dias === f.plazo_credito_dias) return;
+                              plazo.mutate(
+                                { asociacionId: f.asociacion_id, dias },
+                                {
+                                  onSuccess: () =>
+                                    toast.success(
+                                      `${f.asociacion}: ${dias} días de crédito desde el cierre del mes.`,
+                                    ),
+                                  onError: (err) => {
+                                    toast.error(mensajeError(err));
+                                    volver();
+                                  },
+                                },
+                              );
+                            }}
+                            className="w-24 text-right"
+                          />
+                        ) : (
+                          <span className="tabular-nums">{f.plazo_credito_dias} d</span>
+                        )}
+                      </TD>
+                      {/* Quién tiene encargada la asociación. Nombrarlo le pasa los contratos de
+                          esa asociación QUE NO TENGAN DUEÑO; lo que el archivo o una persona ya
+                          asignó no se toca, y por eso el aviso dice cuántos se movieron. */}
+                      <TD>
+                        {puedeEditar ? (
+                          <Select
+                            value={f.gestor_id}
+                            onChange={(e) =>
+                              encargado.mutate(
+                                { asociacionId: f.asociacion_id, gestorId: e.target.value },
+                                {
+                                  onSuccess: (r) =>
+                                    toast.success(
+                                      r.adoptados > 0
+                                        ? `${f.asociacion}: ${r.adoptados.toLocaleString("es-CR")} contratos sin dueño pasaron a esa persona.`
+                                        : `${f.asociacion}: encargado guardado. No había contratos sin dueño que pasar.`,
+                                    ),
+                                  onError: (err) => toast.error(mensajeError(err)),
+                                },
+                              )
+                            }
+                            options={[
+                              { value: "", label: "Sin encargado" },
+                              ...(gestores.data?.items ?? []).map((g) => ({
+                                value: g.id,
+                                label: g.nombre,
+                              })),
+                            ]}
+                            className="min-w-44"
+                          />
+                        ) : (
+                          <span className="text-xs text-content-muted">
+                            {f.gestor || "Sin encargado"}
+                          </span>
+                        )}
+                      </TD>
                       <TD className="text-right tabular-nums">{f.cargos_del_periodo.toLocaleString("es-CR")}</TD>
                       <TD className="text-right tabular-nums">{formatMoneda(f.esperado)}</TD>
                       <TD className="text-right tabular-nums text-positivo">
@@ -357,7 +487,7 @@ function PanelConciliacion({
                 abrir.mutate(
                   { asociacionId, periodo, referencia: referencia.trim() },
                   {
-                    onSuccess: () => toast.success("Planilla registrada. Ahora vinculá el depósito."),
+                    onSuccess: () => toast.success("Planilla registrada. Ahora vincule el depósito."),
                     onError: (err) => toast.error(mensajeError(err)),
                   },
                 );

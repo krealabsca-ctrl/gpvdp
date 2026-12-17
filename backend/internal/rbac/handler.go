@@ -160,7 +160,7 @@ func (h *Handler) error(c *gin.Context, err error) {
 	case errors.Is(err, ErrEmpresaOrigenSinAcceso):
 		// 403 y no 404: la empresa existe, lo que falta es el acceso de quien pregunta.
 		httpx.Abort(c, http.StatusForbidden, httpx.CodeSinPermiso,
-			"no tenés acceso a la empresa de origen, así que no se pueden leer sus roles")
+			"no tiene acceso a la empresa de origen, así que no se pueden leer sus roles")
 	default:
 		httpx.AbortInterno(c, h.log, "rbac", err)
 	}

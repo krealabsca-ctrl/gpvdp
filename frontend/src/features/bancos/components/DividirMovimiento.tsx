@@ -90,7 +90,7 @@ export function DividirMovimiento(props: {
     return (
       <div className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-content-muted">
         No se pudo abrir el reparto de este movimiento.{" "}
-        {q.error ? mensajeError(q.error) : "Probá cerrando y abriendo de nuevo."}
+        {q.error ? mensajeError(q.error) : "Pruebe cerrando y abriendo de nuevo."}
       </div>
     );
   }
@@ -202,7 +202,7 @@ export function DividirMovimiento(props: {
               actual={destino?.ruta ?? ""}
               esDebito={props.esDebito}
               onElegir={setDestino}
-              placeholder="Elegí la partida de la parte"
+              placeholder="Elija la partida de la parte"
             />
           </div>
         </div>

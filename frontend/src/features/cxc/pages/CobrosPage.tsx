@@ -247,7 +247,7 @@ export function CobrosPage() {
             tab === "sin_identificar"
               ? "No hay dinero sin identificar. 👌"
               : total === 0
-                ? "Todavía no hay cobros. Empezá por «Importar pagos»."
+                ? "Todavía no hay cobros. Empiece por «Importar pagos»."
                 : "Ningún cobro coincide con estos filtros."
           }
         />

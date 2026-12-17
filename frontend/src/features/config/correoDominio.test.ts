@@ -132,7 +132,7 @@ describe("problemasParaGuardar", () => {
 
   it("no deja «reemplazar» con el campo vacío (eso borraría la guardada sin querer)", () => {
     const problemas = problemasParaGuardar(GUARDADO, FORM, "escribir", "");
-    expect(problemas.some((p) => p.includes("Escribí la contraseña nueva"))).toBe(true);
+    expect(problemas.some((p) => p.includes("Escriba la contraseña nueva"))).toBe(true);
   });
 
   it("avisa ANTES de escribirla cuando el servidor no puede cifrar", () => {

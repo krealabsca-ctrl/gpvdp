@@ -54,7 +54,7 @@ func (h *Handler) CerrarPeriodo(c *gin.Context) {
 		Periodo string `json:"periodo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí qué período")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga qué período")
 		return
 	}
 	if err := h.svc.CerrarPeriodo(c.Request.Context(), cl.EmpresaID, req.Periodo, cl.UsuarioID()); err != nil {
@@ -79,7 +79,7 @@ func (h *Handler) ReabrirPeriodo(c *gin.Context) {
 		Motivo  string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí qué período y por qué")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga qué período y por qué")
 		return
 	}
 	if err := h.svc.ReabrirPeriodo(c.Request.Context(), cl.EmpresaID, req.Periodo, req.Motivo, cl.UsuarioID()); err != nil {

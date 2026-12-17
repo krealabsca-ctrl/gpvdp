@@ -692,7 +692,7 @@ function SeccionSedes({
             <h3 className="text-sm font-semibold text-content">Quién ve qué cartera</h3>
             <p className="text-xs text-content-muted">
               Sin ninguna sede marcada, un usuario que no tenga el permiso «ver todas las sedes» abre la
-              cola <b>vacía</b>. Marcar y desmarcar es la lista completa: si le quitás la casilla, pierde
+              cola <b>vacía</b>. Marcar y desmarcar es la lista completa: si le quita la casilla, pierde
               el acceso.
             </p>
           </div>

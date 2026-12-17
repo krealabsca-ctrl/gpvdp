@@ -42,6 +42,19 @@ func (s *Service) CrearDocumento(ctx context.Context, empresaID string, in Docum
 				"archivan con «liquidar» en vez de programarse"
 		}
 	}
+	// La NOTA DE CRÉDITO no se paga NUNCA: el proveedor la emite para rebajar lo que le debemos
+	// (mig 0106). Se marca con la misma marca positiva que los viáticos y por la misma razón: las
+	// consultas que arman el archivo de pago filtran por `NOT bloqueado_para_pago` y no por tipo,
+	// así que una lista negra por tipo habría que acordarse de repetirla en cada consulta nueva.
+	//
+	// Que esté bloqueada no la esconde: sigue en el expediente, y la pantalla de notas de crédito
+	// la ofrece para restarla de la factura del proveedor, que es lo que hay que hacer con ella.
+	if tipo == TipoNotaCredito {
+		in.BloqueadoParaPago = true
+		if strings.TrimSpace(in.BloqueoMotivo) == "" {
+			in.BloqueoMotivo = "es una nota de crédito: no se paga, se resta de la factura del proveedor"
+		}
+	}
 	in.Tipo = tipo
 
 	totalCRC := in.Total
@@ -580,4 +593,56 @@ func generarHuella(docID string) string {
 		limpio = limpio[:12]
 	}
 	return "CXP-" + strings.ToUpper(limpio)
+}
+
+// aplicarReglasDeTipo marca lo que el TIPO de documento decide por sí solo, antes de guardarlo.
+//
+// Hoy son las dos cosas que NO se pagan por banco, y las dos se marcan con la misma marca
+// positiva (`bloqueado_para_pago`) en vez de con una lista negra por tipo en cada consulta: las
+// tres consultas que arman el archivo de pagos filtran por `estado = 'PROGRAMADO'` y por
+// `NOT bloqueado_para_pago`, y NUNCA por tipo. Una marca positiva no se le puede olvidar a la
+// próxima consulta que alguien escriba; una lista negra repartida, sí.
+//
+// Vive aparte de CrearDocumento para poder probarla sin base de datos: es la regla que decide si
+// un documento puede llegar al banco, así que conviene que falsificarla cueste una línea.
+func aplicarReglasDeTipo(in *DocumentoInput, tipo string) {
+	bloquear := func(motivo string) {
+		in.BloqueadoParaPago = true
+		if strings.TrimSpace(in.BloqueoMotivo) == "" {
+			in.BloqueoMotivo = motivo
+		}
+	}
+	switch tipo {
+	// Los viáticos son gastos YA desembolsados —por caja chica o del bolsillo de alguien— que se
+	// archivan con el estado LIQUIDADA. Estaba escrito en el comentario del tipo desde el
+	// principio, pero sin esta marca un viático PROGRAMADO habría salido al banco como cualquier
+	// factura.
+	case TipoViaticos:
+		bloquear("los viáticos no se pagan por banco: ya se desembolsaron, y se " +
+			"archivan con «liquidar» en vez de programarse")
+
+	// La NOTA DE CRÉDITO no se paga NUNCA: es el proveedor rebajando lo que le debemos (mig 0106).
+	// Pagarla sería darle dinero que él nos estaba descontando.
+	//
+	// Que quede bloqueada no la esconde: sigue en el expediente, y la pantalla de notas de crédito
+	// la ofrece para restarla de la factura del proveedor, que es lo que hay que hacer con ella.
+	case TipoNotaCredito:
+		bloquear("es una nota de crédito: no se paga, se resta de la factura del proveedor")
+
+	// El TIQUETE ELECTRÓNICO es la compra de mostrador (16-dic-2026): el gasto casi siempre ya
+	// salió por otra puerta —efectivo, tarjeta, caja chica— y volver a pagarlo sería pagarlo dos
+	// veces. El porqué, con lo medido, está en documento.go.
+	//
+	// Se bloquea y NO se anula, justamente porque lo medido no es una prueba: el tiquete queda
+	// vivo y visible, el gasto contado, y si alguno sí se debe, una persona lo libera y se paga.
+	case TipoTiquete:
+		bloquear("es un tiquete de compra de mostrador: confirme que no se pagó ya " +
+			"(efectivo, tarjeta o caja chica) antes de liberarlo")
+
+	// La NOTA DE DÉBITO es lo contrario de la de crédito: el proveedor cobra MÁS sobre una factura
+	// que ya emitió. SÍ se paga, así que NO se bloquea —hacerlo sería dejar de pagarle lo que se
+	// le debe—. Se tipifica nada más para que se vea que es un ajuste y no una compra nueva.
+	case TipoNotaDebito:
+		// Nada que bloquear: se paga como cualquier factura.
+	}
 }

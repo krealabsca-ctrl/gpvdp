@@ -114,7 +114,7 @@ func (h *Handler) archivoDelReporte(c *gin.Context) ([]byte, bool) {
 	}
 	if fh.Size > maxArchivoReporte {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"el archivo pasa de 25 MB: revisá si es el reporte correcto")
+			"el archivo pasa de 25 MB: revise si es el reporte correcto")
 		return nil, false
 	}
 	f, err := fh.Open()

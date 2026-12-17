@@ -65,7 +65,7 @@ func RequirePermiso(chk PermisoChecker, permiso string) gin.HandlerFunc {
 			return
 		}
 		if !tiene {
-			httpx.Abort(c, http.StatusForbidden, httpx.CodeSinPermiso, "no tenés permiso para esta acción")
+			httpx.Abort(c, http.StatusForbidden, httpx.CodeSinPermiso, "no tiene permiso para esta acción")
 			return
 		}
 		c.Next()
@@ -106,7 +106,7 @@ func RequireAlgunPermiso(chk PermisoChecker, permisos ...string) gin.HandlerFunc
 				return
 			}
 		}
-		httpx.Abort(c, http.StatusForbidden, httpx.CodeSinPermiso, "no tenés permiso para esta acción")
+		httpx.Abort(c, http.StatusForbidden, httpx.CodeSinPermiso, "no tiene permiso para esta acción")
 	}
 }
 

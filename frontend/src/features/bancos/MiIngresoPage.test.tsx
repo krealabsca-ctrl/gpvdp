@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -251,153 +250,114 @@ describe("MiIngresoPage", () => {
   //
   // Reusa el cálculo de Análisis, que trae las 131 partidas de la empresa para recortar a las
   // propias. Pedirla al entrar sería un viaje que la mayoría no usa.
-  it("no pide la serie por partida al entrar", async () => {
+  /**
+   * LA SERIE SE PIDE AL ENTRAR (16-dic-2026). Hasta hoy se evitaba: reusa el cálculo de Análisis,
+   * que trae las 131 partidas de la empresa para recortar a las propias, y no valía ese viaje
+   * para quien solo mira los totales.
+   *
+   * Dejó de valer cuando el mes a mes pasó a ser una matriz de partidas × meses: esa serie ES la
+   * tabla principal. Sin ella la pantalla abre con el cuerpo vacío esperando un clic que nadie
+   * sabe que tiene que dar.
+   */
+  it("pide la serie por partida al entrar: es la tabla, no un detalle", async () => {
     vi.mocked(bancosApi.miIngreso).mockResolvedValue(resumen());
     vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(mensual());
     render(<MiIngresoPage />, { wrapper: envoltorio });
 
-    await screen.findByRole("button", { name: /Datafonos/ });
-    expect(bancosApi.miSerieDeIngreso).not.toHaveBeenCalled();
+    await screen.findByText("El año, mes a mes");
+    await waitFor(() => expect(bancosApi.miSerieDeIngreso).toHaveBeenCalled());
   });
 
-  // Y AL ABRIR MUESTRA LOS MESES DE *ESA* PARTIDA, no los de otra.
-  //
-  // CON DOS PARTIDAS A PROPÓSITO: con una sola, «la primera de la lista» y «la que se abrió» son
-  // la misma, y la prueba pasa aunque la búsqueda por id no exista. Se descubrió justamente así
-  // —la primera versión de este test no detectó esa mutación—, que es el defecto que advierte
-  // [[gpvdp-revision-adversarial]].
-  it("abre el mes a mes de LA partida abierta, no el de otra", async () => {
-    vi.mocked(bancosApi.miIngreso).mockResolvedValue(
-      resumen({
-        lineas: [
-          {
-            clasificacion_id: "c-fondo",
-            clasificacion: "Fondo Mutual",
-            concepto: "Ingresos",
-            meta: "",
-            real: "9770000.00",
-            movs: 16,
-            diferencia: "",
-            cumplido_pct: "",
-            estado: "SIN_META",
-          },
-          {
-            clasificacion_id: "c-dat",
-            clasificacion: "Datafonos",
-            concepto: "Ingresos",
-            meta: "",
-            real: "51335936.69",
-            movs: 227,
-            diferencia: "",
-            cumplido_pct: "",
-            estado: "SIN_META",
-          },
-        ],
+  /**
+   * CADA PARTIDA CON SUS PROPIOS MESES (reescrita el 17-dic-2026).
+   *
+   * Hasta hoy esto se probaba abriendo una fila de «Por dónde entró» y mirando el desplegable.
+   * Esa tarjeta se quitó por repetir lo que dice la matriz, pero lo que la prueba cuidaba sigue
+   * vivo y ahora importa más: la matriz reparte la serie de CADA partida en SU fila, y si el
+   * reparto se equivocara de fila nadie lo notaría —los montos están todos en pantalla—.
+   *
+   * CON DOS PARTIDAS A PROPÓSITO: con una sola, «la primera» y «la correcta» son la misma fila y
+   * la prueba pasa aunque la búsqueda por id no exista. Se descubrió así la primera vez, que es
+   * el defecto que advierte [[gpvdp-revision-adversarial]].
+   */
+  it("la matriz pone los meses de cada partida en SU fila", async () => {
+    vi.mocked(bancosApi.miIngreso).mockResolvedValue(resumen());
+    // EL EJE SON LOS MESES DEL MES A MES, y la serie se reparte sobre él: un mes que no está en
+    // el eje no tiene columna donde caer.
+    vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(
+      mensual({
+        meses: ["2026-03", "2026-06", "2026-07"].map((periodo) => ({
+          periodo,
+          meta: "",
+          real: "0.00",
+          movs: 0,
+          diferencia: "",
+          cumplido_pct: "",
+          estado: "SIN_META" as const,
+          en_curso: false,
+        })),
       }),
     );
-    vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(mensual());
     vi.mocked(bancosApi.miSerieDeIngreso).mockResolvedValue({
       desde: "2026-01",
       hasta: "2026-11",
       partidas: [
-        // El Fondo va PRIMERO: si la pantalla tomara «la primera», saldrían estos meses.
-        {
-          concepto_id: "co-1",
-          concepto: "Ingresos",
-          clasificacion_id: "c-fondo",
-          clasificacion: "Fondo Mutual",
-          naturaleza: "INGRESO",
-          naturaleza_declarada: true,
-          serie: [{ periodo: "2026-03", monto: "1111111.11", movs: 8 }],
-          total: "1111111.11",
-          promedio: "1111111.11",
-          ultimo: "1111111.11",
-          desvio_pct: "0.0",
-          meses_con_dato: 1,
-          confiable: false,
-        },
-        {
-          concepto_id: "co-1",
-          concepto: "Ingresos",
-          clasificacion_id: "c-dat",
-          clasificacion: "Datafonos",
-          naturaleza: "INGRESO",
-          naturaleza_declarada: true,
-          serie: [{ periodo: "2026-07", monto: "33854122.75", movs: 400 }],
-          total: "33854122.75",
-          promedio: "33854122.75",
-          ultimo: "33854122.75",
-          desvio_pct: "0.0",
-          meses_con_dato: 1,
-          confiable: false,
-        },
+        serieDe("c-fondo", "Fondo Mutual", [
+          { periodo: "2026-03", monto: "4885000.00", movs: 8 },
+          { periodo: "2026-06", monto: "4885000.00", movs: 8 },
+        ]),
+        serieDe("c-dat", "Datafonos", [{ periodo: "2026-07", monto: "33854122.75", movs: 400 }]),
+        serieDe("c-mil", "Miles", [{ periodo: "2026-07", monto: "1000.00", movs: 12345 }]),
       ],
     } as never);
     render(<MiIngresoPage />, { wrapper: envoltorio });
 
-    // Se abre DATÁFONOS, que es la segunda de la serie.
-    await userEvent.click(await screen.findByRole("button", { name: /Datafonos/ }));
-    await waitFor(() => expect(bancosApi.miSerieDeIngreso).toHaveBeenCalled());
+    // ACOTADO A LA MATRIZ: «Datafonos» también es el nombre de una partida en la línea de arriba
+    // («Sus partidas: …»), que no es una fila de la tabla.
+    const tabla = (await screen.findByText("El año, mes a mes")).parentElement as HTMLElement;
+    const fila = (nombre: string) =>
+      ([...tabla.querySelectorAll("tbody tr")].find((r) =>
+        r.querySelector("td")?.textContent?.startsWith(nombre),
+      ) ?? null) as HTMLElement;
+    await waitFor(() => expect(fila("Fondo Mutual")).not.toBeNull());
+    const fondo = fila("Fondo Mutual");
+    const datafonos = fila("Datafonos");
 
-    // El monto va ESCRITO, no solo como barra: una barra sola obliga a pasar el mouse por cada
-    // mes, que es lo que hacía inservible la versión anterior.
-    await screen.findByText(/33\D854\D122/);
-    // Y NO se ve el del Fondo.
-    expect(screen.queryByText(/1\D111\D111/)).toBeNull();
-  });
+    // Lo del Fondo está en la fila del Fondo, en sus DOS meses, y no en la de Datáfonos.
+    expect(fondo.textContent).toMatch(/4\D885\D000/);
+    expect([...fondo.querySelectorAll("td")].filter((c) => /4\D885\D000/.test(c.textContent ?? "")))
+      .toHaveLength(2);
+    expect(datafonos.textContent).not.toMatch(/4\D885\D000/);
 
-  // Y ABRIR EL FONDO muestra el del Fondo: el caso que el usuario nombró.
-  it("abre el mes a mes del Fondo Mutual", async () => {
-    vi.mocked(bancosApi.miIngreso).mockResolvedValue(
-      resumen({
-        lineas: [
-          {
-            clasificacion_id: "c-fondo",
-            clasificacion: "Fondo Mutual",
-            concepto: "Ingresos",
-            meta: "",
-            real: "9770000.00",
-            movs: 16,
-            diferencia: "",
-            cumplido_pct: "",
-            estado: "SIN_META",
-          },
-        ],
-      }),
-    );
-    vi.mocked(bancosApi.miIngresoMeses).mockResolvedValue(mensual());
-    vi.mocked(bancosApi.miSerieDeIngreso).mockResolvedValue({
-      desde: "2026-01",
-      hasta: "2026-11",
-      partidas: [
-        {
-          concepto_id: "co-1",
-          concepto: "Ingresos",
-          clasificacion_id: "c-fondo",
-          clasificacion: "Fondo Mutual",
-          naturaleza: "INGRESO",
-          naturaleza_declarada: true,
-          serie: [
-            { periodo: "2026-03", monto: "4885000.00", movs: 8 },
-            { periodo: "2026-06", monto: "4885000.00", movs: 8 },
-          ],
-          total: "9770000.00",
-          promedio: "4885000.00",
-          ultimo: "4885000.00",
-          desvio_pct: "0.0",
-          meses_con_dato: 2,
-          confiable: false,
-        },
-      ],
-    } as never);
-    render(<MiIngresoPage />, { wrapper: envoltorio });
+    // Y al revés.
+    expect(datafonos.textContent).toMatch(/33\D854\D122/);
+    expect(fondo.textContent).not.toMatch(/33\D854\D122/);
 
-    await userEvent.click(await screen.findByRole("button", { name: /Fondo Mutual/ }));
-    await waitFor(() => expect(bancosApi.miSerieDeIngreso).toHaveBeenCalled());
-
-    // Los dos meses en que de verdad entró, cada uno con su monto y su nombre de mes.
-    expect((await screen.findAllByText(/4\D885\D000/)).length).toBe(2);
-    await screen.findByText("Marzo 2026");
-    await screen.findByText("Junio 2026");
+    // Y los movimientos de cada una van pegados a su nombre: era la columna «Movs.» de la
+    // tarjeta que se quitó, y es lo primero que se mira cuando un monto sorprende.
+    expect(fondo.textContent).toMatch(/16 mov\./);
+    expect(datafonos.textContent).toMatch(/400 mov\./);
+    // Y CON SEPARADOR DE MILES, como el resto de la tabla: «1397 mov.» al lado de «1 537» en la
+    // fila de abajo se lee como dos formatos distintos para la misma cosa.
+    expect(fila("Miles").textContent).toMatch(/12\D345 mov\./);
   });
 });
+
+/** Una partida de la serie, con los campos que el endpoint de tendencia obliga a traer. */
+function serieDe(id: string, nombre: string, serie: { periodo: string; monto: string; movs: number }[]) {
+  return {
+    concepto_id: "co-1",
+    concepto: "Ingresos",
+    clasificacion_id: id,
+    clasificacion: nombre,
+    naturaleza: "INGRESO",
+    naturaleza_declarada: true,
+    serie,
+    total: "0",
+    promedio: "0",
+    ultimo: "0",
+    desvio_pct: "0.0",
+    meses_con_dato: serie.length,
+    confiable: false,
+  };
+}

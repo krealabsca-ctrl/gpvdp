@@ -134,7 +134,7 @@ export function IncidentesPage() {
         <EmptyState
           message={
             buscado
-              ? `No hay ningún error con la referencia ${buscado}. Revisá que sean los seis caracteres completos del mensaje.`
+              ? `No hay ningún error con la referencia ${buscado}. Revise que sean los seis caracteres completos del mensaje.`
               : "No hay errores registrados. Es la respuesta que se quiere."
           }
         />
@@ -147,7 +147,7 @@ export function IncidentesPage() {
             // El tope se CONFIESA. Una lista cortada en silencio se lee como «esto es todo lo que
             // pasó», que es la conclusión contraria a la verdadera.
             <p className="text-xs text-content-muted">
-              Se muestran los 50 más recientes. Buscá por referencia para encontrar uno puntual.
+              Se muestran los 50 más recientes. Busque por referencia para encontrar uno puntual.
             </p>
           )}
         </div>

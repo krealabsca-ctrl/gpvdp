@@ -138,8 +138,15 @@ func TestCatalogoSinDuplicados(t *testing.T) {
 	// no uno: armar el organigrama es administración, mientras que fijar a partir de qué
 	// porcentaje se da por excedida un área es una decisión de Finanzas o del GG. El GG puede
 	// querer mover el umbral sin poder tocar quién cuelga de quién.
-	if len(Catalogo) != 113 {
-		t.Errorf("catálogo tiene %d permisos, se esperaban 113", len(Catalogo))
+	// → 114 con el reparto de la cartera entre gestores (11-dic-2026, mig 0132). Va aparte de
+	// «cxc.ver» porque con él se mueve la cartera de OTROS: la Jefatura pidió que reasignar sea
+	// del supervisor, no de cualquiera que vea la cola.
+	// → 115 con la carga del presupuesto (15-dic-2026, mig 0138). Vivía bajo `bancos.ajustes`, el
+	// permiso de la tolerancia de traslado, cuya etiqueta ni nombraba el presupuesto: quien
+	// repartía accesos no podía saber que estaba entregando el poder de reescribir y borrar el
+	// presupuesto del año de toda la empresa.
+	if len(Catalogo) != 115 {
+		t.Errorf("catálogo tiene %d permisos, se esperaban 115", len(Catalogo))
 	}
 }
 

@@ -157,7 +157,7 @@ export function ComisionesPage() {
               value={prueba.planId}
               onChange={(e) => setPrueba({ ...prueba, planId: e.target.value })}
               options={[
-                { value: "", label: "Elegí un plan…" },
+                { value: "", label: "Elija un plan…" },
                 ...(planes.data?.planes ?? []).map((p) => ({ value: p.id, label: p.nombre })),
               ]}
             />

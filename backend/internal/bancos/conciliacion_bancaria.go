@@ -22,7 +22,7 @@ var (
 	// ErrPartidaNoEncontrada indica que la partida no existe o no es de la empresa.
 	ErrPartidaNoEncontrada = errors.New("bancos: partida de conciliación no encontrada")
 	// ErrActaNoCuadra impide firmar un acta con diferencia sin explicar.
-	ErrActaNoCuadra = errors.New("bancos: el acta no cuadra; registrá las partidas que explican la diferencia antes de firmar")
+	ErrActaNoCuadra = errors.New("bancos: el acta no cuadra; registre las partidas que explican la diferencia antes de firmar")
 	// ErrSaldoDelMesFaltante indica que falta capturar el saldo del último día del mes.
 	ErrSaldoDelMesFaltante = errors.New("bancos: falta el saldo de cierre del mes de esa cuenta")
 	// ErrConciliacionPendiente impide cerrar el período con actas sin firmar.

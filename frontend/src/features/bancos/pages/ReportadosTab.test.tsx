@@ -176,7 +176,7 @@ describe("Reportados — corregir la partida en la fila", () => {
 
     expect(screen.getByText("No aparece en el banco")).toBeInTheDocument();
     expect(screen.getByText("— sin identificar")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /elegí la partida/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /elija la partida/i })).not.toBeInTheDocument();
   });
 
   // Un movimiento reportado que además está sin clasificar: el combo tiene que invitar, no mostrar
@@ -185,7 +185,7 @@ describe("Reportados — corregir la partida en la fila", () => {
     montar({ reportes: [reporte({ concepto: "", clasificacion: "" })] });
 
     expect(
-      screen.getByRole("button", { name: /Sin clasificar — elegí la partida/ }),
+      screen.getByRole("button", { name: /Sin clasificar — elija la partida/ }),
     ).toBeInTheDocument();
   });
 });

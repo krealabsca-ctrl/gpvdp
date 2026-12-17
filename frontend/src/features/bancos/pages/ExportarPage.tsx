@@ -201,7 +201,7 @@ export function ExportarPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Exportar"
-        description="Armá el reporte: uno o varios períodos, y la partida hasta donde haga falta — uno o varios conceptos, una o varias clasificaciones, o todo. El Excel sale con el formato del reporte financiero."
+        description="Arme el reporte: uno o varios períodos, y la partida hasta donde haga falta — uno o varios conceptos, una o varias clasificaciones, o todo. El Excel sale con el formato del reporte financiero."
       />
 
       <Card>
@@ -353,7 +353,7 @@ export function ExportarPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted px-4 py-3">
             <div className="text-sm">
               {nadaSeleccionado ? (
-                <span className="text-negativo">Elegí al menos un período.</span>
+                <span className="text-negativo">Elija al menos un período.</span>
               ) : previa.isPending ? (
                 <span className="text-content-muted">Contando…</span>
               ) : (
@@ -378,7 +378,7 @@ export function ExportarPage() {
           </div>
 
           <p className="text-xs text-content-muted">
-            El libro trae tres hojas: <b>Movimientos</b> en la presentación que elijás,{" "}
+            El libro trae tres hojas: <b>Movimientos</b> en la presentación que elija,{" "}
             <b>Resumen por partida</b> y <b>Resumen por cuenta</b> — las dos de resumen son iguales en ambas
             presentaciones, y el gran total también: elegir cómo se ve no cambia los números. Sin cuadrícula,
             fechas dd/mm/aaaa y montos en formato contable. La columna <b>Consecutivo largo</b> se completa

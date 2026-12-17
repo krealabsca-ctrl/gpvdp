@@ -33,6 +33,7 @@ const UNA_LINEA = {
   gasto: "Gastos · Agua",
   fecha_emision: "2026-01-13",
   fecha_vencimiento: "2026-02-13",
+  moneda: "CRC",
   total_crc: "628007.00",
   anticipos_crc: "0",
   neto_crc: "628007.00",
@@ -46,7 +47,7 @@ function reporte(extra: Partial<ReporteLote> = {}): ReporteLote {
     modo_pago: "PROVEEDOR",
     facturas: 2,
     transferencias: 1,
-    total_crc: "903007.00",
+    totales: [{ moneda: "CRC", total: "903007.00" }],
     sin_iban: 0,
     pagos: [
       {
@@ -57,6 +58,7 @@ function reporte(extra: Partial<ReporteLote> = {}): ReporteLote {
         proveedor: "INVERSIONES DEL PACIFICO JSM, S.A.",
         proveedor_id: "p1",
         iban: "cr12345678987456321023",
+        moneda: "CRC",
         total_crc: "903007.00",
         lineas: [UNA_LINEA, { ...UNA_LINEA, consecutivo: "00300001010000340610", anticipos_crc: "20000.00", neto_crc: "275000.00", total_crc: "295000.00" }],
       },
@@ -154,7 +156,7 @@ describe("el documento de la relación de pagos", () => {
   });
 
   it("un corte sin transferencias lo dice en vez de mostrar una hoja muda", () => {
-    const vacio = reporte({ pagos: [], facturas: 0, transferencias: 0, total_crc: "0" });
+    const vacio = reporte({ pagos: [], facturas: 0, transferencias: 0, totales: [] });
     const doc = documentoDe(vacio);
     expect(doc.querySelectorAll(".pago")).toHaveLength(0);
     expect(doc.body.textContent).toContain("no tiene ninguna transferencia");
@@ -166,5 +168,66 @@ describe("el documento de la relación de pagos", () => {
     const doc = documentoDe(raro);
     expect(doc.querySelectorAll("script")).toHaveLength(0);
     expect(doc.querySelector(".pago .prov")?.textContent).toContain('& "COMILLAS" S.A.');
+  });
+});
+
+/**
+ * EL PAPEL DICE EN QUÉ MONEDA SE PAGA (16-dic-2026).
+ *
+ * El corte #265 mostraba «₡1 130,00» en el encabezado, en la línea y en el neto, y dos bloques
+ * más abajo la misma pantalla pedía el tipo de cambio «porque este corte tiene pagos en dólares».
+ * Las dos cosas no podían ser ciertas a la vez: las cifras salen de `d.total` y del neto «en la
+ * moneda de la factura» —es lo que el banco debita, y la macro ya baja un archivo por moneda—,
+ * pero el papel las pintaba con ₡ fijo. Una factura de USD 1.130,00 se leía quinientas veces
+ * más barata en el documento que alguien firma.
+ */
+describe("la moneda en la relación de pagos", () => {
+  /** El mismo corte, en dólares. */
+  function enDolares(): ReporteLote {
+    const r = reporte();
+    r.totales = [{ moneda: "USD", total: "903007.00" }];
+    r.pagos[0]!.moneda = "USD";
+    r.pagos[0]!.lineas = r.pagos[0]!.lineas.map((l) => ({ ...l, moneda: "USD" }));
+    return r;
+  }
+
+  it("un corte en dólares no se escribe en colones", () => {
+    const doc = documentoDe(enDolares());
+    const total = doc.querySelector(".granTotal .v")?.textContent ?? "";
+    expect(total, "el total del corte en dólares salió con el símbolo de colones").not.toContain("₡");
+    expect(total).toContain("USD");
+  });
+
+  it("y las letras, que son lo que fija el monto, dicen dólares", () => {
+    const letras = documentoDe(enDolares()).querySelector(".granTotal .letras")?.textContent?.toLowerCase() ?? "";
+    expect(letras).toContain("dólares");
+    expect(letras).not.toContain("colones");
+  });
+
+  it("las filas de la factura también: total, anticipos y neto", () => {
+    const celdas = [...documentoDe(enDolares()).querySelectorAll(".pago tbody td.r")].map((e) => e.textContent ?? "");
+    expect(celdas.some((c) => c.includes("USD")), "ninguna cifra de la tabla salió en dólares").toBe(true);
+    expect(celdas.some((c) => c.includes("₡")), "alguna cifra de un corte en dólares salió en colones").toBe(false);
+  });
+
+  it("un corte con las dos monedas lleva un total por cada una, no una suma", () => {
+    const r = reporte();
+    r.totales = [
+      { moneda: "CRC", total: "84500.00" },
+      { moneda: "USD", total: "120.00" },
+    ];
+    const doc = documentoDe(r);
+    const totales = [...doc.querySelectorAll(".granTotal .v")].map((e) => e.textContent ?? "");
+    expect(totales).toHaveLength(2);
+    expect(totales[0]).toContain("₡");
+    expect(totales[1]).toContain("USD");
+    // Y cada caja dice de cuál moneda es: dos cajas rotuladas igual se leen como un número partido.
+    const rotulos = [...doc.querySelectorAll(".granTotal .k")].map((e) => e.textContent ?? "");
+    expect(rotulos[0]).toContain("CRC");
+    expect(rotulos[1]).toContain("USD");
+  });
+
+  it("con una sola moneda el rótulo se queda como estaba: «Total a pagar», sin apellido", () => {
+    expect(documentoDe(reporte()).querySelector(".granTotal .k")?.textContent).toBe("Total a pagar");
   });
 });

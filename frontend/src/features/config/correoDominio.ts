@@ -66,7 +66,7 @@ export function textoOrigen(origen: OrigenCorreo, remitenteVigente: string): str
     case "EMPRESA":
       return `Los correos de esta empresa salen desde ${remitenteVigente || "su propio buzón"}.`;
     case "GLOBAL":
-      return `Esta empresa todavía manda desde el buzón del grupo (${remitenteVigente || "el del servidor"}). Configurá el suyo para que el proveedor vea quién le escribe.`;
+      return `Esta empresa todavía manda desde el buzón del grupo (${remitenteVigente || "el del servidor"}). Configure el suyo para que el proveedor vea quién le escribe.`;
     default:
       return "No hay correo saliente: hoy esta empresa NO puede enviar comprobantes ni notificaciones.";
   }
@@ -136,7 +136,7 @@ export function problemasParaGuardar(
   const problemas: string[] = [];
 
   if (!form.host.trim()) {
-    problemas.push("Escribí el servidor de correo (por ejemplo, smtp.office365.com).");
+    problemas.push("Escriba el servidor de correo (por ejemplo, smtp.office365.com).");
   }
   if (!Number.isInteger(form.puerto) || form.puerto < 1 || form.puerto > 65535) {
     problemas.push("El puerto tiene que ser un número entre 1 y 65535.");
@@ -149,11 +149,11 @@ export function problemasParaGuardar(
   // el reemplazo deja la guardada intacta.
   const reemplazoVacio = modo === "escribir" && !password && guardado.tiene_password;
   if (reemplazoVacio) {
-    problemas.push("Escribí la contraseña nueva, o cancelá el reemplazo para dejar la guardada.");
+    problemas.push("Escriba la contraseña nueva, o cancele el reemplazo para dejar la guardada.");
   }
   if (modo === "escribir" && password && !guardado.cifrado_disponible) {
     problemas.push(
-      "El servidor no tiene la clave de cifrado (CIFRADO_SECRET), así que no puede guardar contraseñas. Pedí que la configuren antes de escribirla.",
+      "El servidor no tiene la clave de cifrado (CIFRADO_SECRET), así que no puede guardar contraseñas. Pida que la configuren antes de escribirla.",
     );
   }
   // La defensa del cambio de servidor solo corre con la contraseña AUSENTE del JSON, que es
@@ -172,7 +172,7 @@ export function problemasParaGuardar(
     (modo === "conservar" && !guardado.tiene_password);
   if (!reemplazoVacio && form.usuario.trim() && quedaraSinPassword) {
     problemas.push(
-      "El buzón tiene usuario, así que hace falta su contraseña. Si el servidor no pide autenticación, dejá el usuario vacío.",
+      "El buzón tiene usuario, así que hace falta su contraseña. Si el servidor no pide autenticación, deje el usuario vacío.",
     );
   }
 

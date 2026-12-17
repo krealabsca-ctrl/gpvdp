@@ -39,7 +39,7 @@ import { useTienePermiso } from "@/features/auth/permisos";
 import { useGuardarPoliticaPresupuesto, usePoliticaPresupuesto } from "@/features/bancos/hooks";
 import { textoDeLaPolitica } from "@/features/bancos/presupuestoTextos";
 
-export function PoliticaPresupuestoPanel() {
+export function PoliticaPresupuestoPanel({ compacto = false }: { compacto?: boolean }) {
   const q = usePoliticaPresupuesto();
   const guardar = useGuardarPoliticaPresupuesto();
   const tienePermiso = useTienePermiso();
@@ -63,6 +63,34 @@ export function PoliticaPresupuestoPanel() {
 
   if (!q.data) return null;
   const p = q.data;
+
+  // ── LA VERSIÓN DE UNA LÍNEA (15-dic-2026) ────────────────────────────────────────────────
+  //
+  // La caja entera mide 311 px y vivía arriba del todo, a más de 2.000 px de la tabla cuyo color
+  // explica. El argumento para ponerla primero sigue siendo bueno —«rojo» no dice nada si no se
+  // sabe si es rojo desde el 90 % o desde el 100 %—, pero se cumple mejor así: el criterio viaja
+  // PEGADO al semáforo, dentro del encabezado de la tabla, en una línea.
+  //
+  // Lo que se puede cambiar no se duplica: esta versión solo lee. La caja completa, con el botón
+  // para fijar los umbrales, sigue existiendo una sola vez, al pie de la misma pantalla.
+  if (compacto) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <span className="flex items-center gap-2">
+          <Badge tone="pendiente">Próximo al límite</Badge>
+          <span className="text-sm tabular-nums text-content-muted">
+            desde {p.umbral_aviso} %
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <Badge tone="negativo">Presupuesto excedido</Badge>
+          <span className="text-sm tabular-nums text-content-muted">
+            desde {p.umbral_critico} %
+          </span>
+        </span>
+      </div>
+    );
+  }
 
   function cancelar() {
     setAviso(p.umbral_aviso);

@@ -37,7 +37,7 @@ export function AjustesPage() {
   function guardar(e: FormEvent) {
     e.preventDefault();
     if (pct.trim() === "" || Number.isNaN(Number(pct))) {
-      toast.error("Ingresá un porcentaje válido (ej. 1 o 1.5).");
+      toast.error("Ingrese un porcentaje válido (ej. 1 o 1.5).");
       return;
     }
     actualizar.mutate(pct.trim(), {

@@ -194,7 +194,7 @@ func LeerReportePagos(g Grid) ([]FilaReportePago, error) {
 	out := make([]FilaReportePago, 0, len(g)-encabezado-1)
 	for i := encabezado + 1; i < len(g); i++ {
 		if len(out) >= maxFilasReporte {
-			return nil, fmt.Errorf("bancos: el reporte pasa de %d filas: revisá si es el archivo correcto", maxFilasReporte)
+			return nil, fmt.Errorf("bancos: el reporte pasa de %d filas: revise si es el archivo correcto", maxFilasReporte)
 		}
 		fila := g[i]
 		celda := func(campo string) string {

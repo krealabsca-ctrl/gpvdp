@@ -148,10 +148,10 @@ describe("MapeoContablePage", () => {
         cuenta_nombre: "Caja Chica Administración",
         cuenta_clase: "ACTIVO",
         cruzada: true,
-        aviso_cruce: "en el ERP es GASTO y la cuenta es de ACTIVO: revisá si es un gasto o si es mover plata",
+        aviso_cruce: "en el ERP es GASTO y la cuenta es de ACTIVO: revise si es un gasto o si es mover plata",
       }),
     ]);
-    expect(screen.getByText(/revisá si es un gasto o si es mover plata/)).toBeTruthy();
+    expect(screen.getByText(/revise si es un gasto o si es mover plata/)).toBeTruthy();
   });
 
   // «NEUTRO» es el default de la columna, no una decisión. Mostrarlo como si lo fuera haría que

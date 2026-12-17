@@ -26,7 +26,8 @@
  *     y el gasto que queda afuera se informa aparte en vez de desaparecer.
  *   · UN MES A MEDIO CLASIFICAR CONSUME MENOS DEL QUE CONSUMIÓ. El aviso viene del servidor.
  */
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { ArbolDeMisAreas } from "@/features/bancos/components/ArbolDeMisAreas";
 
 import {
   Badge,
@@ -38,15 +39,8 @@ import {
   LoadingState,
   PageHeader,
   Select,
-  Table,
-  TableContainer,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
 } from "@/components/ui";
-import type { GastoMes, GastoPartidaDimension, MesDeMiArea, RangoDias } from "@/api/bancos";
+import type { MesDeMiArea } from "@/api/bancos";
 import {
   RangoDeDias,
   rangoCompleto,
@@ -63,8 +57,10 @@ import {
   TONO_ESTADO,
   textoDeLaPolitica,
 } from "@/features/bancos/presupuestoTextos";
+import { MatrizMesAMes } from "@/features/bancos/components/MatrizMesAMes";
+import { filasDeMiPresupuesto } from "@/features/bancos/matrizMesAMes";
 import { mensajeError } from "@/lib/apiError";
-import { etiquetaPeriodo, formatMoneda, toNumber } from "@/lib/format";
+import { etiquetaPeriodo, formatMoneda } from "@/lib/format";
 
 /** El mes actual como `YYYY-MM`. */
 function mesActual(): string {
@@ -83,228 +79,31 @@ function eneroDeEsteAnio(): string {
 // palabras distintas y discuten sobre cuál es la buena.
 
 /**
- * Una fila de mes. Es la unidad de seguimiento: cada mes contra SU presupuesto.
+ * La proyección del mes en curso, DEBAJO de la tabla y ya no en una columna (16-dic-2026).
  *
- * Con la ventana de días puesta la fila se encoge a mes · gastado. El presupuesto se autoriza por
- * MES COMPLETO, así que medirlo contra seis días daría «en rango» siempre, y con un rango de días
- * largo diría «se pasó» sin que nadie se haya pasado: es el mismo error del «658 %» que se
- * corrigió acá, un numerador que cubre otra cosa que el denominador. La proyección al cierre del
- * mes se cae por lo mismo: no se proyecta a fin de mes una ventana que ya puede estar cerrada.
+ * «Al cierre del mes» era la columna que peor pagaba su ancho: 145 px para doce celdas de las que
+ * once dicen «—», porque solo el mes en curso se proyecta. Sacarla es la mitad del desborde de
+ * esta tabla, y el dato no se pierde: dicho en una línea —«al ritmo de hoy, diciembre cierra
+ * en…»— ocupa cero ancho de columna y además se lee sin cruzar la fila con el dedo.
+ *
+ * Se lee siempre, en cualquier ventana. Antes, en una de 1024, vivía detrás de la barra de
+ * arrastre: el aviso que sirve para no pasarse era justo el que no se veía.
  */
-function FilaMes({ m, conVentana }: { m: MesDeMiArea; conVentana: boolean }) {
-  const sinPresupuesto = m.estado === "SIN_PRESUPUESTO";
-  if (conVentana) {
-    return (
-      <TR className={m.en_curso ? "bg-surface-muted/40" : undefined}>
-        <TD className="whitespace-nowrap font-medium">
-          {etiquetaPeriodo(m.periodo)}
-          {m.en_curso && <span className="ml-2 text-xs text-content-muted">en curso</span>}
-          {m.a_medias && (
-            <span
-              className="ml-2 text-xs text-pendiente"
-              title="Mes cargado pero sin clasificar del todo: el gasto que se ve está por debajo del real."
-            >
-              incompleto
-            </span>
-          )}
-        </TD>
-        <TD className="text-right tabular-nums">{formatMoneda(m.gasto, "CRC")}</TD>
-      </TR>
-    );
-  }
+function ProyeccionDelMes({ meses }: { meses: MesDeMiArea[] }) {
+  const p = meses.find((x) => x.proyectado);
+  if (!p) return null;
   return (
-    <TR className={m.en_curso ? "bg-surface-muted/40" : undefined}>
-      <TD className="whitespace-nowrap font-medium">
-        {etiquetaPeriodo(m.periodo)}
-        {m.en_curso && <span className="ml-2 text-xs text-content-muted">en curso</span>}
-        {/* «incompleto» y no «sin clasificar»: lo que el jefe necesita saber es qué le pasa al
-            NÚMERO que está mirando, no qué le falta a Bancos. El mecanismo va en el aviso de
-            arriba, que nombra estos mismos meses. Marca corta a propósito: el TD de la primitiva
-            trae `whitespace-nowrap` y una etiqueta larga estira la tabla. */}
-        {m.a_medias && (
-          <span
-            className="ml-2 text-xs text-pendiente"
-            title="Mes cargado pero sin clasificar del todo: el gasto que se ve está por debajo del real."
-          >
-            incompleto
-          </span>
-        )}
-      </TD>
-      <TD className="text-right tabular-nums">
-        {sinPresupuesto ? (
-          <span className="text-content-muted">—</span>
-        ) : (
-          formatMoneda(m.presupuesto, "CRC")
-        )}
-      </TD>
-      <TD className="text-right tabular-nums">{formatMoneda(m.gasto, "CRC")}</TD>
-      <TD className="text-right tabular-nums">
-        {sinPresupuesto ? (
-          <span className="text-content-muted">—</span>
-        ) : (
-          <span className={Number(m.disponible) < 0 ? "text-negativo" : ""}>
-            {formatMoneda(m.disponible, "CRC")}
-          </span>
-        )}
-      </TD>
-      <TD>
-        <Badge tone={TONO_ESTADO[m.estado] ?? "neutral"}>
-          {ETIQUETA_ESTADO_CORTA[m.estado] ?? m.estado}
-          {!sinPresupuesto && m.consumido_pct ? ` · ${m.consumido_pct} %` : ""}
+    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="text-content-muted">
+        Al ritmo de hoy, {etiquetaPeriodo(p.periodo)} cierra en
+      </span>
+      <b className="tabular-nums">{formatMoneda(p.proyectado, "CRC")}</b>
+      {p.estado_proyectado && (
+        <Badge tone={TONO_ESTADO[p.estado_proyectado] ?? "neutral"}>
+          {ETIQUETA_ESTADO_CORTA[p.estado_proyectado] ?? p.estado_proyectado}
         </Badge>
-      </TD>
-      {/* La proyección solo existe en el mes en curso: avisa ANTES de pasarse, no después. */}
-      <TD className="text-right tabular-nums">
-        {m.proyectado ? (
-          <span className="whitespace-nowrap">
-            {formatMoneda(m.proyectado, "CRC")}
-            {m.estado_proyectado && (
-              <span className="ml-2">
-                <Badge tone={TONO_ESTADO[m.estado_proyectado] ?? "neutral"}>
-                  {ETIQUETA_ESTADO_CORTA[m.estado_proyectado] ?? m.estado_proyectado}
-                </Badge>
-              </span>
-            )}
-          </span>
-        ) : (
-          <span className="text-content-muted">—</span>
-        )}
-      </TD>
-    </TR>
-  );
-}
-
-/**
- * El mes a mes de UNA partida, dentro del desglose del área.
- *
- * Pedido del Director Financiero (18-nov-2026): «por si quiero ver cuánto entró o cuánto se gastó
- * por ejemplo del Fondo, cuánto entró solo del Fondo por mes sobre el rango seleccionado».
- *
- * NO HAY LLAMADA NUEVA: la serie de cada partida ya viene en la misma respuesta del desglose
- * (`meses`), que es el mismo dato con el que se calcula el mes pico de la fila.
- */
-function MesesDeLaPartida({ meses }: { meses: GastoMes[] }) {
-  if (meses.length === 0) {
-    return (
-      <p className="py-2 text-sm text-content-muted">
-        Esta partida no registra gasto en ningún mes del rango.
-      </p>
-    );
-  }
-  const tope = Math.max(...meses.map((m) => toNumber(m.gasto)));
-  return (
-    <div className="py-2 pl-4">
-      <table className="w-full max-w-md text-sm">
-        <tbody>
-          {meses.map((m) => (
-            <tr key={m.periodo}>
-              <td className="py-1 pr-4 whitespace-nowrap text-content-muted">
-                {etiquetaPeriodo(m.periodo)}
-              </td>
-              {/* La barra da la forma de un vistazo; el número al lado dice cuánto. Las dos
-                  cosas: una barra sola obliga a pasar el mouse por cada mes. */}
-              <td className="w-full px-2">
-                <div
-                  className="h-2 rounded bg-accent/60"
-                  style={{ width: `${tope > 0 ? Math.max(2, (toNumber(m.gasto) / tope) * 100) : 2}%` }}
-                />
-              </td>
-              <td className="py-1 pl-2 text-right tabular-nums whitespace-nowrap">
-                {formatMoneda(m.gasto, "CRC")}
-              </td>
-              <td className="py-1 pl-3 text-right tabular-nums text-content-muted">{m.movs}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      )}
     </div>
-  );
-}
-
-/** El desglose por partida del área: en qué se fue, y en qué mes. */
-function DesgloseDelArea({
-  departamentoId,
-  desde,
-  hasta,
-  dias,
-}: {
-  departamentoId: string;
-  desde: string;
-  hasta: string;
-  dias: RangoDias;
-}) {
-  // La ventana viaja también acá: sin esto el desglose sumaría los meses enteros debajo de una
-  // tabla recortada. Sus columnas no cambian porque nunca tuvo presupuesto —partida, gastado,
-  // movs, mes más alto—, así que el recorte le entra sin más.
-  const q = useMisPartidasDeArea(desde, hasta, departamentoId, dias);
-  const [abierta, setAbierta] = useState("");
-
-  if (q.isPending) return <LoadingState label="Cargando el detalle" />;
-  if (q.isError) return <ErrorState message={mensajeError(q.error)} onRetry={() => void q.refetch()} />;
-
-  const filas: GastoPartidaDimension[] = q.data ?? [];
-  if (filas.length === 0) {
-    return <EmptyState message="Esta área no registra gasto en el período." />;
-  }
-
-  return (
-    <TableContainer>
-      <Table>
-        <THead>
-          <TR>
-            <TH>Partida</TH>
-            <TH className="text-right">Gastado</TH>
-            <TH className="text-right">Movs.</TH>
-            <TH>Mes más alto</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {filas.map((p) => {
-            const clave = p.clasificacion_id || p.clasificacion;
-            const estaAbierta = abierta === clave;
-            return (
-              <Fragment key={clave}>
-                <TR>
-                  <TD>
-                    <button
-                      type="button"
-                      onClick={() => setAbierta(estaAbierta ? "" : clave)}
-                      className="flex items-start gap-1.5 text-left"
-                    >
-                      <span aria-hidden className="pt-0.5 text-accent">
-                        {estaAbierta ? "▾" : "▸"}
-                      </span>
-                      <span>
-                        <span className="font-medium text-accent hover:underline">
-                          {p.clasificacion}
-                        </span>
-                        <span className="block text-xs text-content-muted">{p.concepto}</span>
-                      </span>
-                    </button>
-                  </TD>
-                  <TD className="text-right tabular-nums">{formatMoneda(p.gasto, "CRC")}</TD>
-                  <TD className="text-right tabular-nums text-content-muted">{p.movs}</TD>
-                  <TD className="text-sm">
-                    {p.mes_pico ? (
-                      etiquetaPeriodo(p.mes_pico)
-                    ) : (
-                      <span className="text-content-muted">—</span>
-                    )}
-                  </TD>
-                </TR>
-                {estaAbierta && (
-                  <TR>
-                    <TD colSpan={4} className="bg-surface-muted/40">
-                      <MesesDeLaPartida meses={p.meses ?? []} />
-                    </TD>
-                  </TR>
-                )}
-              </Fragment>
-            );
-          })}
-        </TBody>
-      </Table>
-    </TableContainer>
   );
 }
 
@@ -329,6 +128,13 @@ export function MiPresupuestoPage() {
 
   const mensual = useMiPresupuestoMeses(desde, hasta, area, dias);
   const m = mensual.data;
+
+  // LA MISMA CONSULTA QUE EL ÁRBOL DE ARRIBA, no una nueva: TanStack Query la comparte por
+  // clave, así que pedirla acá no cuesta una segunda vuelta al servidor. Verificado contra el
+  // sistema el 16-dic-2026: las partidas suman, mes por mes, exactamente lo que el mes a mes
+  // dice que gastó el área.
+  const partidasQ = useMisPartidasDeArea(desde, hasta, area, dias);
+  const filasDeLaMatriz = filasDeMiPresupuesto(m?.meses ?? [], partidasQ.data ?? [], conVentana);
 
   return (
     <div className="flex flex-col gap-5">
@@ -378,7 +184,7 @@ export function MiPresupuestoPage() {
       {q.data && areas.length === 1 && (
         <Card>
           <CardContent className="py-4 text-sm">
-            <span className="text-content-muted">Tenés a cargo: </span>
+            <span className="text-content-muted">Tiene a cargo: </span>
             <b>{areas[0]!.departamento}</b>
             {areas[0]!.rol === "SUPLENTE" && (
               <span className="text-content-muted"> (suplente)</span>
@@ -461,46 +267,70 @@ export function MiPresupuestoPage() {
             </p>
           )}
 
-          {/* LA TABLA MES A MES: la unidad de seguimiento. */}
+          {/*
+            EL ÁRBOL VA PRIMERO (16-dic-2026). Pedido del usuario señalando el Cuadre de Bancos:
+            «en este formato es que quiero que las personas que tienen presupuesto o ingresos
+            puedan verlo, se ve más limpio y ordenado».
+
+            Antes la pantalla abría con la tabla de los doce meses —casi siempre llena de ceros—
+            y el desglose por partida quedaba dos pantallas abajo. El árbol muestra las áreas
+            juntas (hasta hoy había que elegir UNA en el desplegable) y se baja a las partidas
+            solo donde interesa. La tabla mensual no se quitó: sigue debajo, con su razón intacta.
+          */}
+          {(q.data?.filas?.length ?? 0) > 0 && (
+            <Card>
+              <CardContent className="pt-5">
+                <p className="mb-1 text-sm font-medium">
+                  {(q.data?.filas?.length ?? 0) === 1 ? "Mi área" : "Mis áreas"}
+                </p>
+                <p className="mb-3 text-xs text-content-muted">
+                  Abra un área para ver en qué se fue. El rango es el de arriba.
+                </p>
+                <ArbolDeMisAreas
+                  filas={q.data?.filas ?? []}
+                  desde={desde}
+                  hasta={hasta}
+                  dia={conVentana ? dias : undefined}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {/*
+            EL MES A MES, CON LOS MESES EN COLUMNAS (16-dic-2026). Pedido del usuario: «lo de
+            presupuesto e ingreso quedó igual, no cambió la matriz a lo solicitado».
+
+            Eran doce filas verticales de las que diez decían ₡0,00 —medido en Valle de Paz ese
+            mismo día— y los dos meses donde sí pasó algo quedaban perdidos entre los vacíos. La
+            unidad de seguimiento no cambió: cada mes sigue midiéndose contra SU presupuesto; lo
+            que cambió es que el año entra en una línea.
+          */}
           <Card>
             <CardContent className="pt-5">
+              <p className="mb-3 text-sm font-medium">El año, mes a mes</p>
               {m.meses.length === 0 ? (
                 <EmptyState message="El rango elegido no tiene meses." />
               ) : (
-                <TableContainer>
-                  <Table>
-                    <THead>
-                      <TR>
-                        <TH>Mes</TH>
-                        {!conVentana && <TH className="text-right">Presupuesto</TH>}
-                        <TH className="text-right">Gastado</TH>
-                        {!conVentana && <TH className="text-right">Disponible</TH>}
-                        {!conVentana && <TH>Estado</TH>}
-                        {!conVentana && (
-                          <TH className="text-right whitespace-nowrap">Al cierre del mes</TH>
-                        )}
-                      </TR>
-                    </THead>
-                    <TBody>
-                      {m.meses.map((mes) => (
-                        <Fragment key={mes.periodo}>
-                          <FilaMes m={mes} conVentana={conVentana} />
-                        </Fragment>
-                      ))}
-                    </TBody>
-                  </Table>
-                </TableContainer>
+                <MatrizMesAMes
+                  meses={m.meses.map((x) => ({
+                    periodo: x.periodo,
+                    enCurso: x.en_curso,
+                    aMedias: x.a_medias,
+                  }))}
+                  filas={filasDeLaMatriz}
+                  etiquetaPrimeraColumna="Partida"
+                  sinDato="Sin gasto"
+                  totalDelDetalle={{
+                    etiqueta: "Gastado",
+                    sub: "la suma de las partidas de arriba",
+                  }}
+                  nota="El presupuesto y el disponible son del área, no de cada partida."
+                />
               )}
+              {!conVentana && <ProyeccionDelMes meses={m.meses} />}
             </CardContent>
           </Card>
 
-          {/* EN QUÉ SE FUE: el desglose por partida, debajo del seguimiento. */}
-          <Card>
-            <CardContent className="pt-5">
-              <p className="mb-3 text-sm font-medium">En qué se fue</p>
-              <DesgloseDelArea departamentoId={area} desde={desde} hasta={hasta} dias={dias} />
-            </CardContent>
-          </Card>
         </>
       )}
     </div>

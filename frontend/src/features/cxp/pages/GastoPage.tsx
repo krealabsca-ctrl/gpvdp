@@ -69,7 +69,7 @@ export const VEREDICTO = {
   sinDetalle:
     "Todavía no hay detalle cargado. El detalle de qué se compró vive en el XML de Hacienda: las " +
     "facturas que llegan por el buzón lo traen, y las que se cargaron por Excel solo tienen el " +
-    "encabezado. Si tenés la carpeta de XML, subila y cada uno busca su factura solo, por la clave.",
+    "encabezado. Si tiene la carpeta de XML, subila y cada uno busca su factura solo, por la clave.",
   /**
    * Cuando el buzón YA dejó los XML guardados, no hay nada que subir.
    *
@@ -156,7 +156,7 @@ export function GastoPage() {
       if (r.facturas > 0) {
         toast.success(`${r.facturas} factura(s) con detalle, ${r.lineas} línea(s)`);
       } else {
-        toast.info("Ningún XML encontró su factura. Mirá el detalle de abajo.");
+        toast.info("Ningún XML encontró su factura. Vea el detalle de abajo.");
       }
     },
     onError: (e) => toast.error(mensajeError(e)),
@@ -294,7 +294,7 @@ export function GastoPage() {
                 </CardHeader>
                 <CardContent>
                   {analisis.data.items.length === 0 ? (
-                    <EmptyState message="No hay líneas que calcen con ese filtro. Probá con otro texto o ampliá el rango de fechas." />
+                    <EmptyState message="No hay líneas que calcen con ese filtro. Pruebe con otro texto o amplíe el rango de fechas." />
                   ) : (
                     <TableContainer>
                       <Table>

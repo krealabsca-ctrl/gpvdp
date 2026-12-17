@@ -91,7 +91,7 @@ export function ArqueoPage() {
     return (
       <>
         <Encabezado />
-        <EmptyState message={"Todavía no hay estado de cuenta cargado. El arqueo compara lo que declaramos pagado contra lo que el banco debitó. Sin movimientos bancarios no hay contra qué compararlo: cargá primero el estado de cuenta en Bancos › Importador."} />
+        <EmptyState message={"Todavía no hay estado de cuenta cargado. El arqueo compara lo que declaramos pagado contra lo que el banco debitó. Sin movimientos bancarios no hay contra qué compararlo: cargue primero el estado de cuenta en Bancos › Importador."} />
       </>
     );
   }
@@ -151,7 +151,7 @@ export function ArqueoPage() {
         por Cuentas por pagar.{" "}
         {r.debitos_encontrados > r.debitos_sin_factura.length && (
           <b className="text-content">
-            Se muestran {r.debitos_sin_factura.length} de {r.debitos_encontrados}: acotá las fechas
+            Se muestran {r.debitos_sin_factura.length} de {r.debitos_encontrados}: acote las fechas
             para ver el resto.
           </b>
         )}
@@ -278,7 +278,7 @@ function FilaFactura({
                 <p>
                   Ningún débito del mismo monto cerca de esa fecha. Lo más probable es que{" "}
                   <b className="text-content">el pago nunca haya salido</b>: si el banco lo
-                  rechazó, marcala como rebotada desde la Bandeja y volvé a incluirla en un corte
+                  rechazó, márquela como rebotada desde la Bandeja y vuelva a incluirla en un corte
                   nuevo. También puede que el estado de cuenta de esa cuenta no esté cargado.
                 </p>
               </div>
@@ -295,14 +295,14 @@ function FilaFactura({
                 {verOtros && exactos.length === 0 ? (
                   <>
                     Débitos cercanos de <b>otro monto</b>. Ninguno es evidencia de nada: se
-                    muestran por si el banco pagó de menos, y solo sirve el que puedas verificar
+                    muestran por si el banco pagó de menos, y solo sirve el que pueda verificar
                     contra el estado de cuenta.
                   </>
                 ) : (
                   <>
                     Débitos del mismo monto cerca de la fecha de pago.{" "}
-                    <b>Ninguno está confirmado</b>: elegí el que corresponda solo si lo
-                    verificaste contra el estado de cuenta.
+                    <b>Ninguno está confirmado</b>: elija el que corresponda solo si lo
+                    verificó contra el estado de cuenta.
                   </>
                 )}
               </p>

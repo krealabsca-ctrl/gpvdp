@@ -52,7 +52,7 @@ export function BuscadorMultiple({
   opciones,
   seleccion,
   onChange,
-  placeholder = "Escribí para buscar…",
+  placeholder = "Escriba para buscar…",
   leyendaVacio = "todas",
   maxVisibles = 60,
   className,
@@ -212,7 +212,7 @@ export function BuscadorMultiple({
           ))}
           {coinciden > mostradas && (
             <p className="px-2 py-2 text-xs text-content-muted">
-              Se muestran {mostradas} de {coinciden}. Seguí escribiendo para afinar.
+              Se muestran {mostradas} de {coinciden}. Siga escribiendo para afinar.
             </p>
           )}
         </div>

@@ -98,7 +98,7 @@ var (
 	// ErrFormatoSinNombre: el nombre es lo que queda escrito en cada importación.
 	ErrFormatoSinNombre = errors.New("bancos: el formato necesita un nombre (es el que queda en cada carga)")
 	// ErrFormatoFechaDesconocida: la clave tiene que ser una de la lista cerrada.
-	ErrFormatoFechaDesconocida = errors.New("bancos: elegí uno de los formatos de fecha de la lista")
+	ErrFormatoFechaDesconocida = errors.New("bancos: elija uno de los formatos de fecha de la lista")
 	// ErrFormatoColumnaInvalida: una columna negativa (salvo el documento) no existe.
 	ErrFormatoColumnaInvalida = errors.New("bancos: la fecha, la descripción, el débito y el crédito necesitan una columna")
 	// ErrFormatoDebilParaDetectar: el formato calzaría con demasiados archivos. Ver abajo.

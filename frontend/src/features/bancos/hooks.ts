@@ -971,7 +971,7 @@ export function useLogoDeEmpresa() {
     let vivo = true;
     let creada = "";
     void bancosApi
-      .logoMarca()
+      .logoMarca(version)
       .then((blob) => {
         if (!vivo) return;
         creada = URL.createObjectURL(blob);
@@ -1141,6 +1141,15 @@ export function usePresupuesto(desde: string, hasta: string) {
   return useQuery({
     queryKey: queryKeys.bancos.presupuesto(empresaId, desde, hasta),
     queryFn: () => bancosApi.presupuesto(desde, hasta),
+  });
+}
+
+/** Quién tocó el presupuesto. `departamentoId` vacío trae los de toda la empresa. */
+export function useAuditoriaPresupuesto(departamentoId: string, limite: number) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.bancos.auditoriaPresupuesto(empresaId, departamentoId, limite),
+    queryFn: () => bancosApi.auditoriaPresupuesto(departamentoId, limite),
   });
 }
 

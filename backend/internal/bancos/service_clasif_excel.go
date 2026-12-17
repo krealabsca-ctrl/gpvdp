@@ -155,7 +155,7 @@ func (s *Service) planClasifExcel(ctx context.Context, empresaID string, entrada
 				nombres = append(nombres, c.Concepto)
 			}
 			f.Estado = ClasifExcelSinPartida
-			f.Detalle = fmt.Sprintf("%q existe en %d conceptos (%s): agregá la columna Concepto para decir cuál",
+			f.Detalle = fmt.Sprintf("%q existe en %d conceptos (%s): agregue la columna Concepto para decir cuál",
 				f.Clasificacion, len(candidatas), strings.Join(nombres, ", "))
 		}
 	}
@@ -197,7 +197,7 @@ func (s *Service) planClasifExcel(ctx context.Context, empresaID string, entrada
 		if len(movs) == 0 {
 			for _, i := range idxs {
 				filas[i].Estado = ClasifExcelSinMovim
-				filas[i].Detalle = "ese movimiento no está cargado: primero importá el estado de cuenta de ese mes"
+				filas[i].Detalle = "ese movimiento no está cargado: primero importe el estado de cuenta de ese mes"
 			}
 			continue
 		}
@@ -243,7 +243,7 @@ func (s *Service) planClasifExcel(ctx context.Context, empresaID string, entrada
 				asigs = append(asigs, AsignacionClasif{MovimientoID: m.ID, ConceptoID: f.conceptID, ClasificacionID: f.clasifID})
 			default:
 				f.Estado = ClasifExcelProtegido
-				f.Detalle = "ya está clasificado como " + f.PartidaActual + ": marcá «reemplazar» si querés cambiarlo"
+				f.Detalle = "ya está clasificado como " + f.PartidaActual + ": marque «reemplazar» si quiere cambiarlo"
 			}
 		}
 	}

@@ -6,11 +6,11 @@ import "errors"
 var (
 	// ErrSinAlcance: al rol del usuario no le asignaron ninguna partida. No es un error de
 	// programación ni un 403: es el estado de casi todos los roles, y la pantalla lo explica.
-	ErrSinAlcance = errors.New("bancos: tu rol todavía no tiene partidas asignadas para consulta")
+	ErrSinAlcance = errors.New("bancos: su rol todavía no tiene partidas asignadas para consulta")
 	// ErrFueraDeAlcance: el movimiento existe, pero no en las partidas de este rol. Se responde
 	// 404 y no 403 a propósito, igual que la puerta de Contabilidad al catálogo: para este rol ese
 	// movimiento no existe, y un 403 confirmaría que sí.
-	ErrFueraDeAlcance = errors.New("bancos: ese movimiento no está entre las partidas que consultás")
+	ErrFueraDeAlcance = errors.New("bancos: ese movimiento no está entre las partidas que consulta")
 	// ErrMotivoRequerido: avisar sin decir qué está mal no se puede corregir.
 	ErrMotivoRequerido = errors.New("bancos: hace falta decir qué está mal segmentado")
 	// ErrReporteYaAbierto: ese movimiento ya tiene un aviso sin resolver.
@@ -26,7 +26,7 @@ var (
 	// ErrMontoInvalido: buscar o avisar de un faltante necesita un monto mayor que cero.
 	ErrMontoInvalido = errors.New("bancos: el monto tiene que ser un número mayor que cero")
 	// ErrFaltanteYaAvisado: esa persona ya tiene un aviso abierto por esa fecha y ese monto.
-	ErrFaltanteYaAvisado = errors.New("bancos: ya avisaste de ese monto en esa fecha y sigue en revisión")
+	ErrFaltanteYaAvisado = errors.New("bancos: ya avisó de ese monto en esa fecha y sigue en revisión")
 	// ErrVistaInvalida: «Mi partida» tiene UNA vista. El parámetro sigue existiendo justamente para
 	// poder RECHAZAR lo que ya no se ofrece —en particular `vista=sin_clasificar`, que existió entre
 	// el 22 y el 23 de setiembre de 2026—: si cayera en la principal «por las dudas», un cliente viejo

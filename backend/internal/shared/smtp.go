@@ -157,7 +157,7 @@ func (e *ErrorSMTP) Error() string {
 	case CategoriaHost:
 		return "no se pudo conectar con el servidor de correo — avisar a Dirección"
 	case CategoriaRelay:
-		return "el servidor de correo no aceptó la dirección de destino; revisá el correo del proveedor"
+		return "el servidor de correo no aceptó la dirección de destino; revise el correo del proveedor"
 	case CategoriaTLS:
 		return "la conexión segura con el servidor de correo falló — avisar a Dirección"
 	case CategoriaTimeout:

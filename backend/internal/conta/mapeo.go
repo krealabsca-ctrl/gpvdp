@@ -106,13 +106,13 @@ func (c Cobertura) PorcentajeResuelto() int {
 
 var (
 	// ErrMotivoRequerido: declarar que algo no se contabiliza exige decir por qué.
-	ErrMotivoRequerido = errors.New("conta: decí por qué esta partida no se contabiliza")
+	ErrMotivoRequerido = errors.New("conta: diga por qué esta partida no se contabiliza")
 	// ErrCuentaRequerida: un mapeo sin cuenta no es un mapeo.
-	ErrCuentaRequerida = errors.New("conta: elegí la cuenta contable")
+	ErrCuentaRequerida = errors.New("conta: elija la cuenta contable")
 	// ErrEstadoInvalido: solo hay dos decisiones posibles.
 	ErrEstadoInvalido = errors.New("conta: la decisión tiene que ser «mapeada» o «no contabilizable»")
 	// ErrCuentaDeAgrupacion: no se mapea a una cuenta que agrupa a otras.
-	ErrCuentaDeAgrupacion = errors.New("conta: esa cuenta agrupa a otras, así que no admite asientos: elegí una cuenta de movimiento")
+	ErrCuentaDeAgrupacion = errors.New("conta: esa cuenta agrupa a otras, así que no admite asientos: elija una cuenta de movimiento")
 	// ErrMapeoNoEncontrado: no hay decisión tomada sobre esa clasificación.
 	ErrMapeoNoEncontrado = errors.New("conta: esa partida todavía no tiene decisión")
 
@@ -123,7 +123,7 @@ var (
 	// ErrMapeoArchivoIlegible: no es un .xlsx que se pueda abrir.
 	ErrMapeoArchivoIlegible = errors.New("conta: no se pudo abrir el archivo; tiene que ser un .xlsx")
 	// ErrMapeoSinEncabezado: faltan las columnas que identifican la fila.
-	ErrMapeoSinEncabezado = errors.New("conta: el archivo no trae las columnas «Concepto» y «Partida»; bajá la plantilla y llenala sobre ella")
+	ErrMapeoSinEncabezado = errors.New("conta: el archivo no trae las columnas «Concepto» y «Partida»; baje la plantilla y llenala sobre ella")
 	// ErrMapeoSinFilas: el archivo abrió pero no trae ninguna decisión que aplicar.
 	ErrMapeoSinFilas = errors.New("conta: el archivo no trae ninguna fila con cuenta o con motivo")
 )
@@ -191,7 +191,7 @@ func NaturalezaCruzada(naturalezaConcepto string, declarada bool, claseCuenta st
 		case ClaseGasto, ClaseCosto:
 			return false, ""
 		case ClaseActivo:
-			return true, "en el ERP es GASTO y la cuenta es de ACTIVO: revisá si es un gasto o si es mover plata de un lado a otro (una reposición de caja chica, por ejemplo, no es gasto)"
+			return true, "en el ERP es GASTO y la cuenta es de ACTIVO: revise si es un gasto o si es mover plata de un lado a otro (una reposición de caja chica, por ejemplo, no es gasto)"
 		case ClasePasivo:
 			return true, "en el ERP es GASTO y la cuenta es de PASIVO: pagar una deuda no es un gasto, baja el pasivo"
 		default:

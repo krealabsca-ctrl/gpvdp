@@ -157,7 +157,7 @@ func (h *Handler) ImportarPlan(c *gin.Context) {
 func archivoDeFormulario(c *gin.Context) ([]byte, error) {
 	fh, err := c.FormFile("archivo")
 	if err != nil {
-		return nil, errors.New("subí el Excel del plan de cuentas")
+		return nil, errors.New("suba el Excel del plan de cuentas")
 	}
 	f, err := fh.Open()
 	if err != nil {

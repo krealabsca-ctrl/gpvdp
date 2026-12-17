@@ -168,7 +168,7 @@ export function PagosExternosPage() {
           <CardDescription>
             Excel o CSV, como salga del otro sistema. Las columnas se resuelven por encabezado: hace
             falta una de <b>referencia</b>, o una de <b>fecha</b> y otra de <b>monto</b>. Nada se
-            escribe hasta que confirmés.
+            escribe hasta que confirme.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

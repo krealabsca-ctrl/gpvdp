@@ -142,7 +142,7 @@ export function NomenclaturasPanel({ onCerrar, puedeEditar }: { onCerrar: () => 
           <div>
             <h2 className="text-base font-semibold text-content">Nomenclaturas de pago</h2>
             <p className="text-sm text-content-muted">
-              El código con el que reconocés cada débito en el estado de cuenta.{" "}
+              El código con el que reconoce cada débito en el estado de cuenta.{" "}
               <b className="text-content">{conCodigo}</b> de {rubros.length} rubros tienen uno.
             </p>
           </div>
@@ -217,7 +217,7 @@ export function NomenclaturasPanel({ onCerrar, puedeEditar }: { onCerrar: () => 
                         {clasifs.length > clasifsRelevantes.length && (
                           <>
                             Las otras {clasifs.length - clasifsRelevantes.length} todavía no tienen
-                            movimiento: buscá por nombre para ponerles código desde ya.
+                            movimiento: busque por nombre para ponerles código desde ya.
                           </>
                         )}
                       </>

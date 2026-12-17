@@ -164,7 +164,28 @@ func celda(fila []string, i int) string {
 	if i < 0 || i >= len(fila) {
 		return ""
 	}
-	return strings.TrimSpace(strings.TrimPrefix(fila[i], bom))
+	return desenvolverFormula(strings.TrimSpace(strings.TrimPrefix(fila[i], bom)))
+}
+
+// desenvolverFormula quita el envoltorio con que el sistema de origen protege los ceros a la
+// izquierda al exportar: la celda viaja como `="03784787"` para que Excel no la lea como un
+// número y le coma el cero.
+//
+// Sin quitarlo el dato se guarda CON el signo igual y las comillas. Medido el 11-12-2026
+// subiendo el archivo real por la pantalla: las 22 referencias de pago quedaron como
+// `="2026121115283001159597548"`, y una cédula igual. Una referencia así no aparece cuando
+// alguien busca el número —que es justo para lo que sirve— y una cédula envuelta no empata
+// nunca con la misma cédula escrita plana en el otro archivo.
+//
+// Va acá, en `celda`, y no en cada lector: es el único paso por el que pasan las dos
+// importaciones (cartera y cobros), así que una columna nueva queda cubierta sola. El patrón
+// es inequívoco —ningún dato del negocio empieza con `="` y termina en comilla—, y lo que no
+// calza se devuelve intacto.
+func desenvolverFormula(s string) string {
+	if len(s) >= 3 && s[0] == '=' && s[1] == '"' && s[len(s)-1] == '"' {
+		return strings.TrimSpace(s[2 : len(s)-1])
+	}
+	return s
 }
 
 var _ = io.EOF // el paquete io queda disponible para lectores futuros

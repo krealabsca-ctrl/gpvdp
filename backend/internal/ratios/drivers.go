@@ -160,7 +160,7 @@ func avisosDeDrivers(d DriversDeCartera) []string {
 	if d.ContratosActivos == 0 {
 		return []string{
 			"Esta empresa no tiene contratos de cartera activos, así que no hay drivers que medir acá. " +
-				"Los contratos de prepago viven en las empresas que los venden; probá cambiando la empresa activa.",
+				"Los contratos de prepago viven en las empresas que los venden; pruebe cambiando la empresa activa.",
 		}
 	}
 

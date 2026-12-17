@@ -40,6 +40,17 @@ import (
 )
 
 // MesDelAnio es lo que pasó (o se espera) en un mes del año.
+// RecorteOutlook es lo que cambia cuando el outlook mira un pedazo de la empresa en vez del todo.
+//
+// `nil` = toda la empresa, que es como nació la pantalla y como se sigue comportando.
+type RecorteOutlook struct {
+	// Nombre del área o de la gerencia, para que la pantalla pueda decir qué está mirando.
+	Nombre string
+	// MesCargado dice qué meses tienen movimiento EN LA EMPRESA, no en el área. Es lo único que
+	// permite distinguir un mes que el área no gastó de un mes que nadie cargó.
+	MesCargado map[string]bool
+}
+
 type MesDelAnio struct {
 	Periodo string `json:"periodo"`
 
@@ -84,9 +95,32 @@ const (
 	EscenarioRitmo = "RITMO"
 )
 
+// AmbitoOutlook recorta el outlook a un pedazo de la empresa: un área o una gerencia.
+//
+// Vacío = toda la empresa, que es como nació la pantalla. Los dos campos a la vez no se usan: una
+// gerencia ya contiene a sus departamentos.
+type AmbitoOutlook struct {
+	DepartamentoID string
+	GerenciaID     string
+}
+
+// Hay dice si el outlook está recortado a un pedazo de la empresa.
+func (a AmbitoOutlook) Hay() bool { return a.DepartamentoID != "" || a.GerenciaID != "" }
+
 // OutlookAnual es el año entero: lo que pasó, lo que se presupuestó y cómo se cierra.
 type OutlookAnual struct {
 	Anio int `json:"anio"`
+
+	// Ambito: cómo se llama el área o la gerencia que se está mirando; vacío = toda la empresa.
+	Ambito string `json:"ambito,omitempty"`
+	// SoloGasto dice que el INGRESO de esta respuesta NO EXISTE, no que esté en cero.
+	//
+	// `presupuesto_ingreso` no tiene departamento —la meta de ingreso se declara por partida de
+	// cobro, no por área— y ningún movimiento de ingreso trae área. Así que un área no tiene ni
+	// ingreso real ni meta de ingreso: no es que no se hayan cargado, es que la dimensión no
+	// existe de ese lado. Sin este aviso la pantalla restaría cero menos el gasto y mostraría a
+	// cada área cerrando el año en pérdida por exactamente lo que gastó.
+	SoloGasto bool `json:"solo_gasto"`
 
 	Meses []MesDelAnio `json:"meses"`
 
@@ -190,8 +224,11 @@ func aParidadDeMes(parcial decimal.Decimal, diaDeHoy, diasMes int) decimal.Decim
 // criterio: qué mes se puede creer es la misma clase de decisión que qué mes entra al ritmo, y
 // tiene que poder falsificarse sin base de datos. Un período AUSENTE del mapa significa «no se
 // midió», no «está mal»: con `salud` en nil el outlook se comporta exactamente como antes.
-func ConstruirOutlook(hoy time.Time, anio int, reales, metas map[string][2]decimal.Decimal, salud map[string]SaludMes) OutlookAnual {
+func ConstruirOutlook(hoy time.Time, anio int, reales, metas map[string][2]decimal.Decimal, salud map[string]SaludMes, rec *RecorteOutlook) OutlookAnual {
 	o := OutlookAnual{Anio: anio}
+	if rec != nil {
+		o.Ambito, o.SoloGasto = rec.Nombre, true
+	}
 
 	mesActual := 0
 	if hoy.Year() == anio {
@@ -239,7 +276,18 @@ func ConstruirOutlook(hoy time.Time, anio int, reales, metas map[string][2]decim
 			// Contarlo en el promedio del ritmo lo hunde en proporción directa —con uno de diez,
 			// el año proyectado sale un 10 % abajo— y el número se ve perfectamente plausible.
 			// Se cuentan aparte los que SÍ tienen actividad, y el aviso nombra los otros.
-			if real[0].IsZero() && real[1].IsZero() {
+			//
+			// RECORTADO A UN ÁREA LA REGLA SE INVIERTE: un área puede pasar un mes entero sin
+			// gastar, y eso es un hecho del negocio, no un archivo que falta. Tratarlo como mes
+			// vacío lo sacaría del promedio y el ritmo del área saldría inflado —un área que solo
+			// gastó en agosto proyectaría agosto en cada mes que falta—. Lo que distingue «no se
+			// cargó» de «no gastó» no está en el área sino en la EMPRESA: si la empresa tuvo
+			// movimiento ese mes, el cero del área es un cero de verdad.
+			vacio := real[0].IsZero() && real[1].IsZero()
+			if rec != nil {
+				vacio = !rec.MesCargado[periodo]
+			}
+			if vacio {
 				o.MesesCerradosSinDatos++
 			} else {
 				mesesConActividad++
@@ -370,13 +418,27 @@ func avisosDelOutlook(o OutlookAnual) []string {
 		av = append(av, "Ritmo: "+o.Ritmo.Aviso)
 	}
 	// La brecha entre los dos escenarios es el dato, y conviene nombrarla.
+	//
+	// RECORTADO A UN ÁREA SE COMPARA EL GASTO, NO EL RESULTADO, y las dos frases se dan vuelta:
+	// para la empresa, cerrar por encima del plan es una meta que quedó corta; para un área,
+	// gastar por encima del presupuesto es exactamente lo contrario de una buena noticia. Con el
+	// texto del total, el área que más se pasa sería la más felicitada.
 	if o.Plan.Calculable && o.Ritmo.Calculable {
-		plan, err1 := decimal.NewFromString(o.Plan.Resultado)
-		ritmo, err2 := decimal.NewFromString(o.Ritmo.Resultado)
+		campoPlan, campoRitmo := o.Plan.Resultado, o.Ritmo.Resultado
+		if o.SoloGasto {
+			campoPlan, campoRitmo = o.Plan.Gasto, o.Ritmo.Gasto
+		}
+		plan, err1 := decimal.NewFromString(campoPlan)
+		ritmo, err2 := decimal.NewFromString(campoRitmo)
 		if err1 == nil && err2 == nil && !plan.Equal(ritmo) {
-			if ritmo.LessThan(plan) {
+			switch {
+			case o.SoloGasto && ritmo.GreaterThan(plan):
+				av = append(av, "Al ritmo actual el área termina el año gastando MÁS de lo presupuestado.")
+			case o.SoloGasto:
+				av = append(av, "Al ritmo actual el área termina el año gastando MENOS de lo presupuestado.")
+			case ritmo.LessThan(plan):
 				av = append(av, "Al ritmo actual el año cierra POR DEBAJO del plan: o se corrige la operación, o la meta ya no describe el año.")
-			} else {
+			default:
 				av = append(av, "Al ritmo actual el año cierra POR ENCIMA del plan: la meta quedó corta.")
 			}
 		}

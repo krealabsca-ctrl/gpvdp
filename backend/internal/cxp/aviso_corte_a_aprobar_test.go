@@ -62,7 +62,8 @@ func servicioQueAvisa(destinos []UsuarioRef, mailer *mailerDelAviso) (*Service, 
 func reporteDelCorte() ReporteLote {
 	return ReporteLote{
 		LoteID: loteDelAviso, LoteNumero: 248, FechaCorte: "2026-12-11",
-		ModoPago: ModoProveedor, Facturas: 32, Transferencias: 24, TotalCRC: "15879378.90",
+		ModoPago: ModoProveedor, Facturas: 32, Transferencias: 24,
+		Totales: []TotalDelCorte{{Moneda: "CRC", Total: "15879378.90"}},
 	}
 }
 

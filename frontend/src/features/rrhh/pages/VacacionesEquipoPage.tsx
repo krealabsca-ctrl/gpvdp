@@ -80,20 +80,20 @@ export function VacacionesEquipoPage() {
       <header>
         <h1 className="text-2xl font-semibold">Vacaciones del equipo</h1>
         <p className="text-sm text-content-muted">
-          Lo que espera tu decisión y los días disponibles de tu gente.
+          Lo que espera su decisión y los días disponibles de su gente.
         </p>
       </header>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            Esperando tu decisión
+            Esperando su decisión
             {pendientes.length > 0 && (
               <span className="ml-2 text-base font-normal text-pendiente">{pendientes.length}</span>
             )}
           </CardTitle>
           <CardDescription>
-            Mientras no resolvás, los días quedan apartados del saldo de la persona.
+            Mientras no resuelva, los días quedan apartados del saldo de la persona.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -128,7 +128,7 @@ export function VacacionesEquipoPage() {
                     </Button>
                     <Input
                       className="w-64"
-                      placeholder="Motivo, si la rechazás"
+                      placeholder="Motivo, si la rechaza"
                       value={motivos[s.id] ?? ""}
                       onChange={(e) => setMotivos((m) => ({ ...m, [s.id]: e.target.value }))}
                     />
@@ -146,7 +146,7 @@ export function VacacionesEquipoPage() {
                         volver a pedir las mismas fechas. El servidor lo exige igual. */}
                     {!(motivos[s.id] ?? "").trim() && (
                       <span className="text-xs text-content-muted">
-                        Para rechazar, escribí por qué.
+                        Para rechazar, escriba por qué.
                       </span>
                     )}
                   </div>
@@ -194,7 +194,7 @@ export function VacacionesEquipoPage() {
         <CardHeader>
           <CardTitle>Calendario del equipo</CardTitle>
           <CardDescription>
-            Todo lo pedido, aprobado y disfrutado: sirve para ver si podés dar más días esa semana.
+            Todo lo pedido, aprobado y disfrutado: sirve para ver si puede dar más días esa semana.
           </CardDescription>
         </CardHeader>
         <CardContent>

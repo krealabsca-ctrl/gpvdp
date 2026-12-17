@@ -44,7 +44,7 @@ var (
 	// Mismo criterio que enlazar: deshacer es afirmar «este débito NO era el pago de esta
 	// factura», y la factura vuelve a aparecer como pendiente en el arqueo. Sin el motivo, dentro
 	// de seis meses nadie distingue la corrección legítima del error que alguien tapó.
-	ErrMotivoDesenlaceRequerido = errors.New("cxp: decí por qué este débito no era el pago de esa factura")
+	ErrMotivoDesenlaceRequerido = errors.New("cxp: diga por qué este débito no era el pago de esa factura")
 )
 
 // Desconciliar devuelve a PAGADO las facturas que cerraba un movimiento.

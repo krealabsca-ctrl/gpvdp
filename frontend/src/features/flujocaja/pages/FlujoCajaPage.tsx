@@ -62,7 +62,7 @@ export function FlujoCajaPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Flujo de caja · 13 semanas"
-        description="Cuánto vas a tener en el banco cada semana, y en cuál te quedás corto."
+        description="Cuánto va a tener en el banco cada semana, y en cuál le queda corto."
         actions={
           <Select
             label="Moneda"

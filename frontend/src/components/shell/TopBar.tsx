@@ -75,7 +75,7 @@ export function TopBar() {
         >
           <CircleHelp className="h-[18px] w-[18px]" aria-hidden />
         </Link>
-        {/* ACÁ NO VA UNA CAMPANA (2-dic-2026). Había una, y su clic decía «No tenés
+        {/* ACÁ NO VA UNA CAMPANA (2-dic-2026). Había una, y su clic decía «No tiene
             notificaciones nuevas» escrito a mano: no hay tabla, ni endpoint, ni nada que
             consultar. Una campana que siempre contesta lo mismo enseña a ignorarla, y el día que
             de verdad haya algo que avisar ya nadie la mira. Vuelve cuando haya qué notificar —y

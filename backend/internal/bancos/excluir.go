@@ -18,7 +18,7 @@ var (
 	ErrMovimientoNoIncluible = errors.New("bancos: ese movimiento no está excluido a mano; si salió al revertir una carga, se devuelve deshaciendo esa reversa")
 	// ErrMotivoExclusionRequerido: sacar plata de los libros sin decir por qué deja un faltante que
 	// nadie puede distinguir de un error del sistema.
-	ErrMotivoExclusionRequerido = errors.New("bancos: decí por qué se saca este movimiento de los libros")
+	ErrMotivoExclusionRequerido = errors.New("bancos: diga por qué se saca este movimiento de los libros")
 	// ErrExclusionConCxP: el movimiento es el pago de una factura o de una remesa.
 	//
 	// Sacarlo de los libros deja a la factura CONCILIADA contra plata que ya no está, y el barrido
@@ -30,7 +30,7 @@ var (
 	// durante un tiempo fue el único sin la guarda.
 	ErrExclusionConCxP = errors.New("bancos: ese movimiento es el pago de una factura de CxP; desenlazalo antes de sacarlo de los libros")
 	// ErrRangoDuplicadosRequerido: el detector cruza la tabla contra sí misma y necesita un rango.
-	ErrRangoDuplicadosRequerido = errors.New("bancos: decí desde y hasta qué fecha buscar duplicados")
+	ErrRangoDuplicadosRequerido = errors.New("bancos: diga desde y hasta qué fecha buscar duplicados")
 )
 
 // MovimientoExcluido es un movimiento fuera de los libros, con su rastro.

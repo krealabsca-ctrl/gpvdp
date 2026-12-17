@@ -36,7 +36,7 @@ var (
 	// ErrMotivoEnlaceRequerido: enlazar a mano sin decir por qué. Es una afirmación con
 	// consecuencias —«este débito ES el pago de esta factura»— que el sistema no puede comprobar
 	// por la huella; el motivo es la única evidencia que queda.
-	ErrMotivoEnlaceRequerido = errors.New("bancos: decí por qué este débito es el pago de esa factura")
+	ErrMotivoEnlaceRequerido = errors.New("bancos: diga por qué este débito es el pago de esa factura")
 )
 
 // MovimientoEnlazable es lo mínimo que hace falta saber del débito elegido.
@@ -143,7 +143,7 @@ var ErrMovimientoSinEnlace = errors.New("bancos: ese movimiento no está enlazad
 // ErrNadaQueReabrir: el movimiento apunta a una factura que NO está conciliada. Es un estado
 // inconsistente —alguien movió la factura por otro camino— y se dice en vez de taparlo limpiando
 // el enlace: lo que hay que revisar es por qué quedaron desalineados.
-var ErrNadaQueReabrir = errors.New("bancos: ese movimiento apunta a una factura que no está conciliada; revisá el estado de la factura antes de desenlazar")
+var ErrNadaQueReabrir = errors.New("bancos: ese movimiento apunta a una factura que no está conciliada; revise el estado de la factura antes de desenlazar")
 
 // EnlaceDelMovimiento dice a qué apunta hoy un movimiento.
 type EnlaceDelMovimiento struct {

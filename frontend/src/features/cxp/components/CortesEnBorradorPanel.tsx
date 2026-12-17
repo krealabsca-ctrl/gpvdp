@@ -83,8 +83,9 @@ export function CortesEnBorradorPanel(props: {
       {/* El porqué en una línea: quien abre esta pantalla por primera vez no sabe que el papel se
           puede ver antes, que es justamente lo que nadie estaba haciendo. */}
       <p className="text-xs text-content-muted">
-        Abrilo para ver la relación de pagos y el respaldo, y mandáselo a la gerencia. El archivo
-        del banco sale después de que lo aprueben.
+        Ábralo para ver la relación de pagos y el respaldo, y mándeselo a la gerencia. El archivo
+        del banco sale después de que lo aprueben, y hasta entonces estas facturas siguen acá, en{" "}
+        <b className="text-content">Por pagar</b>.
       </p>
       <ul className="flex flex-col gap-1.5">
         {alaVista.map((l) => (
@@ -130,8 +131,8 @@ export function CortesEnBorradorPanel(props: {
           a alguien buscando una pantalla que no existe. */}
       {resto > 0 && (
         <p className="text-xs text-content-muted">
-          Y {resto} corte(s) más sin cerrar, de otras semanas: están en{" "}
-          <b className="text-content">En banco</b>.
+          Y {resto} corte(s) más sin cerrar, de otras semanas: la lista completa está en{" "}
+          <b className="text-content">En banco</b>, bajo «Cortes y macros».
         </p>
       )}
     </div>

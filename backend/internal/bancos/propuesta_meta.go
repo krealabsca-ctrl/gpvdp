@@ -279,10 +279,10 @@ func avisoDeLaPropuesta(items int, usados []string, descartados int, base, desde
 	switch {
 	case len(usados) == 0:
 		return "No hay ningún mes completo entre " + desde + " y " + hasta +
-			" (un mes a medio clasificar no sirve de base). Cargá la meta a mano." + cola
+			" (un mes a medio clasificar no sirve de base). Cargue la meta a mano." + cola
 	case items == 0:
 		return "No hay ingreso registrado entre " + desde + " y " + hasta +
-			", así que no hay desde qué proponer. Cargá la meta a mano." + cola
+			", así que no hay desde qué proponer. Cargue la meta a mano." + cola
 	case len(usados) < mesesParaConfiar:
 		return fmt.Sprintf(
 			"Esta propuesta sale de UN solo mes (%s): no es un promedio todavía, es ese mes. "+
@@ -290,7 +290,7 @@ func avisoDeLaPropuesta(items int, usados []string, descartados int, base, desde
 	case base == BaseMetaPromedio && len(usados) < 6:
 		return fmt.Sprintf(
 			"Ojo: el promedio sale de %d meses. Con pocos meses un mes extraordinario lo arrastra "+
-				"hacia arriba y la meta queda inalcanzable; mirá la mediana al lado antes de guardar.",
+				"hacia arriba y la meta queda inalcanzable; vea la mediana al lado antes de guardar.",
 			len(usados)) + cola
 	default:
 		// Sin nada que advertir sobre la base, lo descartado igual se informa si lo hubo.

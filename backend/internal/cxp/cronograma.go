@@ -28,7 +28,7 @@ var (
 	//
 	// No se inventa con el TC del mes: el del archivo real es 450,0000 exacto, un número que
 	// elige quien arma el cuadro para proyectar. Usar otro cambiaría el total que se comunica.
-	ErrTCCronogramaRequerido = errors.New("cxp: este corte tiene pagos en dólares; escribí el tipo de cambio con el que se colonizan")
+	ErrTCCronogramaRequerido = errors.New("cxp: este corte tiene pagos en dólares; escriba el tipo de cambio con el que se colonizan")
 	// ErrTCCronogramaInvalido: el valor no es un número positivo.
 	ErrTCCronogramaInvalido = errors.New("cxp: el tipo de cambio tiene que ser un número mayor que cero")
 )

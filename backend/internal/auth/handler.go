@@ -110,7 +110,7 @@ func (h *Handler) Login(c *gin.Context) {
 		h.log.Warn("login bloqueado por demasiados intentos",
 			zap.String("origen", origen), zap.Duration("falta", falta))
 		httpx.Abort(c, http.StatusTooManyRequests, httpx.CodeCredenciales,
-			"demasiados intentos fallidos desde este equipo; probá de nuevo en "+
+			"demasiados intentos fallidos desde este equipo; pruebe de nuevo en "+
 				strconv.Itoa(int(falta.Minutes())+1)+" minutos")
 		return
 	}
@@ -120,7 +120,7 @@ func (h *Handler) Login(c *gin.Context) {
 		switch {
 		case errors.Is(err, ErrCuentaBloqueada):
 			// Mismo 429/mensaje que el límite por IP: no se confirma que la cuenta exista.
-			httpx.Abort(c, http.StatusTooManyRequests, httpx.CodeDemasiadosIntentos, "demasiados intentos, probá de nuevo en unos minutos")
+			httpx.Abort(c, http.StatusTooManyRequests, httpx.CodeDemasiadosIntentos, "demasiados intentos, pruebe de nuevo en unos minutos")
 		case errors.Is(err, ErrCredenciales):
 			// Se cuenta SOLO el fallo de credenciales. Un usuario inactivo no es un ataque —la
 			// cuenta existe y alguien la desactivó— y un error interno es culpa nuestra: contarlos
@@ -168,7 +168,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrRefreshInvalido):
-			httpx.Abort(c, http.StatusUnauthorized, httpx.CodeNoAutenticado, "sesión inválida, iniciá sesión de nuevo")
+			httpx.Abort(c, http.StatusUnauthorized, httpx.CodeNoAutenticado, "sesión inválida, inicie sesión de nuevo")
 		case errors.Is(err, ErrSinAcceso):
 			httpx.Abort(c, http.StatusForbidden, httpx.CodeSinPermiso, "sin acceso a la empresa")
 		case errors.Is(err, ErrUsuarioInactivo):

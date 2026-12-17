@@ -3,6 +3,8 @@
  * puede mostrar la cartera de otra.
  */
 
+import { usePeriodoActivo } from "@/app/PeriodoProvider";
+import { finDeMes } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   arreglosApi,
@@ -463,5 +465,76 @@ export function usePreventivo(filtros: {
   return useQuery({
     queryKey: queryKeys.cxc.preventivo(empresaId, filtros),
     queryFn: () => preventivoApi.listar(filtros),
+  });
+}
+
+// ---- El reparto de la cartera por persona (mig 0132) ----
+
+/** Quiénes cobran, con cuánta cartera tiene cada uno y cuántos contratos siguen sin dueño. */
+export function useGestores() {
+  const empresaId = useEmpresaId();
+  const { periodo } = usePeriodoActivo();
+  // El rango sale del período activo acá adentro, no en cada pantalla: así el recuperado siempre
+  // se mide sobre el mismo mes que el resto del ERP está mostrando.
+  const desde = `${periodo}-01`;
+  return useQuery({
+    queryKey: queryKeys.cxc.gestores(empresaId, periodo),
+    queryFn: () => cxcApi.gestores(desde, finDeMes(periodo)),
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * Reparte cartera. Invalida el módulo entero porque un contrato que cambia de dueño también
+ * cambia «mi cartera», la cola y los conteos de cada gestor: dejar alguno viejo sería mostrarle
+ * a alguien una cartera que ya no es suya.
+ */
+export function useAsignarGestor() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      filtros,
+      ...body
+    }: {
+      filtros: FiltrosCartera;
+      gestor_id: string;
+      contratos?: string[];
+      por_filtro?: boolean;
+    }) => cxcApi.asignarGestor(filtros, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
+  });
+}
+
+/** Crear, renombrar o vincular un gestor con su usuario del ERP. */
+export function useGuardarGestor() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (g: { id?: string; nombre: string; usuario_id?: string; activo?: boolean }) =>
+      cxcApi.guardarGestor(g),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
+  });
+}
+
+/** Los días de crédito de una asociación: lo que corre DESDE EL CIERRE del período cobrado. */
+export function useGuardarPlazoCredito() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ asociacionId, dias }: { asociacionId: string; dias: number }) =>
+      cxcApi.guardarPlazoCredito(asociacionId, dias),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
+  });
+}
+
+/** Nombrar al encargado de una asociación; devuelve cuántos contratos huérfanos adoptó. */
+export function useGuardarEncargado() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ asociacionId, gestorId }: { asociacionId: string; gestorId: string }) =>
+      cxcApi.guardarEncargado(asociacionId, gestorId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
   });
 }

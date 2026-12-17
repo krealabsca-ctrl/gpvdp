@@ -147,7 +147,7 @@ export function FormatosBancoPage() {
           setFilas(r.filas ?? []);
           const i = filaDeEncabezadoProbable(r.filas ?? []);
           if (i < 0) {
-            toast.info("No se reconoció el encabezado solo: marcalo vos en la grilla.");
+            toast.info("No se reconoció el encabezado solo: márquelo usted en la grilla.");
             return;
           }
           // EDITANDO UN FORMATO QUE YA EXISTE: se marca la fila de títulos —hace falta para
@@ -162,11 +162,11 @@ export function FormatosBancoPage() {
           if (b.id) {
             setFilaEncabezado(i);
             setPrueba(null);
-            toast.info(`Fila ${i + 1} marcada como los títulos. Tu configuración no se tocó.`);
+            toast.info(`Fila ${i + 1} marcada como los títulos. Su configuración no se tocó.`);
             return;
           }
           usarComoEncabezado(i, r.filas);
-          toast.info(`Se reconoció la fila ${i + 1} como el encabezado. Revisá las columnas abajo.`);
+          toast.info(`Se reconoció la fila ${i + 1} como el encabezado. Revise las columnas abajo.`);
         },
         // Un formato incompleto da 400 y eso es esperable: igual se queda el archivo cargado.
         onError: () => {
@@ -204,7 +204,7 @@ export function FormatosBancoPage() {
 
   function probarAhora() {
     if (!archivo) {
-      toast.error("Subí primero el estado de cuenta con el que querés probar.");
+      toast.error("Suba primero el estado de cuenta con el que quiere probar.");
       return;
     }
     probar.mutate(
@@ -267,7 +267,7 @@ export function FormatosBancoPage() {
               <Badge key={n} tone="neutral">{n}</Badge>
             ))}
             <span className="text-xs text-content-muted">
-              · No hace falta configurarlos. Lo que agregués acá se prueba antes que ellos.
+              · No hace falta configurarlos. Lo que agregue acá se prueba antes que ellos.
             </span>
           </CardContent>
         </Card>
@@ -281,7 +281,7 @@ export function FormatosBancoPage() {
           <CardContent className="flex flex-col gap-5">
             {/* PASO 1 — el archivo primero. Todo lo demás se configura mirándolo. */}
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium text-content">1 · Subí un estado de cuenta de ese banco</p>
+              <p className="text-sm font-medium text-content">1 · Suba un estado de cuenta de ese banco</p>
               <input
                 ref={inputArchivo}
                 type="file"
@@ -293,7 +293,7 @@ export function FormatosBancoPage() {
                 className="text-sm text-content file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:text-white"
               />
               <p className="text-xs text-content-muted">
-                No se guarda ni se importa nada: solo se lee para que puedas ver las columnas.
+                No se guarda ni se importa nada: solo se lee para que pueda ver las columnas.
               </p>
             </div>
 
@@ -301,7 +301,7 @@ export function FormatosBancoPage() {
             {filas.length > 0 && (
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium text-content">
-                  2 · Marcá cuál es la fila de los títulos
+                  2 · Marque cuál es la fila de los títulos
                 </p>
                 <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full text-xs">
@@ -355,7 +355,7 @@ export function FormatosBancoPage() {
                 />
                 <Select
                   label="Cómo viene la fecha *"
-                  placeholder="Elegí…"
+                  placeholder="Elija…"
                   value={b.formato_fecha}
                   onChange={(e) => set("formato_fecha", e.target.value)}
                   options={opcionesFecha.map((o) => ({ value: o.clave, label: `${o.clave} — ${o.ejemplo}` }))}
@@ -556,18 +556,18 @@ function ResultadoPrueba({ p }: { p: PruebaDeFormato }) {
             <ul className="mt-1 flex flex-col gap-1">
               {fallan.map((s, i) => (
                 <li key={i} className="text-xs text-content">
-                  Columna <b>{s.columna}</b>: pedís que diga «<b>{s.pedido}</b>», y ahí dice{" "}
+                  Columna <b>{s.columna}</b>: pide que diga «<b>{s.pedido}</b>», y ahí dice{" "}
                   {s.encontrado ? <>«<b>{s.encontrado}</b>»</> : <i>(nada)</i>}.
                 </li>
               ))}
             </ul>
             <p className="mt-2 text-xs text-content-muted">
-              Volvé a elegir la columna en esa señal y el texto se completa solo.
+              Vuelva a elegir la columna en esa señal y el texto se completa solo.
             </p>
           </>
         ) : (
           <p className="mt-0.5 text-xs text-content-muted">
-            No se encontró ninguna fila que parezca la de títulos. Revisá que sea la hoja correcta
+            No se encontró ninguna fila que parezca la de títulos. Revise que sea la hoja correcta
             del Excel y que la fila marcada arriba sea la de los nombres de las columnas.
           </p>
         )}
@@ -605,7 +605,7 @@ function ResultadoPrueba({ p }: { p: PruebaDeFormato }) {
         </table>
       )}
       <p className="mt-2 text-xs text-content-muted">
-        Mirá que lo que ENTRÓ esté en crédito y lo que SALIÓ en débito. Si están cambiados, el
+        Vea que lo que ENTRÓ esté en crédito y lo que SALIÓ en débito. Si están cambiados, el
         archivo se leería al revés y el cuadre del mes no cerraría.
       </p>
     </div>

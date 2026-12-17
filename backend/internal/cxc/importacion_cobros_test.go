@@ -126,37 +126,39 @@ func TestLeerCobrosDelArchivoReal(t *testing.T) {
 
 func TestLeerAplicacionesDelConcepto(t *testing.T) {
 	t.Parallel()
+	d := decimal.RequireFromString
 	casos := []struct {
 		nombre   string
 		concepto string
-		anio     int
+		fecha    string
+		total    decimal.Decimal
 		quiero   []AplicacionLeida
 	}{
 		{
 			"mensual simple",
-			"M/JULIO - Ice Corporacion Brunca Zafiro5000.00", 2026,
-			[]AplicacionLeida{{Periodo: "2026-07", Monto: decimal.RequireFromString("5000")}},
+			"M/JULIO - Ice Corporacion Brunca Zafiro5000.00", "2026-07-15", d("5000"),
+			[]AplicacionLeida{{Periodo: "2026-07", Monto: d("5000")}},
 		},
 		{
 			"quincena adelantada",
-			"2Q/SEPTIEMBRE - Adepsa SPFC Plan Gardenia2300.00", 2026,
-			[]AplicacionLeida{{Periodo: "2026-09-2Q", Monto: decimal.RequireFromString("2300")}},
+			"2Q/SEPTIEMBRE - Adepsa SPFC Plan Gardenia2300.00", "2026-09-10", d("2300"),
+			[]AplicacionLeida{{Periodo: "2026-09-2Q", Monto: d("2300")}},
 		},
 		{
 			"dos períodos con parcial",
-			"1Q/JULIO - Adepsa Zafiro2500.00, PAGO PARCIAL - 2Q/JULIO - Adepsa Zafiro. Se realizo un adelanto de cuota250.00", 2026,
+			"1Q/JULIO - Adepsa Zafiro2500.00, PAGO PARCIAL - 2Q/JULIO - Adepsa Zafiro. Se realizo un adelanto de cuota250.00", "2026-07-20", d("2750"),
 			[]AplicacionLeida{
-				{Periodo: "2026-07-1Q", Monto: decimal.RequireFromString("2500")},
-				{Periodo: "2026-07-2Q", Monto: decimal.RequireFromString("250"), Parcial: true},
+				{Periodo: "2026-07-1Q", Monto: d("2500")},
+				{Periodo: "2026-07-2Q", Monto: d("250"), Parcial: true},
 			},
 		},
-		{"sin año no adivina", "M/JULIO - algo5000.00", 0, nil},
-		{"sin período no inventa", "PAGO VARIOS 5000.00", 2026, nil},
-		{"vacío", "", 2026, nil},
+		{"sin fecha no adivina", "M/JULIO - algo5000.00", "", d("5000"), nil},
+		{"sin período no inventa", "PAGO VARIOS 5000.00", "2026-07-15", d("5000"), nil},
+		{"vacío", "", "2026-07-15", d("5000"), nil},
 	}
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {
-			got := LeerAplicacionesDelConcepto(c.concepto, c.anio)
+			got := LeerAplicacionesDelConcepto(c.concepto, c.fecha, c.total)
 			if len(got) != len(c.quiero) {
 				t.Fatalf("aplicaciones = %d, se esperaban %d: %+v", len(got), len(c.quiero), got)
 			}
@@ -170,6 +172,96 @@ func TestLeerAplicacionesDelConcepto(t *testing.T) {
 	}
 }
 
+// El plan se llama «MEMORIAL 24/7» y el monto va pegado sin separador, así que
+// «…MEMORIAL 24/75000.00» se puede leer como 75 000,00 o como 5 000,00. La corrida más
+// larga daba quince veces el monto real. El valor del pago es la única restricción dura
+// que lo resuelve sin adivinar.
+func TestConceptoConMontoPegadoAlNombreDelPlan(t *testing.T) {
+	t.Parallel()
+	d := decimal.RequireFromString
+	casos := []struct {
+		nombre   string
+		concepto string
+		total    decimal.Decimal
+		quiero   []AplicacionLeida
+	}{
+		{
+			"un período: el pago desambigua el corte",
+			"PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00", d("5000"),
+			[]AplicacionLeida{{Periodo: "2026-11", Monto: d("5000")}},
+		},
+		{
+			"otro monto, mismo corte ambiguo",
+			"PAGO TOTAL - M/OCTUBRE - MEMORIAL 24/74700.00", d("4700"),
+			[]AplicacionLeida{{Periodo: "2026-10", Monto: d("4700")}},
+		},
+		{
+			"dos períodos ambiguos que suman el pago",
+			"PAGO TOTAL - M/OCTUBRE - MEMORIAL 24/75000.00, PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00", d("10000"),
+			[]AplicacionLeida{
+				{Periodo: "2026-10", Monto: d("5000")},
+				{Periodo: "2026-11", Monto: d("5000")},
+			},
+		},
+		{
+			"uno ambiguo y otro no",
+			"PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00, PAGO TOTAL - M/DICIEMBRE - MEMORIAL 24/7. Se realizo un adelanto de cuota5000.00", d("10000"),
+			[]AplicacionLeida{
+				{Periodo: "2026-11", Monto: d("5000")},
+				{Periodo: "2026-12", Monto: d("5000")},
+			},
+		},
+		{
+			"el nombre del plan no termina en dígito: no hay nada que desambiguar",
+			"PAGO TOTAL - M/DICIEMBRE - PLAN Premium A. Se realizo un adelanto de cuota7800.00", d("7800"),
+			[]AplicacionLeida{{Periodo: "2026-12", Monto: d("7800")}},
+		},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			got := LeerAplicacionesDelConcepto(c.concepto, "2026-12-11", c.total)
+			if len(got) != len(c.quiero) {
+				t.Fatalf("aplicaciones = %d, se esperaban %d: %+v", len(got), len(c.quiero), got)
+			}
+			for i := range c.quiero {
+				if got[i].Periodo != c.quiero[i].Periodo || !got[i].Monto.Equal(c.quiero[i].Monto) {
+					t.Errorf("[%d] = %s %s, se esperaba %s %s", i,
+						got[i].Periodo, got[i].Monto.StringFixed(2),
+						c.quiero[i].Periodo, c.quiero[i].Monto.StringFixed(2))
+				}
+			}
+		})
+	}
+}
+
+// Cuando el valor del pago NO respalda ninguna lectura, no se corrige en silencio: queda la
+// lectura directa y el importador marca la fila. Antes que adivinar un monto, que lo mire
+// una persona.
+func TestConceptoAmbiguoSinRespaldoQuedaMarcado(t *testing.T) {
+	t.Parallel()
+	d := decimal.RequireFromString
+	// El concepto dice un corte ambiguo y el pago fue de 9 000: ni 75 000 ni 5 000 cuadran.
+	got := LeerAplicacionesDelConcepto("PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00", "2026-12-11", d("9000"))
+	if len(got) != 1 {
+		t.Fatalf("aplicaciones = %d, se esperaba 1: %+v", len(got), got)
+	}
+	if !got[0].Monto.Equal(d("75000")) {
+		t.Errorf("monto = %s, se esperaba la lectura directa 75000.00 para que el descuadre se note", got[0].Monto)
+	}
+	// Y el importador tiene que avisarlo: es el guardarraíl que impide que entre un monto
+	// inventado.
+	g := Grid{
+		{"Contrato", "Consecutivo", "Valor", "Fecha de Pago", "Concepto"},
+		{"CO1", "9001", "9000.00", "11-12-2026", "PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00"},
+	}
+	filas, err := LeerCobros(Hoja{Valores: g}, ReglasCobros{})
+	if err != nil {
+		t.Fatalf("LeerCobros: %v", err)
+	}
+	if !filas[0].EnCuarentena() {
+		t.Fatal("la fila con detalle que no cuadra tenía que quedar marcada")
+	}
+}
 func TestLeerCobrosCuarentena(t *testing.T) {
 	t.Parallel()
 	g := Grid{

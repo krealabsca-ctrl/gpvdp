@@ -354,6 +354,9 @@ type Repository interface {
 	GastoPorDimension(ctx context.Context, empresaID, desde, hasta, agruparPor string) ([]GastoDimension, error)
 	PartidasDeDimension(ctx context.Context, empresaID, desde, hasta, agruparPor, dimID string, ventana VentanaDeDias) ([]GastoPartidaDimension, error)
 	PresupuestoDelRango(ctx context.Context, empresaID, desde, hasta string) ([]PresupuestoLinea, error)
+	// EventosDePresupuesto: la auditoría del presupuesto, del más reciente al más viejo. Es la
+	// ÚNICA lectura de `auditoria_evento` que existe en una pantalla (15-dic-2026).
+	EventosDePresupuesto(ctx context.Context, empresaID, deptoID string, limite int) ([]EventoAuditoriaCrudo, error)
 
 	// Presupuesto de INGRESO (mig 0116): la otra mitad de la meta. Va en el mismo repositorio que
 	// el de gasto porque el resultado presupuestado los resta, y leerlos de dos lugares distintos
@@ -368,8 +371,10 @@ type Repository interface {
 
 	// Outlook del año: la tercera columna. Por MES y no acumulado, porque el ritmo se saca de los
 	// meses CERRADOS y un total del año no permite distinguirlos.
-	RealPorMesDelAnio(ctx context.Context, empresaID string, anio int) (map[string][2]decimal.Decimal, error)
-	MetasPorMesDelAnio(ctx context.Context, empresaID string, anio int) (map[string][2]decimal.Decimal, error)
+	RealPorMesDelAnio(ctx context.Context, empresaID string, anio int, amb AmbitoOutlook) (map[string][2]decimal.Decimal, error)
+	MetasPorMesDelAnio(ctx context.Context, empresaID string, anio int, amb AmbitoOutlook) (map[string][2]decimal.Decimal, error)
+	// NombreDelAmbito: cómo se llama el área o la gerencia del recorte; "" si no es de esta empresa.
+	NombreDelAmbito(ctx context.Context, empresaID string, amb AmbitoOutlook) (string, error)
 	GuardarPresupuesto(ctx context.Context, empresaID, deptoID, clasifID, periodo, monto, nota, usuarioID string) error
 	// GuardarPresupuestoEnMeses escribe el mismo monto en varios meses y devuelve (creados, reemplazados).
 	GuardarPresupuestoEnMeses(ctx context.Context, empresaID, deptoID, clasifID string, periodos []string, monto, nota, usuarioID string) (int, int, error)

@@ -139,7 +139,7 @@ export function ConvenioEnLotePanel() {
           if (r.pasados_a_credito.length > 0) {
             toast.info(
               `${r.pasados_a_credito.length} pasaron de «Contado» a «Crédito», que es lo que activa la regla. ` +
-                `El plazo de crédito no se tocó: si lo tenés pactado, escribilo en su ficha.`,
+                `El plazo de crédito no se tocó: si lo tiene pactado, escríbalo en su ficha.`,
             );
           }
           // LA TRAMPA, cuando se eligió NO pasarlos: con la ficha en CONTADO la regla NO se
@@ -161,7 +161,7 @@ export function ConvenioEnLotePanel() {
             },
             // Que falle el conteo no invalida el marcado, que ya quedó guardado. Se avisa y punto.
             onError: () =>
-              toast.info("Se marcó el convenio. No se pudo contar lo ya trancado: revisalo en cada ficha."),
+              toast.info("Se marcó el convenio. No se pudo contar lo ya trancado: revíselo en cada ficha."),
           });
         },
         onError: (e) => toast.error(mensajeError(e)),
@@ -338,9 +338,9 @@ export function ConvenioEnLotePanel() {
               {formatMoneda(porLiberar.montoCRC, "CRC")}
             </p>
             <p className="mt-0.5 text-xs text-content-muted">
-              Lo que acabás de marcar vale para las facturas nuevas. Éstas llevan el candado escrito
+              Lo que acaba de marcar vale para las facturas nuevas. Éstas llevan el candado escrito
               desde que entraron. Liberarlas es afirmar que no se pagaron por otra vía: queda
-              guardado en cada una con tu nombre y la fecha.
+              guardado en cada una con su nombre y la fecha.
             </p>
             {puedeLiberar ? (
               <div className="mt-3 space-y-3">

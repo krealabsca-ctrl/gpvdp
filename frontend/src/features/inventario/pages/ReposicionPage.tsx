@@ -91,7 +91,7 @@ export function ReposicionPage() {
       {q.isError && <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />}
 
       {q.data && filas.length === 0 && (
-        <EmptyState message="Nada está en o por debajo de su mínimo. Si esperabas ver algo acá, revisá que los mínimos estén fijados en el catálogo." />
+        <EmptyState message="Nada está en o por debajo de su mínimo. Si esperaba ver algo acá, revise que los mínimos estén fijados en el catálogo." />
       )}
 
       {filas.length > 0 && (

@@ -28,7 +28,7 @@ import "errors"
 //
 // Es 404 y no 403 por la misma razón que `ErrFueraDeAlcance`: para esa persona esa área no
 // existe, y un 403 confirmaría que existe.
-var ErrAreaFueraDeMiAlcance = errors.New("bancos: esa área no está en tu alcance")
+var ErrAreaFueraDeMiAlcance = errors.New("bancos: esa área no está en su alcance")
 
 // MiIngresoSerie es el mes a mes de las partidas de la persona.
 type MiIngresoSerie struct {

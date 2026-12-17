@@ -119,7 +119,7 @@ export function CorridasPage() {
         <EmptyState
           message={
             puedeCorrer
-              ? `No hay corridas en ${anio}. Usá «Nueva corrida» para abrir el adelanto o la liquidación del mes.`
+              ? `No hay corridas en ${anio}. Use «Nueva corrida» para abrir el adelanto o la liquidación del mes.`
               : `No hay corridas en ${anio}.`
           }
         />
@@ -292,7 +292,7 @@ function CorridaCard({ id, puedeCorrer, onAnulada }: { id: string; puedeCorrer: 
       {confirmar === "pagar" && (
         <ConfirmDialog
           titulo="Marcar corrida pagada"
-          descripcion={`${titulo}: confirmá cuando los depósitos estén hechos.`}
+          descripcion={`${titulo}: confirme cuando los depósitos estén hechos.`}
           impacto={[
             `Neto depositado ${formatMoneda(c.total_neto, "CRC")}`,
             "Se descuentan los saldos de préstamos y deducciones aplicadas",
@@ -476,7 +476,7 @@ function PagosCard({ corrida, puedeCorrer }: { corrida: CorridaDetalle; puedeCor
                 setEnvio(r);
                 toast.success(
                   r.enviados === 0
-                    ? "No se envió ninguna boleta; revisá el detalle."
+                    ? "No se envió ninguna boleta; revise el detalle."
                     : `Se enviaron ${r.enviados} boleta${r.enviados === 1 ? "" : "s"}.`,
                 );
               },
@@ -536,7 +536,7 @@ function NovedadesCard({ corrida }: { corrida: CorridaDetalle }) {
       if (esPorHoras(f.concepto_id)) {
         const horas = Number((f.cantidad ?? "").replace(",", "."));
         if (!horas || horas <= 0) {
-          toast.error("Las horas extra se registran por HORAS: indicá cuántas.");
+          toast.error("Las horas extra se registran por HORAS: indique cuántas.");
           return;
         }
         // El monto lo calcula el sistema con el salario vigente: acá no se manda.
@@ -567,7 +567,7 @@ function NovedadesCard({ corrida }: { corrida: CorridaDetalle }) {
           <span className="max-w-xl text-xs text-content-muted">
             Acá se registra lo que se le suma al salario ESTE período. Las <b>horas extra</b> se
             anotan en HORAS y el pago lo calcula el sistema (horas × valor de la hora × 1,5 como
-            mínimo, art. 139 CT): elegí el concepto «Horas extra» y el campo cambia a horas solo.
+            mínimo, art. 139 CT): elija el concepto «Horas extra» y el campo cambia a horas solo.
             Comisiones y bonos habituales SON salario y entran a la base de la CCSS por ley.
             <br />
             Las <b>vacaciones</b> y las <b>incapacidades</b> NO se registran acá: van en
@@ -581,14 +581,14 @@ function NovedadesCard({ corrida }: { corrida: CorridaDetalle }) {
             <div key={i} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[2fr,2fr,1fr,auto]">
               <Select
                 label={i === 0 ? "Empleado" : undefined}
-                placeholder="Seleccioná…"
+                placeholder="Seleccione…"
                 value={f.empleado_id}
                 onChange={(e) => setFila(i, { empleado_id: e.target.value })}
                 options={empleados.map((emp) => ({ value: emp.id, label: emp.nombre }))}
               />
               <Select
                 label={i === 0 ? "Concepto" : undefined}
-                placeholder="Seleccioná…"
+                placeholder="Seleccione…"
                 value={f.concepto_id}
                 onChange={(e) => setFila(i, { concepto_id: e.target.value })}
                 options={conceptosIngreso.map((con) => ({ value: con.id, label: con.nombre }))}
@@ -850,7 +850,7 @@ function NuevaCorridaDialog({
           />
           {yaExiste && (
             <p className="rounded-lg border border-pendiente/30 bg-pendiente/10 px-3 py-2 text-xs text-content">
-              ⚠️ Ya existe una corrida viva de ese tipo para {MESES[mes - 1]}. Anulala primero si querés rehacerla.
+              ⚠️ Ya existe una corrida viva de ese tipo para {MESES[mes - 1]}. Anulala primero si quiere rehacerla.
             </p>
           )}
           <p className="rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs text-content-muted">

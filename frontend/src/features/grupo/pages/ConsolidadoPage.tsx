@@ -47,7 +47,7 @@ export function ConsolidadoPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Consolidado del grupo"
-        description={`${etiquetaPeriodo(periodo)} · las empresas que podés ver, sumadas. Solo lectura.`}
+        description={`${etiquetaPeriodo(periodo)} · las empresas que puede ver, sumadas. Solo lectura.`}
       />
 
       {q.isPending ? (
@@ -110,7 +110,7 @@ function AvisoDelGrupo({ r }: { r: ResumenGrupo }) {
           : "border-pendiente/40 bg-pendiente/5 text-content",
       )}
     >
-      <span className="font-medium">Leé esto antes del número: </span>
+      <span className="font-medium">Lea esto antes del número: </span>
       {frases.join(" · ")}.
     </div>
   );

@@ -101,7 +101,7 @@ export function ClasificarDesdeExcelPanel({ cuentas }: { cuentas: CuentaBancaria
       const { blob, filename } = await bancosApi.plantillaClasificacion(desde, hasta, true);
       descargarBlob(filename || "clasificar.xlsx", blob);
       toast.success(
-        "Plantilla descargada. Llená las columnas Concepto y Clasificación y volvé a subirla.",
+        "Plantilla descargada. Llene las columnas Concepto y Clasificación y vuelva a subirla.",
       );
     } catch (err) {
       toast.error(mensajeError(err));
@@ -172,7 +172,7 @@ export function ClasificarDesdeExcelPanel({ cuentas }: { cuentas: CuentaBancaria
           // No se afirma la causa: el motivo real está en los contadores y en la tabla, y decir
           // «ya tenían su partida» sería falso cuando lo que pasó fue que no estaban cargados.
           if (p.clasificados === 0) {
-            toast.info("No se clasificó ningún movimiento. Mirá el detalle para ver por qué.");
+            toast.info("No se clasificó ningún movimiento. Vea el detalle para ver por qué.");
           } else {
             toast.success(
               `${p.clasificados.toLocaleString("es-CR")} movimiento(s) quedaron clasificados.`,
@@ -193,8 +193,8 @@ export function ClasificarDesdeExcelPanel({ cuentas }: { cuentas: CuentaBancaria
       <CardHeader>
         <CardTitle>Traer la clasificación desde Excel</CardTitle>
         <p className="mt-1 text-xs text-content-muted">
-          Si ya clasificaste movimientos en una hoja de Excel, no hay que volver a hacerlo acá. Bajá
-          la plantilla, pegá o escribí el <strong>Concepto</strong> y la{" "}
+          Si ya clasificó movimientos en una hoja de Excel, no hay que volver a hacerlo acá. Baje
+          la plantilla, pegue o escriba el <strong>Concepto</strong> y la{" "}
           <strong>Clasificación</strong> de cada línea y subila. Esto <strong>clasifica</strong>{" "}
           movimientos ya cargados: no los crea. Si un movimiento todavía no está importado, la fila
           lo dice y se importa primero el estado de cuenta de ese mes.
@@ -204,11 +204,11 @@ export function ClasificarDesdeExcelPanel({ cuentas }: { cuentas: CuentaBancaria
         {/* Paso 1 — bajar la plantilla del rango */}
         {puedeExportar && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-3">
-          <p className="text-sm font-medium text-content">1. Bajá la plantilla</p>
+          <p className="text-sm font-medium text-content">1. Baje la plantilla</p>
           <p className="text-xs text-content-muted">
             Trae los movimientos <strong>sin clasificar</strong> del rango, con las dos columnas de
-            partida vacías. Las columnas se reconocen por su nombre, así que podés reordenarlas o
-            usar tu propio archivo si tiene Fecha, Documento, Débito, Crédito y Clasificación.
+            partida vacías. Las columnas se reconocen por su nombre, así que puede reordenarlas o
+            usar su propio archivo si tiene Fecha, Documento, Débito, Crédito y Clasificación.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs text-content-muted">
@@ -239,7 +239,7 @@ export function ClasificarDesdeExcelPanel({ cuentas }: { cuentas: CuentaBancaria
         {/* Paso 2 — subir el archivo lleno */}
         {puedeClasificar && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-3">
-          <p className="text-sm font-medium text-content">2. Subí el archivo lleno</p>
+          <p className="text-sm font-medium text-content">2. Suba el archivo lleno</p>
           <div className="flex flex-wrap items-end gap-3">
             <input
               ref={inputRef}
@@ -269,8 +269,8 @@ export function ClasificarDesdeExcelPanel({ cuentas }: { cuentas: CuentaBancaria
             />
             <span>
               <strong className="text-content">Reemplazar lo ya clasificado.</strong> Sin esto, un
-              movimiento que ya tiene partida no se toca (se muestra cuál tiene). Marcalo solo si el
-              archivo es la versión correcta y querés que gane sobre lo que hay.
+              movimiento que ya tiene partida no se toca (se muestra cuál tiene). Márquelo solo si el
+              archivo es la versión correcta y quiere que gane sobre lo que hay.
             </span>
           </label>
           {importar.isPending && !plan && (

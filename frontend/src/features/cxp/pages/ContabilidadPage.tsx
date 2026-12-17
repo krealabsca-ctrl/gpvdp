@@ -129,7 +129,7 @@ export function ContabilidadPage() {
       <div className="rounded-xl border border-border bg-surface-muted px-4 py-3 text-sm">
         {total === 0 ? (
           <>
-            Todavía no hay nada marcado. Marcá el <b>proveedor</b> cuando sus facturas <i>siempre</i> son
+            Todavía no hay nada marcado. Marque el <b>proveedor</b> cuando sus facturas <i>siempre</i> son
             de Contabilidad (el contador, el banco, Hacienda), o el <b>rubro</b> cuando lo que define el
             caso es el tipo de gasto. Una factura suelta se marca desde su propio expediente.
           </>
@@ -161,7 +161,7 @@ export function ContabilidadPage() {
 
       <BloqueMarca
         titulo="Conceptos (rubros completos)"
-        ayuda="Marca TODO el rubro. Es la más amplia de las tres: úsala solo cuando el concepto entero es de Contabilidad (p. ej. «Impuestos»). Si el rubro mezcla gasto de áreas, marcá la clasificación."
+        ayuda="Marca TODO el rubro. Es la más amplia de las tres: úsala solo cuando el concepto entero es de Contabilidad (p. ej. «Impuestos»). Si el rubro mezcla gasto de áreas, marque la clasificación."
         marcados={marcas?.conceptos ?? []}
         opciones={opcCon}
         seleccion={nuevosCon}
@@ -193,7 +193,7 @@ export function ContabilidadPage() {
 
       {!puedeMarcar && (
         <p className="text-xs text-content-muted">
-          Solo lectura: no tenés el permiso para cambiar estas marcas.
+          Solo lectura: no tiene el permiso para cambiar estas marcas.
         </p>
       )}
     </div>
@@ -267,7 +267,7 @@ function BloqueMarca(props: {
             <BuscadorMultiple
               label={props.etiquetaBuscador}
               leyendaVacio="ninguno elegido"
-              placeholder="Escribí para buscar…"
+              placeholder="Escriba para buscar…"
               opciones={props.opciones}
               seleccion={props.seleccion}
               onChange={props.onSeleccion}

@@ -76,17 +76,17 @@ export const VEREDICTO: Record<
   SIN_CODIGO: {
     texto: "sin código",
     tono: "neutral",
-    queHacer: "Renombrá el archivo incluyendo el código del pago. Abajo está la lista con el nombre de cada uno.",
+    queHacer: "Renombre el archivo incluyendo el código del pago. Abajo está la lista con el nombre de cada uno.",
   },
   VARIOS_CODIGOS: {
     texto: "dos pagos en el nombre",
     tono: "pendiente",
-    queHacer: "El nombre menciona más de un pago y no hay cómo saber de cuál es. Dejá un solo código.",
+    queHacer: "El nombre menciona más de un pago y no hay cómo saber de cuál es. Deje un solo código.",
   },
   DUPLICADO: {
     texto: "repetido",
     tono: "pendiente",
-    queHacer: "Hay dos archivos para el mismo pago. No se adjunta ninguno: borrá el que sobra y volvé a subir.",
+    queHacer: "Hay dos archivos para el mismo pago. No se adjunta ninguno: borre el que sobra y vuelva a subir.",
   },
   NO_ENCONTRADO: {
     texto: "no existe acá",
@@ -96,7 +96,7 @@ export const VEREDICTO: Record<
   NO_PAGADA: {
     texto: "todavía no pagada",
     tono: "pendiente",
-    queHacer: "La factura existe pero no está marcada como pagada. Marcala primero y volvé a subir el recibo.",
+    queHacer: "La factura existe pero no está marcada como pagada. Marcala primero y vuelva a subir el recibo.",
   },
 };
 
@@ -113,7 +113,7 @@ function veredicto(estado: EstadoArchivoCarpeta) {
     VEREDICTO[estado] ?? {
       texto: estado,
       tono: "pendiente" as const,
-      queHacer: "No se pudo asociar. Revisá el archivo a mano.",
+      queHacer: "No se pudo asociar. Revise el archivo a mano.",
     }
   );
 }
@@ -190,7 +190,7 @@ export function ComprobantesPage() {
           <CardTitle>Subir la carpeta</CardTitle>
           <CardDescription>
             El archivo tiene que llevar el código del pago en el nombre —<code>CXP-…</code> o{" "}
-            <code>CXPR-…</code>—, que es el mismo que le pusiste a la macro.{" "}
+            <code>CXPR-…</code>—, que es el mismo que le puso a la macro.{" "}
             <strong>Con guion o sin él, en mayúscula o minúscula, y no importa qué más diga el nombre.</strong>
           </CardDescription>
         </CardHeader>
@@ -253,7 +253,7 @@ export function ComprobantesPage() {
                 </Button>
                 {subibles.length === 0 && (
                   <span className="text-sm text-muted-foreground">
-                    Ninguno se puede asociar todavía. Mirá la columna «qué hacer».
+                    Ninguno se puede asociar todavía. Vea la columna «qué hacer».
                   </span>
                 )}
               </div>

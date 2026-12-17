@@ -324,7 +324,7 @@ function FiniquitoCard({ id, puedeLiquidar, onAnulado }: { id: string; puedeLiqu
       {confirmar === "pagar" && (
         <ConfirmDialog
           titulo="Marcar finiquito pagado"
-          descripcion={`${f.empleado_nombre}: confirmá cuando el depósito esté hecho.`}
+          descripcion={`${f.empleado_nombre}: confirme cuando el depósito esté hecho.`}
           impacto={[
             `Total ${formatMoneda(f.total, "CRC")}`,
             "Se descuentan los saldos de préstamos aplicados",
@@ -397,8 +397,8 @@ function FiniquitoDialog({
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!finiquito && !empleado) return toast.error("Elegí al empleado.");
-    if (!fecha) return toast.error("Indicá la fecha de salida.");
+    if (!finiquito && !empleado) return toast.error("Elija al empleado.");
+    if (!fecha) return toast.error("Indique la fecha de salida.");
     const input: FiniquitoInput = {
       empleado_id: finiquito ? undefined : empleado,
       motivo,
@@ -434,7 +434,7 @@ function FiniquitoDialog({
           {!finiquito && (
             <Select
               label="Empleado *"
-              placeholder={empleadosQ.isPending ? "Cargando…" : "Seleccioná…"}
+              placeholder={empleadosQ.isPending ? "Cargando…" : "Seleccione…"}
               value={empleado}
               onChange={(e) => setEmpleado(e.target.value)}
               options={(empleadosQ.data ?? []).map((emp) => ({

@@ -190,7 +190,7 @@ export function MapeoContablePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Mapeo contable"
-        description="A qué cuenta del plan corresponde cada partida que ya usás a diario."
+        description="A qué cuenta del plan corresponde cada partida que ya usa a diario."
       />
 
       <div className="rounded-lg border border-accent/40 bg-accent/5 px-4 py-3 text-sm text-content">
@@ -254,7 +254,7 @@ export function MapeoContablePage() {
                 seleccion={cuentaElegida}
                 // Una sola cuenta por decisión: se queda la última elegida.
                 onChange={(v) => setCuentaElegida(v.slice(-1))}
-                placeholder="Escribí el código o el nombre de la cuenta…"
+                placeholder="Escriba el código o el nombre de la cuenta…"
                 leyendaVacio="solo cuentas de movimiento"
               />
               <div>

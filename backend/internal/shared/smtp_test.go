@@ -93,7 +93,7 @@ func (s *servidorFalso) atender() {
 			s.mu.Unlock()
 			escribir("250 2.1.5 ok")
 		case comando == "DATA":
-			escribir("354 mandá el mensaje, terminá con un punto")
+			escribir("354 mande el mensaje, terminá con un punto")
 			var cuerpo strings.Builder
 			for {
 				l, err := r.ReadString('\n')

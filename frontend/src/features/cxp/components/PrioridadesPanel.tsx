@@ -322,7 +322,7 @@ export function PrioridadesPanel() {
             </Button>
           </div>
           <p className="text-xs text-content-muted">
-            El orden más alto va primero en las listas. Dejá hueco entre los números (10, 20, 30)
+            El orden más alto va primero en las listas. Deje hueco entre los números (10, 20, 30)
             para poder meter una intermedia después sin renumerar todas.
           </p>
         </div>

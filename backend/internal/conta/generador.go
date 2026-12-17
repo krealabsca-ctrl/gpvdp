@@ -136,7 +136,7 @@ var (
 	// ErrNadaQueGenerar: ningún movimiento del período se puede contabilizar todavía.
 	ErrNadaQueGenerar = errors.New("conta: ningún movimiento de ese período se puede contabilizar todavía")
 	// ErrMotivoReversaRequerido: anular una generación entera queda escrito.
-	ErrMotivoReversaRequerido = errors.New("conta: decí por qué se revierte la generación de este período")
+	ErrMotivoReversaRequerido = errors.New("conta: diga por qué se revierte la generación de este período")
 )
 
 // etiquetaMotivo pone en palabras qué falta y dónde se arregla.

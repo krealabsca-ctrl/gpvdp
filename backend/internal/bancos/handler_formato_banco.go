@@ -19,7 +19,7 @@ import (
 func archivoDeFormulario(c *gin.Context) ([]byte, error) {
 	fh, err := c.FormFile("archivo")
 	if err != nil {
-		return nil, errors.New("subí el estado de cuenta con el que querés probar")
+		return nil, errors.New("suba el estado de cuenta con el que quiere probar")
 	}
 	f, err := fh.Open()
 	if err != nil {

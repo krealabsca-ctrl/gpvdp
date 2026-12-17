@@ -37,7 +37,8 @@ func (r *pgRepository) HistorialDocumento(ctx context.Context, empresaID, docID 
 
 // ResumenBandeja agrega conteo y monto por fase de la Bandeja CxP:
 // rec=Recibidas · val=Por validar (área) · apr=Por aprobar (ya validada) · pag=Por pagar
-// (aprobado o programado sin lote) · bco=En banco (en lote o rebotada) · pgd=Pagadas · arc=Archivo.
+// (aprobado, o programado sin corte o con el corte todavía en borrador) · bco=En banco (en un
+// corte ya aprobado o cerrado, o rebotada) · pgd=Pagadas · arc=Archivo.
 func (r *pgRepository) ResumenBandeja(ctx context.Context, empresaID string, deptIDs []string) ([]FaseBandeja, error) {
 	// deptIDs nil = todas las áreas; no-nil (aun vacío) = solo esos departamentos.
 	deptCond := ""
@@ -55,7 +56,7 @@ func (r *pgRepository) ResumenBandeja(ctx context.Context, empresaID string, dep
 			FROM documento_cxp d
 			JOIN proveedor p ON p.id = d.proveedor_id
 			LEFT JOIN concepto c ON c.id = d.concepto_id
-			LEFT JOIN clasificacion cl ON cl.id = d.clasificacion_id
+			LEFT JOIN clasificacion cl ON cl.id = d.clasificacion_id` + JoinLoteDeLaFaseSQL + `
 			WHERE d.empresa_id = $1::uuid` + deptCond + `) t
 		GROUP BY fase`
 	rows, err := r.pool.Query(ctx, q, args...)

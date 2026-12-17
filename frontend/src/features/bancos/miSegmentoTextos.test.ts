@@ -107,7 +107,7 @@ describe("convieneEsperar — la regla ÚNICA", () => {
 // parejas, y esa decisión es la que hace que no se invente «la más atrasada» cuando no la hay.
 describe("fraseCargadaHasta", () => {
   it("con todas parejas habla del conjunto; con una sola, la nombra", () => {
-    expect(fraseCargadaHasta(PAREJAS)).toBe("Tus 3 cuentas están cargadas hasta el 11/09/2026");
+    expect(fraseCargadaHasta(PAREJAS)).toBe("Sus 3 cuentas están cargadas hasta el 11/09/2026");
     expect(fraseCargadaHasta(UNA)).toBe("Davivienda Colones está cargada hasta el 11/09/2026");
   });
 
@@ -132,13 +132,13 @@ describe("«Falta un movimiento» usa la MISMA fecha que la regla de esperar", (
 
   it("con las cuentas parejas dice que ese día no se importó", () => {
     expect(consejoNoExiste("2026-09-12", PAREJAS)).toBe(
-      "Tus 3 cuentas están cargadas hasta el 11/09/2026, así que ese día todavía no se importó: conviene esperar antes de avisar.",
+      "Sus 3 cuentas están cargadas hasta el 11/09/2026, así que ese día todavía no se importó: conviene esperar antes de avisar.",
     );
   });
 
   it("un día ya cargado no manda a esperar", () => {
     expect(consejoNoExiste("2026-09-09", SETIEMBRE)).toBe(
-      "Puede que no se haya depositado, o que el monto o la fecha sean otros. Revisá el recibo antes de avisar.",
+      "Puede que no se haya depositado, o que el monto o la fecha sean otros. Revise el recibo antes de avisar.",
     );
   });
 
@@ -189,10 +189,10 @@ describe("cargaDeLaBusqueda", () => {
 describe("mensajeVacio", () => {
   it("la partida vacía dice el mes, o que fue el filtro", () => {
     expect(mensajeVacio({ hayFiltro: false, mesActivo: "Setiembre 2026", carga: SETIEMBRE })).toBe(
-      "Todavía no entró nada de tu partida en Setiembre 2026.",
+      "Todavía no entró nada de su partida en Setiembre 2026.",
     );
     expect(mensajeVacio({ hayFiltro: true, mesActivo: "Setiembre 2026", carga: SETIEMBRE })).toMatch(
-      /^Ningún movimiento de tu partida coincide/,
+      /^Ningún movimiento de su partida coincide/,
     );
   });
 
@@ -208,7 +208,7 @@ describe("mensajeVacio", () => {
     expect(
       mensajeVacio({ hayFiltro: true, mesActivo: "x", desde: "2026-09-10", carga: SETIEMBRE }),
     ).toBe(
-      "BN Privado de Cartago está cargada hasta el 09/09/2026 y pediste desde el 10/09/2026: lo de esa cuenta todavía no se importó.",
+      "BN Privado de Cartago está cargada hasta el 09/09/2026 y pidió desde el 10/09/2026: lo de esa cuenta todavía no se importó.",
     );
   });
 });

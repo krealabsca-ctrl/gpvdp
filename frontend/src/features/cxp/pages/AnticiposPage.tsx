@@ -68,7 +68,7 @@ export function AnticiposPage() {
       ) : q.isError ? (
         <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState message="Todavía no hay anticipos. Usá «Nuevo anticipo» para registrar un adelanto a un proveedor; cuando se pague, quedará acá como saldo a favor." />
+        <EmptyState message="Todavía no hay anticipos. Use «Nuevo anticipo» para registrar un adelanto a un proveedor; cuando se pague, quedará acá como saldo a favor." />
       ) : (
         <>
           <Card>
@@ -246,7 +246,7 @@ function AplicarDialog({ anticipo, onCerrar }: { anticipo: AnticipoSaldo; onCerr
             <>
               <Select
                 label="Factura destino"
-                placeholder="Elegí la factura…"
+                placeholder="Elija la factura…"
                 value={facturaId}
                 onChange={(e) => elegir(e.target.value)}
                 options={candidatas.map((d) => ({

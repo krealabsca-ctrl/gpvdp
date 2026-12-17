@@ -121,6 +121,12 @@ type Repository interface {
 
 	// Pagos y conciliación (huella Bancos↔CxP)
 	DocumentosParaPago(ctx context.Context, empresaID, fecha string) ([]PagoRow, error)
+
+	// Facturas repetidas (mismo proveedor, monto y fecha): la lista, sus documentos vivos y la
+	// constancia de que un grupo ya se revisó.
+	Repetidos(ctx context.Context, empresaID string) ([]GrupoRepetido, error)
+	DocumentosDelGrupo(ctx context.Context, empresaID, proveedorID, total, moneda, fecha string) ([]string, error)
+	MarcarRepetidoRevisado(ctx context.Context, empresaID, proveedorID, total, moneda, fecha string, documentos int, nota, usuarioID string) error
 	ProveedoresPorIdentificacion(ctx context.Context, empresaID string) (map[string]ProveedorIBAN, error)
 	ActualizarIBANProveedor(ctx context.Context, empresaID, proveedorID, iban string) error
 	DocumentosParaPagoPorIDs(ctx context.Context, empresaID string, ids []string) ([]PagoRow, error)

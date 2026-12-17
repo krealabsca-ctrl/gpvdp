@@ -185,7 +185,7 @@ export function MiSegmentoPage() {
   const mesActivo = etiquetaPeriodo(periodo);
 
   const cabecera = query.data;
-  if (query.isPending && !cabecera) return <LoadingState label="Cargando tu partida" />;
+  if (query.isPending && !cabecera) return <LoadingState label="Cargando su partida" />;
 
   const data = query.data;
   const items = data?.movimientos.items ?? [];
@@ -216,7 +216,7 @@ export function MiSegmentoPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Mi partida en bancos"
-        description="Lo que entró al banco en las partidas que consultás. Solo ingresos, y solo los tuyos."
+        description="Lo que entró al banco en las partidas que consulta. Solo ingresos, y solo los suyos."
         actions={
           <div className="flex items-center gap-2">
             {(cabecera?.partidas ?? []).map((p) => (
@@ -240,11 +240,11 @@ export function MiSegmentoPage() {
         <Card>
           <CardContent className="flex flex-col gap-2 py-8 text-center">
             <p className="text-base font-medium text-content">
-              Todavía no tenés ninguna partida asignada
+              Todavía no tiene ninguna partida asignada
             </p>
             <p className="mx-auto max-w-prose text-sm text-content-muted">
               {cabecera.aviso ??
-                "Pedile a Dirección Financiera que marque tus partidas en el catálogo de Bancos."}
+                "Pídale a Dirección Financiera que marque sus partidas en el catálogo de Bancos."}
             </p>
           </CardContent>
         </Card>
@@ -412,12 +412,12 @@ export function MiSegmentoPage() {
                 <p className="text-xs text-content-muted">
                   {rango.hayError ? (
                     <>
-                      Mostrando {mesActivo}: todavía no apliqué el rango de fechas, revisá lo que
+                      Mostrando {mesActivo}: todavía no apliqué el rango de fechas, revise lo que
                       está marcado arriba.
                     </>
                   ) : (
                     <>
-                      Mostrando el rango de fechas que pediste, no el mes activo.{" "}
+                      Mostrando el rango de fechas que pidió, no el mes activo.{" "}
                       <button
                         type="button"
                         className="underline hover:text-content"
@@ -485,7 +485,7 @@ export function MiSegmentoPage() {
                 // vista se puede corregir o quitar el filtro que falló sin recargar.
                 <ErrorState message={mensajeError(query.error)} onRetry={() => query.refetch()} />
               ) : !data ? (
-                <LoadingState label="Cargando tu partida" />
+                <LoadingState label="Cargando su partida" />
               ) : items.length > 0 ? (
                 <TableContainer>
                   <Table>
@@ -596,20 +596,20 @@ export function MiSegmentoPage() {
             </>
           )}
 
-          {/* El pie dice lo que de verdad pasa con un aviso. Antes prometía «te queda la respuesta
+          {/* El pie dice lo que de verdad pasa con un aviso. Antes prometía «le queda la respuesta
               en esta misma pantalla», y no quedaba en ningún lado; después decía que quedaba «en la
               fila» también cuando el movimiento deja de aparecer acá, que es justo cuando no hay
               fila. La fila muestra solo la respuesta a un aviso PROPIO sobre ese movimiento.
 
-              Acá vivía el desplegable «hasta cuándo está cargada cada una de tus cuentas». Se quitó
+              Acá vivía el desplegable «hasta cuándo está cargada cada una de sus cuentas». Se quitó
               el 23-set-2026: «no es un tema de interés a los consultores». Lo que sí sigue es la
               línea de arriba de la tabla, que es la que contesta «¿conviene esperar antes de
               avisar?». */}
           <div className="text-xs text-content-muted">
             <p>
-              Si un movimiento de esta lista no es tuyo, avisalo desde su fila; si esperás uno que no
-              ves, buscalo con «Falta un movimiento». Lo corrige quien clasifica en Bancos. La
-              respuesta a cada aviso tuyo queda siempre en «Mis avisos»; la de «Está mal segmentado»
+              Si un movimiento de esta lista no es suyo, avíselo desde su fila; si espera uno que no
+              ve, búsquelo con «Falta un movimiento». Lo corrige quien clasifica en Bancos. La
+              respuesta a cada aviso suyo queda siempre en «Mis avisos»; la de «Está mal segmentado»
               también se ve en la fila del movimiento, mientras siga en esta lista y no haya otro
               aviso abierto sobre él.
             </p>
@@ -678,7 +678,7 @@ function RespuestaEnFila({ aviso }: { aviso: AvisoResuelto }) {
   return (
     <div
       className="max-w-xs whitespace-normal break-words text-right text-[11px] leading-snug"
-      title={aviso.motivo ? `Lo que avisaste: «${aviso.motivo}»` : undefined}
+      title={aviso.motivo ? `Lo que avisó: «${aviso.motivo}»` : undefined}
     >
       <span className="font-medium text-content">{tituloAvisoResuelto(aviso)}</span>
       {cuando && <span className="tabular-nums text-content-muted"> · {cuando}</span>}
@@ -714,19 +714,19 @@ function MisAvisosPanel({
     if (ids.length > 0) onVistos(ids);
   }, [datos, onVistos]);
 
-  if (query.isPending) return <LoadingState label="Cargando tus avisos" />;
+  if (query.isPending) return <LoadingState label="Cargando sus avisos" />;
   if (query.isError) {
     return <ErrorState message={mensajeError(query.error)} onRetry={() => query.refetch()} />;
   }
   if (query.data.sin_alcance) {
     return (
-      <EmptyState message="Tu rol todavía no tiene partidas asignadas, así que no hay avisos que mostrar." />
+      <EmptyState message="Su rol todavía no tiene partidas asignadas, así que no hay avisos que mostrar." />
     );
   }
   const d = query.data;
   if (d.total === 0) {
     return (
-      <EmptyState message="Todavía no hiciste ningún aviso. Cuando avises que un movimiento está mal segmentado, que uno sin partida es tuyo o que falta alguno, lo vas a ver acá con la respuesta de quien clasifica." />
+      <EmptyState message="Todavía no hizo ningún aviso. Cuando avise que un movimiento está mal segmentado, que uno sin partida es suyo o que falta alguno, lo va a ver acá con la respuesta de quien clasifica." />
     );
   }
   const items = d.items;
@@ -735,8 +735,8 @@ function MisAvisosPanel({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-content-muted">
-        Los avisos que hiciste vos, de todos los meses. Siguen acá aunque la corrección haya pasado el
-        movimiento a otra partida y ya no lo veas en «Mi partida».{" "}
+        Los avisos que hizo usted, de todos los meses. Siguen acá aunque la corrección haya pasado el
+        movimiento a otra partida y ya no lo vea en «Mi partida».{" "}
         <span className="tabular-nums text-content">
           {nf.format(d.abiertos)} en revisión · {nf.format(d.resueltos)}{" "}
           {d.resueltos === 1 ? "respondido" : "respondidos"}
@@ -768,7 +768,7 @@ function MisAvisosPanel({
                 <TH>Avisaste</TH>
                 <TH>Movimiento</TH>
                 <TH className="text-right">Monto</TH>
-                <TH>Tu aviso</TH>
+                <TH>Su aviso</TH>
                 <TH>Estado</TH>
                 <TH>Respuesta</TH>
               </TR>
@@ -801,7 +801,7 @@ function FilaMiAviso({ aviso: a, nueva }: { aviso: MiAviso; nueva: boolean }) {
           <div className="flex flex-col items-start gap-0.5">
             <span className="flex items-center gap-1.5">
               <Badge tone="neutral">Faltante</Badge>
-              <span className="tabular-nums">esperabas el {formatFecha(a.fecha)}</span>
+              <span className="tabular-nums">esperaba el {formatFecha(a.fecha)}</span>
             </span>
             {a.referencia && (
               <span className="font-mono text-xs text-content-muted">ref. {a.referencia}</span>
@@ -907,7 +907,7 @@ function FaltanteDialog({
       {
         onSuccess: () => {
           toast.success(
-            "Aviso enviado. Queda en revisión de quien clasifica; la respuesta la vas a ver en «Mis avisos».",
+            "Aviso enviado. Queda en revisión de quien clasifica; la respuesta la va a ver en «Mis avisos».",
           );
           onCerrar();
         },
@@ -925,7 +925,7 @@ function FaltanteDialog({
         <div>
           <h2 className="text-base font-semibold text-content">Falta un movimiento</h2>
           <p className="mt-1 text-sm text-content-muted">
-            Poné la fecha y el monto exactos de lo que esperás. Primero lo busco en el banco.
+            Ponga la fecha y el monto exactos de lo que espera. Primero lo busco en el banco.
           </p>
         </div>
 
@@ -972,9 +972,9 @@ function FaltanteDialog({
           <>
             {resultado.veredicto === "EN_MI_PARTIDA" && (
               <div className="rounded-lg border border-accent/40 bg-accent/5 px-3 py-2 text-sm">
-                <p className="font-medium text-content">Sí está, y es de tu partida.</p>
+                <p className="font-medium text-content">Sí está, y es de su partida.</p>
                 <p className="mt-0.5 text-content-muted">
-                  No aparecía por el mes o los filtros que tenías puestos. No hay nada que avisar.
+                  No aparecía por el mes o los filtros que tenía puestos. No hay nada que avisar.
                 </p>
                 <ul className="mt-2 flex flex-col gap-1">
                   {resultado.movimientos.map((m) => (
@@ -993,10 +993,10 @@ function FaltanteDialog({
               // usuario vea: eso es exactamente lo que hay que corregir, y lo corrige quien clasifica.
               <div className="rounded-lg border border-pendiente/40 bg-pendiente/10 px-3 py-2 text-sm">
                 <p className="font-medium text-content">
-                  Sí entró ese monto ese día, pero no en tu partida.
+                  Sí entró ese monto ese día, pero no en su partida.
                 </p>
                 <p className="mt-0.5 text-content-muted">
-                  Está clasificado en otra partida, o todavía sin partida: por eso no te aparece.
+                  Está clasificado en otra partida, o todavía sin partida: por eso no le aparece.
                   Avisá y quien clasifica lo revisa; si es el único de ese monto ese día, el aviso ya
                   lo lleva identificado.
                 </p>
@@ -1020,7 +1020,7 @@ function FaltanteDialog({
               resultado.veredicto === "NO_EXISTE") && (
               <div className="flex flex-col gap-3 border-t border-border pt-3">
                 <Input
-                  label="¿Qué esperabas? *"
+                  label="¿Qué esperaba? *"
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
                   placeholder="Ej. depósito de ventanilla del cliente Rojas"
@@ -1082,7 +1082,7 @@ function ReportarDialog({
       {
         onSuccess: () => {
           toast.success(
-            "Aviso enviado. Queda en revisión de quien clasifica; la respuesta la vas a ver en «Mis avisos».",
+            "Aviso enviado. Queda en revisión de quien clasifica; la respuesta la va a ver en «Mis avisos».",
           );
           onCerrar();
         },

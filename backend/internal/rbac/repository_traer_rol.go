@@ -23,7 +23,7 @@ import (
 )
 
 // ErrEmpresaOrigenSinAcceso indica que quien trae el rol no pertenece a la empresa de origen.
-var ErrEmpresaOrigenSinAcceso = errors.New("rbac: no tenés acceso a la empresa de origen")
+var ErrEmpresaOrigenSinAcceso = errors.New("rbac: no tiene acceso a la empresa de origen")
 
 // RolTraible es un rol a medida de otra empresa que se puede traer a la activa.
 type RolTraible struct {

@@ -199,7 +199,7 @@ function ClasifPopover({
       if (partes.length >= 2) {
         [nc, ncl] = [partes[0]!, partes[1]!];
       } else if (esDebito === undefined) {
-        toast.error(`Indicá el concepto: «Ingresos › ${partes[0]}» o «Gastos › ${partes[0]}» (la selección mezcla créditos y débitos).`);
+        toast.error(`Indique el concepto: «Ingresos › ${partes[0]}» o «Gastos › ${partes[0]}» (la selección mezcla créditos y débitos).`);
         return;
       } else {
         nc = esDebito ? "Gastos" : "Ingresos";
@@ -289,14 +289,14 @@ function ClasifPopover({
             ))}
             {!filtradas.length && !texto && (
               <li className="px-2 py-3 text-center text-xs text-content-muted">
-                Sin clasificaciones todavía — escribí para crear la primera.
+                Sin clasificaciones todavía — escriba para crear la primera.
               </li>
             )}
             {/* Decir que la lista está recortada. Sin este aviso, no ver algo que sí existe se
                 lee como «no existe», y el usuario termina creando un duplicado. */}
             {coinciden > filtradas.length && (
               <li className="px-2 py-2 text-center text-xs text-content-muted">
-                Mostrando {filtradas.length} de {coinciden} — seguí escribiendo para afinar.
+                Mostrando {filtradas.length} de {coinciden} — siga escribiendo para afinar.
               </li>
             )}
             {texto && !exacta && (

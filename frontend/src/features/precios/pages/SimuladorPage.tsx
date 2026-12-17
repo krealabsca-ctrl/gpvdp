@@ -157,7 +157,7 @@ export function SimuladorPage() {
               setResultado(null);
             }}
             options={[
-              { value: "", label: "Elegí un plan…" },
+              { value: "", label: "Elija un plan…" },
               ...(planes.data?.planes ?? []).map((p) => ({
                 value: p.id,
                 label: `${p.nombre} · ${p.familia}`,
@@ -174,7 +174,7 @@ export function SimuladorPage() {
         </CardContent>
       </Card>
 
-      {!planId && <EmptyState message="Elegí un plan arriba para simular sobre él." />}
+      {!planId && <EmptyState message="Elija un plan arriba para simular sobre él." />}
 
       {planId && (
         <Card>
@@ -183,7 +183,7 @@ export function SimuladorPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-content-muted">
-              Lo que dejes en blanco sale del plan tal como está hoy.
+              Lo que deje en blanco sale del plan tal como está hoy.
             </p>
             <div className="flex flex-wrap items-end gap-3">
               {esSuscripcion ? (

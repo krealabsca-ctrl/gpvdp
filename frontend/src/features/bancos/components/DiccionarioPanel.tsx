@@ -113,7 +113,7 @@ export function DiccionarioPanel() {
       <CardHeader>
         <CardTitle>Diccionario del catálogo</CardTitle>
         <p className="mt-0.5 text-xs text-content-muted">
-          Bajá el catálogo a Excel, editalo y volvelo a subir. Si una fila trae{" "}
+          Baje el catálogo a Excel, editalo y volvelo a subir. Si una fila trae{" "}
           <b className="text-content">palabras clave</b>, el concepto se vuelve regla del motor y se
           aplica a lo que está sin clasificar. Importar nunca renombra ni borra: solo agrega lo que falta.
         </p>
@@ -149,7 +149,7 @@ export function DiccionarioPanel() {
           <span className="font-mono">Naturaleza</span> (ingreso/gasto/no entra) ·{" "}
           <span className="font-mono">Palabras clave</span> (separadas por{" "}
           <span className="font-mono">;</span>) · <span className="font-mono">Aplica a</span>{" "}
-          (débito/crédito/mixto) · <span className="font-mono">Prioridad</span>. El archivo que exportás
+          (débito/crédito/mixto) · <span className="font-mono">Prioridad</span>. El archivo que exporta
           se puede volver a importar tal cual.
         </p>
 

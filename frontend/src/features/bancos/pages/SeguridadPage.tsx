@@ -38,6 +38,7 @@ export function SeguridadPage() {
   const [guardando, setGuardando] = useState<string | null>(null); // rol en guardado
   const [nombreRol, setNombreRol] = useState("");
   const [creando, setCreando] = useState(false);
+  const [aplicando, setAplicando] = useState(false);
 
   const permisos = catQ.data?.permisos ?? [];
   const roles = rolesQ.data ?? [];
@@ -92,11 +93,39 @@ export function SeguridadPage() {
       await qc.invalidateQueries({ queryKey: ["rbac", "roles", empId] });
       await qc.invalidateQueries({ queryKey: ["rbac", "matriz", empId] });
       setNombreRol("");
-      toast.success(`Rol «${n}» creado — marcá sus permisos.`);
+      toast.success(`Rol «${n}» creado — marque sus permisos.`);
     } catch (err) {
       toast.error(mensajeError(err));
     } finally {
       setCreando(false);
+    }
+  }
+
+  /**
+   * Reparte a los roles base los permisos que el catálogo ya declara para ellos y que todavía
+   * no tienen concedidos. Nunca quita nada: solo agrega lo que falta.
+   *
+   * Por qué el botón también vive acá y no solo en Usuarios: un permiso nuevo nace en el
+   * catálogo, pero los roles que YA existían no lo reciben solos. Quien mira esta matriz es
+   * justamente quien nota que una fila quedó sin marcar, y hasta ahora el botón que lo arregla
+   * estaba en otra pantalla. Actúa sobre la empresa activa, así que hay que darle en cada una.
+   */
+  async function aplicarFaltantes() {
+    setAplicando(true);
+    try {
+      const r = await rbacApi.aplicarPermisosFaltantes();
+      await qc.invalidateQueries({ queryKey: ["rbac", "matriz", empId] });
+      await qc.invalidateQueries({ queryKey: ["rbac", "mis-permisos"] });
+      const emp = empresaActiva?.nombre ?? "la empresa";
+      toast.success(
+        r.agregados > 0
+          ? `${r.agregados} permiso(s) nuevo(s) aplicado(s) a los roles base de ${emp}.`
+          : `Los roles de ${emp} ya tenían todos los permisos por defecto.`,
+      );
+    } catch (err) {
+      toast.error(mensajeError(err));
+    } finally {
+      setAplicando(false);
     }
   }
 
@@ -108,6 +137,11 @@ export function SeguridadPage() {
       <PageHeader
         title="Seguridad · Roles y permisos"
         description={`Matriz de acceso de ${empresaActiva?.nombre ?? "la empresa"}. Los cambios aplican de inmediato.`}
+        actions={
+          <Button variant="secondary" onClick={() => void aplicarFaltantes()} loading={aplicando}>
+            Aplicar permisos nuevos
+          </Button>
+        }
       />
 
       {cargando ? (
@@ -226,7 +260,7 @@ export function SeguridadPage() {
             </div>
           </form>
           <p className="mt-2 text-xs text-content-muted">
-            Nace con lo mínimo (ver Bancos y CxP); luego marcá sus permisos en la matriz. Los cambios de la
+            Nace con lo mínimo (ver Bancos y CxP); luego marque sus permisos en la matriz. Los cambios de la
             matriz aplican a esta empresa; cada empresa tiene su propia configuración.
           </p>
         </CardContent>
@@ -265,7 +299,7 @@ function TraerRolDeOtraEmpresa({ empresaActual }: { empresaActual: string }) {
     // código puede venir de empresas distintas.
     const [empresaID, codigo] = elegido.split("|");
     if (!empresaID || !codigo) {
-      toast.error("Elegí el rol que querés traer.");
+      toast.error("Elija el rol que quiere traer.");
       return;
     }
     setTrayendo(true);
@@ -290,12 +324,12 @@ function TraerRolDeOtraEmpresa({ empresaActual }: { empresaActual: string }) {
       </CardHeader>
       <CardContent>
         {traiblesQ.isPending ? (
-          <LoadingState label="Buscando roles en tus otras empresas" />
+          <LoadingState label="Buscando roles en sus otras empresas" />
         ) : traiblesQ.isError ? (
           <ErrorState message={mensajeError(traiblesQ.error)} onRetry={() => traiblesQ.refetch()} />
         ) : traibles.length === 0 ? (
           <p className="text-sm text-content-muted">
-            No hay roles a medida en tus otras empresas que no existan ya acá.
+            No hay roles a medida en sus otras empresas que no existan ya acá.
           </p>
         ) : (
           <>
@@ -313,7 +347,7 @@ function TraerRolDeOtraEmpresa({ empresaActual }: { empresaActual: string }) {
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                   )}
                 >
-                  <option value="">— elegí un rol —</option>
+                  <option value="">— elija un rol —</option>
                   {traibles.map((t) => (
                     <option key={`${t.empresa_id}|${t.codigo}`} value={`${t.empresa_id}|${t.codigo}`}>
                       {t.nombre} — de {t.empresa_nombre} ({t.cuantos_permisos} permisos)

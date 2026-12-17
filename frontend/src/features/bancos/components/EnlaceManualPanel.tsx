@@ -50,7 +50,7 @@ function montoDe(m: MovimientoRow): { valor: string; esDebito: boolean } {
 
 /** Dos movimientos son enlazables si el servidor los va a aceptar: misma cuenta, mismo monto y lado. */
 function porQueNoSePuede(a: MovimientoRow, b: MovimientoRow): string {
-  if (a.id === b.id) return "Elegí dos movimientos distintos.";
+  if (a.id === b.id) return "Elija dos movimientos distintos.";
   if (a.cuenta !== b.cuenta)
     return `Son de cuentas distintas (${a.cuenta} y ${b.cuenta}). El banco no reemite de una cuenta a otra: eso sería un traslado, y un traslado conserva sus dos patas.`;
   const ma = montoDe(a);
@@ -194,9 +194,9 @@ export function EnlaceManualPanel() {
       <CardHeader>
         <CardTitle>Enlazarlos yo</CardTitle>
         <CardDescription>
-          Para cuando el sistema <strong>no</strong> los propone y vos ya sabés que son el mismo
+          Para cuando el sistema <strong>no</strong> los propone y usted ya sabe que son el mismo
           movimiento: el banco cambió la fecha y el consecutivo, así que no cae ni en duplicados ni
-          en reemisiones. Acá los elegís a mano. Hace exactamente lo mismo que la caja de arriba —
+          en reemisiones. Acá los elige a mano. Hace exactamente lo mismo que la caja de arriba —
           uno sale de los libros, ninguno se borra, y se puede deshacer.
         </CardDescription>
       </CardHeader>
@@ -204,8 +204,8 @@ export function EnlaceManualPanel() {
         {/* El aviso va ARRIBA y es más fuerte que el de la caja de arriba a propósito: allá hay una
             huella que respalda el par; acá la única garantía es el ojo de quien lo hace. */}
         <p className="rounded-md border border-pendiente/40 bg-pendiente/5 p-3 text-sm">
-          Acá no hay detector que te respalde: lo que enlaces, se enlaza. Antes de confirmar, leé
-          las dos descripciones completas y cruzá la referencia o el número de autorización contra
+          Acá no hay detector que lo respalde: lo que enlace, se enlaza. Antes de confirmar, lea
+          las dos descripciones completas y cruce la referencia o el número de autorización contra
           el estado de cuenta. Dos cobros reales del mismo monto se ven casi iguales, y enlazarlos
           hace desaparecer plata de los libros.
         </p>
@@ -220,7 +220,7 @@ export function EnlaceManualPanel() {
               value={cuenta}
               onChange={(e) => setCuenta(e.target.value)}
               options={[
-                { value: "", label: cuentasQ.isPending ? "Cargando…" : "Elegí la cuenta" },
+                { value: "", label: cuentasQ.isPending ? "Cargando…" : "Elija la cuenta" },
                 ...cuentas.map((c) => ({ value: c.id, label: `${c.banco} · ${c.alias}` })),
               ]}
             />
@@ -257,7 +257,7 @@ export function EnlaceManualPanel() {
             escriba el monto en dólares, no encuentre nada y concluya que el movimiento no está. */}
         <p className="text-xs text-content-muted">
           El monto se busca en colones y sin signo, así que trae el débito y el crédito de ese
-          tamaño. En una cuenta en dólares, dejalo vacío y guiate por la fecha.
+          tamaño. En una cuenta en dólares, déjelo vacío y guiate por la fecha.
         </p>
 
         {resQ.isPending && buscado !== null && <LoadingState label="Buscando movimientos" />}
@@ -265,7 +265,7 @@ export function EnlaceManualPanel() {
 
         {buscado !== null && !resQ.isPending && !resQ.isError && items.length === 0 && (
           <p className="py-6 text-center text-sm text-content-muted">
-            No hay movimientos en ese rango. Probá ampliando las fechas o sin el monto.
+            No hay movimientos en ese rango. Pruebe ampliando las fechas o sin el monto.
           </p>
         )}
 
@@ -335,7 +335,7 @@ export function EnlaceManualPanel() {
                 </div>
                 {motivoCorto && motivo.length > 0 && (
                   <p className="text-xs text-pendiente">
-                    Escribí un poco más: quien revise el mes tiene que entender por qué esa plata no
+                    Escriba un poco más: quien revise el mes tiene que entender por qué esa plata no
                     está, sin una lista de candidatos que lo explique.
                   </p>
                 )}

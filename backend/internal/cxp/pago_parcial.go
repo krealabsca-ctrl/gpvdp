@@ -41,13 +41,13 @@ var (
 	// invariante 3: son dos formas de decir lo mismo y hay que elegir una.
 	ErrMovimientoYaAplicado = errors.New("cxp: ese movimiento ya está aplicado entero a una factura o a una remesa")
 	// ErrParcialMotivoRequerido: sin motivo no se registra.
-	ErrParcialMotivoRequerido = errors.New("cxp: decí por qué el banco debitó menos que el neto de la factura")
+	ErrParcialMotivoRequerido = errors.New("cxp: diga por qué el banco debitó menos que el neto de la factura")
 	// ErrParcialFacturaNoPagable: la factura no está en un estado donde un débito tenga sentido.
 	ErrParcialFacturaNoPagable = errors.New("cxp: esa factura no está programada ni declarada pagada, así que no hay pago que registrar")
 	// ErrSinSaldoQueCobrar: se pidió mandar a cobrar el resto de una factura que no debe nada.
 	ErrSinSaldoQueCobrar = errors.New("cxp: esa factura no tiene saldo pendiente")
 	// ErrMotivoCobroRequerido: sin motivo no se vuelve a cobrar.
-	ErrMotivoCobroRequerido = errors.New("cxp: decí por qué el saldo se sigue debiendo")
+	ErrMotivoCobroRequerido = errors.New("cxp: diga por qué el saldo se sigue debiendo")
 )
 
 // PagoParcial es una aplicación viva de un débito contra una factura.

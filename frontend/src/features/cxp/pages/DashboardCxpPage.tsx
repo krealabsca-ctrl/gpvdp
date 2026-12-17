@@ -172,12 +172,12 @@ function Contenido({ data, periodo }: { data: DashboardCxp; periodo: string }) {
         <CardContent className="py-5 text-sm text-content-muted">
           {data.alcance_limitado ? (
             <>
-              No hay facturas asignadas a <b>tu área</b>. La empresa puede tener otras: este tablero
-              muestra solo tu alcance, igual que tu Bandeja.
+              No hay facturas asignadas a <b>su área</b>. La empresa puede tener otras: este tablero
+              muestra solo su alcance, igual que su Bandeja.
             </>
           ) : (
             <>
-              Todavía no hay facturas de proveedor en esta empresa. Empezá por{" "}
+              Todavía no hay facturas de proveedor en esta empresa. Empiece por{" "}
               <Link to="/cxp/importar" className="font-medium text-accent underline">
                 Importar facturación
               </Link>{" "}
@@ -193,7 +193,7 @@ function Contenido({ data, periodo }: { data: DashboardCxp; periodo: string }) {
     <div className="flex flex-col gap-4">
       {data.alcance_limitado && (
         <Aviso tono="info" icono="🔐">
-          Estás viendo <b>solo las facturas de tu área</b>, igual que en tu Bandeja. Los totales no son
+          Estás viendo <b>solo las facturas de su área</b>, igual que en su Bandeja. Los totales no son
           los de la empresa completa.
         </Aviso>
       )}

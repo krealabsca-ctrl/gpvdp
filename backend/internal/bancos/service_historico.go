@@ -143,7 +143,7 @@ func (e *HistoricoBloqueadoError) Error() string {
 		partes = append(partes, "ya está firmada el acta de conciliación de "+strings.Join(e.ActasFirmadas, ", "))
 	}
 	return "bancos: no se puede cargar histórico porque " + strings.Join(partes, " y ") +
-		". Sacá esos meses del archivo, o reabrí el período, y volvé a subirlo."
+		". Saque esos meses del archivo, o reabra el período, y vuelva a subirlo."
 }
 
 // CuentaHistorica es una cuenta de la empresa lista para resolver nombres del archivo contra ella.
@@ -596,7 +596,7 @@ func resolverPartida(f FilaHistorico, porPartida map[string]ClasificacionItem, p
 			nombres = append(nombres, c.Concepto)
 		}
 		return "", "", partidaDesconocida,
-			fmt.Sprintf("%s (está en %d conceptos: %s — agregá la columna Concepto)",
+			fmt.Sprintf("%s (está en %d conceptos: %s — agregue la columna Concepto)",
 				f.Clasificacion, len(candidatas), strings.Join(nombres, ", "))
 	}
 }
@@ -697,7 +697,7 @@ func (idx indiceCuentas) resolver(texto string) (CuentaHistorica, string) {
 	switch {
 	case id == "":
 		return CuentaHistorica{}, fmt.Sprintf(
-			"no hay ninguna cuenta que se llame %q ni con ese IBAN: creala en Bancos › Cuentas y volvé a subir el archivo", t)
+			"no hay ninguna cuenta que se llame %q ni con ese IBAN: creala en Bancos › Cuentas y vuelva a subir el archivo", t)
 	case id == cuentaHistAmbigua:
 		return CuentaHistorica{}, fmt.Sprintf(
 			"hay más de una cuenta que se llama %q: renombralas para distinguirlas", t)

@@ -1,0 +1,13 @@
+-- Mig 0141 (dev 0139) · NEUTRALIZADA por decision del usuario (17-dic-2026).
+--
+-- La version del programador reclasificaba a NOTA_CREDITO y bloqueaba del pago las notas de
+-- credito que habian entrado como facturas por pagar (tipo 'CXP'), leyendo el codigo 03 de la
+-- clave de Hacienda (posiciones 30-31). Es una correccion de DATOS YA CARGADOS.
+--
+-- El usuario pidio NO modificar la data cargada en este despliegue y revisar esos documentos a
+-- mano. El sistema SI tipifica bien las notas de credito NUEVAS de ahora en adelante (eso vive en
+-- el codigo, no en esta migracion). La lista de los documentos afectados en produccion al 17-dic,
+-- y el SQL exacto para aplicar la correccion mas adelante si se decide, quedaron guardados en:
+--   Documents\Apps viejas de Claude\GPVDP_correcciones_pendientes\
+--
+-- Esta migracion se deja como no-op (sin cambios) para conservar la numeracion continua.

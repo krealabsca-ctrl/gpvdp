@@ -83,7 +83,7 @@ func montarFixture(t *testing.T) (context.Context, *pgxpool.Pool) {
 	defer cancelar()
 	admin, err := pgx.Connect(conexion, dsn)
 	if err != nil {
-		t.Skipf("sin base local (%v): levantá `docker compose up -d db` o poné GPVDP_TEST_DSN", err)
+		t.Skipf("sin base local (%v): levantá `docker compose up -d db` o ponga GPVDP_TEST_DSN", err)
 	}
 
 	esquema := fmt.Sprintf("grupo_incluido_%d", time.Now().UnixNano())

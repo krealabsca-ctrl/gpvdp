@@ -48,17 +48,17 @@ const METODOS: { id: MetodoProyeccion; nombre: string; desc: string }[] = [
   {
     id: "HISTORICO",
     nombre: "Histórico",
-    desc: "El mismo mes del año pasado: tu acumulado se escala con el avance que ese mes llevaba a este día.",
+    desc: "El mismo mes del año pasado: su acumulado se escala con el avance que ese mes llevaba a este día.",
   },
   {
     id: "PROMEDIO",
     nombre: "Promedio del año",
-    desc: "A tu acumulado se le suma lo que en promedio entró en los días restantes en los meses de este año.",
+    desc: "A su acumulado se le suma lo que en promedio entró en los días restantes en los meses de este año.",
   },
   {
     id: "COINCIDENCIA",
     nombre: "Coincidencia",
-    desc: "Busca el mes cuya senda más se parece a la tuya y proyecta el cierre con la forma de ese mes.",
+    desc: "Busca el mes cuya senda más se parece a la suya y proyecta el cierre con la forma de ese mes.",
   },
 ];
 
@@ -181,7 +181,7 @@ export function ProyeccionesPage() {
       ) : proyQ.isError ? (
         <ErrorState message={mensajeError(proyQ.error)} onRetry={() => proyQ.refetch()} />
       ) : p && p.sin_datos ? (
-        <EmptyState message={`No hay ingresos en ${etiquetaPeriodo(periodo)} — importá o esperá movimientos para proyectar.`} />
+        <EmptyState message={`No hay ingresos en ${etiquetaPeriodo(periodo)} — importe o espere movimientos para proyectar.`} />
       ) : p ? (
         <ResultadoView p={p} />
       ) : null}
@@ -201,7 +201,7 @@ export function ProyeccionesPage() {
           ) : escenariosQ.isError ? (
             <ErrorState message={mensajeError(escenariosQ.error)} onRetry={() => escenariosQ.refetch()} />
           ) : (escenariosQ.data ?? []).length === 0 ? (
-            <EmptyState message="Aún no hay escenarios guardados. Configurá método y meta, y guardá el primero." />
+            <EmptyState message="Aún no hay escenarios guardados. Configure método y meta, y guarde el primero." />
           ) : (
             <TableContainer>
               <Table>
@@ -383,7 +383,7 @@ function ResultadoView({ p }: { p: ProyeccionResultado }) {
           tono="gold"
         />
         {/* La brecha NO se pinta en verde cuando la meta sale de un mes a medio clasificar: el
-            color es la lectura, y un «+₡225,7 M por encima de la meta» en verde dice «lo lograste»
+            color es la lectura, y un «+₡225,7 M por encima de la meta» en verde dice «lo logró»
             sobre una comparación que no existe. Pasó con julio 2026 al 31,9 % clasificado. */}
         <Kpi
           label="Brecha vs meta"
@@ -392,7 +392,7 @@ function ResultadoView({ p }: { p: ProyeccionResultado }) {
             meta === 0
               ? ""
               : metaFloja
-                ? "no comparable: mirá el aviso de la meta"
+                ? "no comparable: vea el aviso de la meta"
                 : brecha >= 0
                   ? "por encima de la meta"
                   : "falta para la meta"

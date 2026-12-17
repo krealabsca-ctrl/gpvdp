@@ -176,37 +176,78 @@ func TestPlanDeCargosRechazaDatosQueNoAlcanzan(t *testing.T) {
 
 func TestPeriodoDesdeConceptoDatosReales(t *testing.T) {
 	t.Parallel()
-	// Conceptos textuales EXACTOS del archivo de pagos del usuario.
+	// Conceptos textuales EXACTOS de los archivos de pagos del usuario. La fecha es la del
+	// pago: el año del período sale de ahí, porque el concepto no lo trae.
 	casos := []struct {
 		concepto string
-		anio     int
+		fecha    string
 		quiero   string
 		ok       bool
 	}{
-		{"M/JULIO - Ice Corporacion Brunca Zafiro5000.00", 2026, "2026-07", true},
-		{"2Q/SEPTIEMBRE - Adepsa SPFC Plan Gardenia2300.00", 2026, "2026-09-2Q", true},
-		{"2Q/MARZO - Adepsa SIPROFA Plan Plus2750.00", 2026, "2026-03-2Q", true},
-		{"1Q/JUNIO - Adepsa Zafiro2500.00", 2026, "2026-06-1Q", true},
-		{"M/AGOSTO - Asesama SIPROFA Plan Plus5000.00", 2026, "2026-08", true},
+		{"M/JULIO - Ice Corporacion Brunca Zafiro5000.00", "2026-07-15", "2026-07", true},
+		{"2Q/SEPTIEMBRE - Adepsa SPFC Plan Gardenia2300.00", "2026-09-10", "2026-09-2Q", true},
+		{"2Q/MARZO - Adepsa SIPROFA Plan Plus2750.00", "2026-03-20", "2026-03-2Q", true},
+		{"1Q/JUNIO - Adepsa Zafiro2500.00", "2026-06-05", "2026-06-1Q", true},
+		{"M/AGOSTO - Asesama SIPROFA Plan Plus5000.00", "2026-08-01", "2026-08", true},
 		// El caso del pago partido en dos períodos: se lee el PRIMERO; el segundo lo
 		// extrae el importador de cobros cortando por la coma (fase 2).
-		{"1Q/JULIO - Adepsa Zafiro2500.00, PAGO PARCIAL - 2Q/JULIO - …250.00", 2026, "2026-07-1Q", true},
+		{"1Q/JULIO - Adepsa Zafiro2500.00, PAGO PARCIAL - 2Q/JULIO - …250.00", "2026-07-20", "2026-07-1Q", true},
 		// Abreviatura de cuatro letras que aparece en «Mes cobro/Año»: sept.
-		{"M/SEPT - algo", 2026, "2026-09", true},
+		{"M/SEPT - algo", "2026-09-15", "2026-09", true},
+
+		// El formato que el origen empezó a usar: el período ya no va al principio. Con el
+		// lector por posición, estos cuatro devolvían false —el 100 % del archivo real—.
+		{"PAGO TOTAL - M/DICIEMBRE - MEMORIAL 24/7. Se realizo un adelanto de cuota5000.00", "2026-12-11", "2026-12", true},
+		{"PAGO TOTAL - M/NOVIEMBRE - MEMORIAL 24/75000.00", "2026-12-11", "2026-11", true},
+		{"PAGO TOTAL - M/OCTUBRE - MEMORIAL 24/74700.00", "2026-12-11", "2026-10", true},
+		{"PAGO TOTAL - 2Q/NOVIEMBRE - PLAN Premium A. Se realizo un adelanto de cuota7800.00", "2026-12-11", "2026-11-2Q", true},
+		// «24/7» del nombre del plan no es un período, aunque esté pegado a una barra.
+		{"PAGO TOTAL - MEMORIAL 24/75000.00", "2026-12-11", "", false},
+
 		// Basura: no adivina.
-		{"", 2026, "", false},
-		{"pago varios", 2026, "", false},
-		{"X/JULIO - algo", 2026, "", false},
-		{"M/MARTES - algo", 2026, "", false},
+		{"", "2026-07-15", "", false},
+		{"pago varios", "2026-07-15", "", false},
+		{"X/JULIO - algo", "2026-07-15", "", false},
+		{"M/MARTES - algo", "2026-07-15", "", false},
+		// Sin fecha de pago legible no hay año con qué armar el período.
+		{"M/JULIO - algo5000.00", "", "", false},
+		{"M/JULIO - algo5000.00", "2026-13-01", "", false},
 	}
 	for _, cs := range casos {
-		got, ok := PeriodoDesdeConcepto(cs.concepto, cs.anio)
+		got, ok := PeriodoDesdeConcepto(cs.concepto, cs.fecha)
 		if ok != cs.ok || got != cs.quiero {
-			t.Errorf("PeriodoDesdeConcepto(%q) = (%q,%v), se esperaba (%q,%v)", cs.concepto, got, ok, cs.quiero, cs.ok)
+			t.Errorf("PeriodoDesdeConcepto(%q, %q) = (%q,%v), se esperaba (%q,%v)", cs.concepto, cs.fecha, got, ok, cs.quiero, cs.ok)
 		}
 	}
 }
 
+// El año del período NO puede salir derecho del año de la fecha del pago: en enero se
+// saldan diciembres del año anterior, y en diciembre se adelantan eneros del siguiente.
+// Tomando el año tal cual, un pago de enero por «M/DICIEMBRE» caía doce meses adelante,
+// contra un cargo que no existe.
+func TestPeriodoEligeElAnioMasCercano(t *testing.T) {
+	t.Parallel()
+	casos := []struct {
+		concepto string
+		fecha    string
+		quiero   string
+	}{
+		{"PAGO TOTAL - M/DICIEMBRE - plan5000.00", "2027-01-05", "2026-12"}, // atrasado, cruza el año
+		{"PAGO TOTAL - M/NOVIEMBRE - plan5000.00", "2027-01-31", "2026-11"},
+		{"PAGO TOTAL - M/ENERO - plan5000.00", "2026-12-20", "2027-01"}, // adelantado, cruza el año
+		{"PAGO TOTAL - M/DICIEMBRE - plan5000.00", "2026-12-11", "2026-12"},
+		{"PAGO TOTAL - M/OCTUBRE - plan5000.00", "2026-12-11", "2026-10"},
+		// Empate exacto a seis meses: gana el pasado, porque en cobranza lo normal es
+		// pagar atrasado, no adelantar medio año.
+		{"PAGO TOTAL - M/ENERO - plan5000.00", "2026-07-15", "2026-01"},
+	}
+	for _, cs := range casos {
+		got, ok := PeriodoDesdeConcepto(cs.concepto, cs.fecha)
+		if !ok || got != cs.quiero {
+			t.Errorf("pago del %s por %q = (%q,%v), se esperaba %q", cs.fecha, cs.concepto, got, ok, cs.quiero)
+		}
+	}
+}
 func TestDiasMoraAdmiteAdelantados(t *testing.T) {
 	t.Parallel()
 	hoy := f("2026-08-04")

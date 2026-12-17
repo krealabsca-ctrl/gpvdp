@@ -29,19 +29,45 @@ var (
 //
 // La meta de ingreso es una DECISIÓN de gestión, no un dato: cuando el cumplimiento cambie de un
 // mes a otro, la primera pregunta es si cambió lo que entró o lo que se esperaba.
-func (s *Service) auditarMeta(ctx context.Context, empresaID, usuarioID, accion, periodo, clasifID, monto string) {
+// LA ENTIDAD ES LA PARTIDA, NO EL PERÍODO. Antes el id del evento era «2026-01» (o
+// «2026-01|<uuid>»), y como `auditoria_evento.entidad_id` es de tipo uuid, el INSERT fallaba
+// entero: Registrar es best-effort, así que NINGÚN evento de meta de ingreso llegó a guardarse
+// nunca (medido el 15-dic-2026: cero filas de `presupuesto_ingreso` en la base). El período no se
+// pierde —va en el valor, donde la pantalla lo lee igual—; lo que se recupera es el evento.
+func (s *Service) auditarMeta(ctx context.Context, empresaID, usuarioID, accion, periodo, clasifID, montoAnterior, monto string) {
 	if s.audit == nil {
 		return
 	}
-	entidadID := periodo
+	var entidadID *string
 	if clasifID != "" {
-		entidadID = periodo + "|" + clasifID
+		entidadID = &clasifID
 	}
+	// El valor anterior se escribe aunque no hubiera meta: con el monto vacío. Así un
+	// `valor_anterior` ausente significa solo que el evento es viejo (ver `anteriorDeUnMes`).
 	s.audit.Registrar(ctx, shared.Evento{
-		EmpresaID: &empresaID, Entidad: "presupuesto_ingreso", EntidadID: &entidadID,
+		EmpresaID: &empresaID, Entidad: "presupuesto_ingreso", EntidadID: entidadID,
 		Accion: accion, UsuarioID: &usuarioID,
-		ValorNuevo: map[string]any{"periodo": periodo, "clasificacion_id": clasifID, "monto": monto},
+		ValorAnterior: map[string]any{"periodo": periodo, "clasificacion_id": clasifID, "monto": montoAnterior},
+		ValorNuevo:    map[string]any{"periodo": periodo, "clasificacion_id": clasifID, "monto": monto},
 	})
+}
+
+// metaActual devuelve el monto que hay cargado hoy en ese mes y esa partida, o "" si no hay.
+//
+// Se consulta ANTES de escribir, para que el evento pueda decir de cuánto a cuánto cambió la meta.
+// Sin esto, borrar una meta no deja constancia de cuánto era: la fila desaparece y el evento solo
+// dice que alguien borró algo.
+func (s *Service) metaActual(ctx context.Context, empresaID, clasifID, periodo string) string {
+	metas, err := s.repo.MetasDeIngreso(ctx, empresaID, periodo, periodo)
+	if err != nil {
+		return ""
+	}
+	for _, m := range metas {
+		if m.ClasificacionID == clasifID {
+			return m.Monto
+		}
+	}
+	return ""
 }
 
 // MetasDeIngreso lista lo cargado en el rango.
@@ -70,10 +96,11 @@ func (s *Service) GuardarMetaIngreso(ctx context.Context, empresaID, clasifID, p
 			return ErrLineaNoEsDeIngreso
 		}
 	}
+	anterior := s.metaActual(ctx, empresaID, clasifID, periodo)
 	if err := s.repo.GuardarMetaIngreso(ctx, empresaID, clasifID, periodo, m.StringFixed(2), nota, usuarioID); err != nil {
 		return err
 	}
-	s.auditarMeta(ctx, empresaID, usuarioID, "GUARDAR_META_INGRESO", periodo, clasifID, m.StringFixed(2))
+	s.auditarMeta(ctx, empresaID, usuarioID, "GUARDAR_META_INGRESO", periodo, clasifID, anterior, m.StringFixed(2))
 	return nil
 }
 
@@ -82,10 +109,11 @@ func (s *Service) BorrarMetaIngreso(ctx context.Context, empresaID, clasifID, pe
 	if !esPeriodoValido(periodo) {
 		return ErrPeriodoMetaInvalido
 	}
+	anterior := s.metaActual(ctx, empresaID, clasifID, periodo)
 	if err := s.repo.BorrarMetaIngreso(ctx, empresaID, clasifID, periodo); err != nil {
 		return err
 	}
-	s.auditarMeta(ctx, empresaID, usuarioID, "BORRAR_META_INGRESO", periodo, clasifID, "")
+	s.auditarMeta(ctx, empresaID, usuarioID, "BORRAR_META_INGRESO", periodo, clasifID, anterior, "")
 	return nil
 }
 
@@ -311,21 +339,52 @@ func unAnioAtras(periodo string) string {
 // ErrAnioInvalido: el outlook es de un año calendario.
 var ErrAnioInvalido = errors.New("bancos: el año tiene que estar entre 2000 y 2100")
 
+// ErrAmbitoDesconocido: el área o la gerencia pedida no existe en esta empresa. Se rechaza en vez
+// de caer al total: un recorte que falla y devuelve la empresa entera le muestra a un jefe de área
+// el gasto de todas las demás, creyendo que mira el suyo.
+var ErrAmbitoDesconocido = errors.New("bancos: el área o la gerencia no existe en esta empresa")
+
 // Outlook arma el cierre proyectado del año.
 //
 // Es la TERCERA COLUMNA que faltaba: con Presupuesto y Real solo se sabe dónde se está; con esta,
 // dónde se va a terminar.
-func (s *Service) Outlook(ctx context.Context, empresaID string, anio int) (OutlookAnual, error) {
+func (s *Service) Outlook(ctx context.Context, empresaID string, anio int, amb AmbitoOutlook) (OutlookAnual, error) {
 	if anio < 2000 || anio > 2100 {
 		return OutlookAnual{}, ErrAnioInvalido
 	}
-	reales, err := s.repo.RealPorMesDelAnio(ctx, empresaID, anio)
+	reales, err := s.repo.RealPorMesDelAnio(ctx, empresaID, anio, amb)
 	if err != nil {
 		return OutlookAnual{}, err
 	}
-	metas, err := s.repo.MetasPorMesDelAnio(ctx, empresaID, anio)
+	metas, err := s.repo.MetasPorMesDelAnio(ctx, empresaID, anio, amb)
 	if err != nil {
 		return OutlookAnual{}, err
+	}
+
+	// EL RECORTE NECESITA UNA SEGUNDA PASADA SIN RECORTE, y no es un descuido.
+	//
+	// Para saber si un mes del área está vacío porque el área no gastó o porque nadie cargó el
+	// estado de cuenta, hay que mirar a la empresa entera: es el único lugar donde esa diferencia
+	// existe. Sin esto, los meses en que el área no gastó saldrían del promedio y el ritmo del
+	// área se proyectaría inflado.
+	var rec *RecorteOutlook
+	if amb.Hay() {
+		nombre, err := s.repo.NombreDelAmbito(ctx, empresaID, amb)
+		if err != nil {
+			return OutlookAnual{}, err
+		}
+		if nombre == "" {
+			return OutlookAnual{}, ErrAmbitoDesconocido
+		}
+		todos, err := s.repo.RealPorMesDelAnio(ctx, empresaID, anio, AmbitoOutlook{})
+		if err != nil {
+			return OutlookAnual{}, err
+		}
+		cargado := make(map[string]bool, len(todos))
+		for p, v := range todos {
+			cargado[p] = !v[0].IsZero() || !v[1].IsZero()
+		}
+		rec = &RecorteOutlook{Nombre: nombre, MesCargado: cargado}
 	}
 	// La salud de clasificación de los doce meses, con la MISMA consulta que usan el análisis de
 	// partidas y la meta de las proyecciones. Un mes cargado pero a medio clasificar entra al
@@ -342,5 +401,5 @@ func (s *Service) Outlook(ctx context.Context, empresaID string, anio int) (Outl
 	// time.Now() directo y no un reloj inyectado: TODO el criterio del outlook vive en
 	// ConstruirOutlook, que es pura y se prueba con la fecha fijada. Acá no queda nada que un
 	// reloj falso pudiera ejercitar.
-	return ConstruirOutlook(time.Now().UTC(), anio, reales, metas, porPeriodo), nil
+	return ConstruirOutlook(time.Now().UTC(), anio, reales, metas, porPeriodo, rec), nil
 }

@@ -99,7 +99,7 @@ export function DashboardPage() {
       {confirmarCierre && (
         <ConfirmDialog
           titulo={`Cerrar ${etiquetaPeriodo(periodo)}`}
-          descripcion="Vas a cerrar el período contable. Es una acción de alto impacto."
+          descripcion="Va a cerrar el período contable. Es una acción de alto impacto."
           impacto={[
             "Exige que el 100% de los movimientos estén clasificados (si quedan «No identificado», el cierre se rechaza).",
             "Reabrir un período cerrado requiere un rol autorizado y queda en la auditoría.",

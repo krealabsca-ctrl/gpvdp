@@ -50,6 +50,16 @@ type FilaAsociacion struct {
 	Depositos  int    `json:"depositos"`
 	// Estado derivado: SIN_CARGOS · NO_ENVIO · SIN_DEPOSITO · CONCILIADA · CON_DIFERENCIA.
 	Estado string `json:"estado"`
+	// PlazoCreditoDias: los días de crédito de esta asociación. Viaja acá porque es el único
+	// lugar donde se ven todas juntas, y porque explica por qué su cartera no está vencida
+	// aunque la cuota sea de un mes atrás.
+	PlazoCreditoDias int `json:"plazo_credito_dias"`
+	// GestorID/Gestor: quién tiene encargada esta asociación. Las ventas nuevas que entren por
+	// ella y no traigan gestor en el archivo nacen a su nombre.
+	// SinDuenio: contratos de esta asociación sin gestor. Son los que el encargado adoptaría.
+	SinDuenio int    `json:"sin_duenio"`
+	GestorID  string `json:"gestor_id"`
+	Gestor    string `json:"gestor"`
 }
 
 // PanoramaAsociaciones es el estado del canal completo en un período.
@@ -72,6 +82,13 @@ type PanoramaAsociaciones struct {
 	SinDeposito   int              `json:"sin_deposito"`
 	ConDiferencia int              `json:"con_diferencia"`
 	Filas         []FilaAsociacion `json:"filas"`
+	// CargosGenerados: cuántos cargos existen YA en la empresa. La pantalla lo usa para decir si
+	// todavía se está a tiempo de corregir los plazos de crédito hacia atrás.
+	//
+	// El plazo de una asociación se aplica AL GENERAR el cargo, no al consultarlo: mientras no
+	// haya cargos, cambiar un plazo corrige toda la cartera; después solo alcanza a lo nuevo. Esa
+	// ventana no se ve por ningún lado, y quien edita el plazo es justo quien necesita saberlo.
+	CargosGenerados int `json:"cargos_generados"`
 }
 
 // PanoramaAsociaciones cruza, para el período pedido, los cargos que vencen (lo que la
@@ -87,12 +104,16 @@ func (r *pgRepository) PanoramaAsociaciones(ctx context.Context, empresaID, peri
 	// cuya fecha BANCARIA cae en él (la que dice cuándo entró la plata de verdad).
 	const q = `
 		WITH asoc AS (
-			SELECT a.id, a.nombre, COALESCE(a.patrono, '') AS patrono
-			FROM cxc_asociacion a
+			SELECT a.id, a.nombre, COALESCE(a.patrono, '') AS patrono, a.plazo_credito_dias,
+			       COALESCE(a.gestor_id::text, '') AS gestor_id, COALESCE(g.nombre, '') AS gestor
+			FROM cxc_asociacion a LEFT JOIN cxc_gestor g ON g.id = a.gestor_id
 			WHERE a.empresa_id = $1::uuid AND a.activa = true
 		),
 		contratos AS (
-			SELECT c.asociacion_id, count(*)::int AS contratos
+			-- sin_duenio: los que un encargado ADOPTARÍA. La pantalla lo muestra en la fila para que
+			-- se vea cuántos contratos se mueven ANTES de nombrar a nadie, no solo después.
+			SELECT c.asociacion_id, count(*)::int AS contratos,
+			       count(*) FILTER (WHERE c.gestor_id IS NULL)::int AS sin_duenio
 			FROM contrato_cxc c
 			WHERE c.empresa_id = $1::uuid AND c.asociacion_id IS NOT NULL
 			  AND c.estado = 'ACTIVO' AND c.revision_pendiente = false
@@ -137,10 +158,11 @@ func (r *pgRepository) PanoramaAsociaciones(ctx context.Context, empresaID, peri
 			GROUP BY p.asociacion_id, p.id, p.referencia
 		)
 		SELECT a.id::text, a.nombre, a.patrono,
-		       COALESCE(ct.contratos, 0), COALESCE(cg.cargos, 0), COALESCE(cg.esperado, 0),
+		       COALESCE(ct.contratos, 0), COALESCE(ct.sin_duenio, 0), COALESCE(cg.cargos, 0), COALESCE(cg.esperado, 0),
 		       COALESCE(cb.cobros, 0), COALESCE(cb.cobrado, 0), COALESCE(cb.fechas, '{}'),
 		       COALESCE(pl.id::text, ''), COALESCE(pl.referencia, ''),
-		       COALESCE(pl.depositado, 0), COALESCE(pl.depositos, 0)
+		       COALESCE(pl.depositado, 0), COALESCE(pl.depositos, 0), a.plazo_credito_dias,
+		       a.gestor_id, a.gestor
 		FROM asoc a
 		LEFT JOIN contratos ct ON ct.asociacion_id = a.id
 		LEFT JOIN cargos cg ON cg.asociacion_id = a.id
@@ -155,6 +177,11 @@ func (r *pgRepository) PanoramaAsociaciones(ctx context.Context, empresaID, peri
 	defer rows.Close()
 
 	out := PanoramaAsociaciones{Periodo: periodo, Filas: []FilaAsociacion{}}
+	if err := r.pool.QueryRow(ctx,
+		`SELECT count(*)::int FROM cargo_cxc WHERE empresa_id = $1::uuid`, empresaID).
+		Scan(&out.CargosGenerados); err != nil {
+		return PanoramaAsociaciones{}, fmt.Errorf("cxc: contar cargos: %w", err)
+	}
 	totalEsperado, totalCobrado, enRiesgo := decimal.Zero, decimal.Zero, decimal.Zero
 	totalDepositado := decimal.Zero
 	for rows.Next() {
@@ -165,8 +192,9 @@ func (r *pgRepository) PanoramaAsociaciones(ctx context.Context, empresaID, peri
 			fechas            []time.Time
 		)
 		if err := rows.Scan(&f.AsociacionID, &f.Asociacion, &f.Patrono,
-			&f.Contratos, &f.Cargos, &esperado, &f.Cobros, &cobrado, &fechas,
-			&f.PlanillaID, &f.Referencia, &depositado, &f.Depositos); err != nil {
+			&f.Contratos, &f.SinDuenio, &f.Cargos, &esperado, &f.Cobros, &cobrado, &fechas,
+			&f.PlanillaID, &f.Referencia, &depositado, &f.Depositos, &f.PlazoCreditoDias,
+			&f.GestorID, &f.Gestor); err != nil {
 			return PanoramaAsociaciones{}, fmt.Errorf("cxc: scan asociación: %w", err)
 		}
 		f.Esperado, f.Cobrado = esperado.String(), cobrado.String()

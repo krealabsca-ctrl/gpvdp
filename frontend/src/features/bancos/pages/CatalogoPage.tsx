@@ -183,7 +183,7 @@ function BancosSection() {
         <div>
           <h3 className="text-sm font-semibold text-content">Bancos</h3>
           <p className="text-xs text-content-muted">
-            Registrá los bancos de la empresa. Las cuentas se crean bajo un banco.
+            Registre los bancos de la empresa. Las cuentas se crean bajo un banco.
           </p>
         </div>
         <form onSubmit={onCrear} className="flex flex-wrap items-end gap-3">
@@ -352,11 +352,11 @@ function CuentasSection() {
   function onCrear(e: FormEvent) {
     e.preventDefault();
     if (!bancoId) {
-      toast.error("Elegí un banco.");
+      toast.error("Elija un banco.");
       return;
     }
     if (!alias.trim()) {
-      toast.error("Ingresá un alias para la cuenta.");
+      toast.error("Ingrese un alias para la cuenta.");
       return;
     }
     crear.mutate(
@@ -421,14 +421,14 @@ function CuentasSection() {
           <h3 className="text-sm font-semibold text-content">Cuentas</h3>
           <p className="text-xs text-content-muted">
             El importador reconoce el formato del banco automáticamente; el IBAN se valida contra el
-            archivo al importar. Marcá «Reserva» en las cuentas de fondos apartados: lo que se pague
+            archivo al importar. Marque «Reserva» en las cuentas de fondos apartados: lo que se pague
             desde ellas sale del banco igual, pero no entra en el flujo normal del cronograma de pago.
           </p>
         </div>
         <form onSubmit={onCrear} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Select
             label="Banco"
-            placeholder={bancosQ.isPending ? "Cargando…" : "Seleccioná…"}
+            placeholder={bancosQ.isPending ? "Cargando…" : "Seleccione…"}
             value={bancoId}
             onChange={(e) => setBancoId(e.target.value)}
             options={bancoOptions}
@@ -464,7 +464,7 @@ function CuentasSection() {
           </div>
         </form>
         {bancoOptions.length === 0 && !bancosQ.isPending && (
-          <p className="text-sm text-content-muted">Primero creá un banco arriba.</p>
+          <p className="text-sm text-content-muted">Primero cree un banco arriba.</p>
         )}
 
         {q.isPending ? (
@@ -967,7 +967,7 @@ function ConceptosTab() {
       <p className="text-xs text-content-muted">
         <strong>Visible en CxP</strong>: contabilidad solo ve en su clasificador de gastos los conceptos
         encendidos — el resto del catálogo bancario (ingresos, traslados, overnight…) queda privado.
-        <strong> Eliminar</strong> solo aplica a conceptos sin uso; si está en uso, usá <strong>Fusionar</strong>:
+        <strong> Eliminar</strong> solo aplica a conceptos sin uso; si está en uso, use <strong>Fusionar</strong>:
         le pasa los movimientos a otro concepto y deja el catálogo limpio.
       </p>
     </div>
@@ -1025,7 +1025,7 @@ function PanelFusion({
             <div className="min-w-[260px] flex-1">
               <Select
                 label="Destino"
-                placeholder="Elegí a dónde van…"
+                placeholder="Elija a dónde van…"
                 value={destino}
                 onChange={(e) => setDestino(e.target.value)}
                 options={opciones}
@@ -1126,7 +1126,7 @@ function ClasificacionesTab() {
             <div className="min-w-[200px] flex-1">
               <Select
                 label="Concepto"
-                placeholder="Seleccioná…"
+                placeholder="Seleccione…"
                 value={conceptoId}
                 onChange={(e) => setConceptoId(e.target.value)}
                 options={conceptos.map((c) => ({ value: c.id, label: c.nombre }))}
@@ -1146,7 +1146,7 @@ function ClasificacionesTab() {
           </form>
           {conceptos.length === 0 && (
             <p className="mt-2 text-sm text-content-muted">
-              Primero creá un concepto en la pestaña anterior.
+              Primero cree un concepto en la pestaña anterior.
             </p>
           )}
           {crear.isError && <p className="mt-2 text-sm text-negativo">{mensajeError(crear.error)}</p>}
@@ -1361,7 +1361,7 @@ function ClasificacionesTab() {
               label: x.concepto_id === fusionando.concepto_id ? x.nombre : `${x.nombre} — ${x.concepto}`,
             }))}
           pendiente={fusionarClasif.isPending}
-          avisoExtra="Si elegís una clasificación de OTRO concepto, los movimientos cambian de concepto y con eso cambia el cuadre. Se confirma con esta misma acción."
+          avisoExtra="Si elige una clasificación de OTRO concepto, los movimientos cambian de concepto y con eso cambia el cuadre. Se confirma con esta misma acción."
           onCancelar={() => setFusionando(null)}
           onFusionar={(destinoId) =>
             fusionarClasif.mutate(
@@ -1382,7 +1382,7 @@ function ClasificacionesTab() {
 
       <p className="text-xs text-content-muted">
         ¿La clasificación quedó bajo el concepto equivocado (p. ej. un ingreso guardado como gasto)? Si
-        todavía no tiene movimientos, usá «Editar» y cambiá el concepto. Si ya tiene movimientos, usá
+        todavía no tiene movimientos, use «Editar» y cambie el concepto. Si ya tiene movimientos, use
         <strong> «Fusionar…»</strong>: le pasa todo a la clasificación correcta —incluso de otro concepto—
         y borra esta. No hace falta reclasificar a mano.
       </p>

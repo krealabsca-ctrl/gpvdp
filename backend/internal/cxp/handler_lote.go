@@ -99,7 +99,7 @@ func (h *Handler) MacroLote(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{
 			"code": "MACRO_MIXTA",
 			"message": "Este lote tiene facturas en más de una moneda y cada una va en su propio " +
-				"archivo. Pedí la macro indicando la moneda.",
+				"archivo. Pida la macro indicando la moneda.",
 			"monedas": detalle,
 		})
 		return
@@ -122,7 +122,7 @@ func (h *Handler) MacroLote(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{
 			"code": "MACRO_VACIA",
 			"message": "Este lote no tiene ninguna línea para pagar: o quedó sin facturas, " +
-				"o las que tiene están bloqueadas para pago. Revisalo antes de subir nada al banco.",
+				"o las que tiene están bloqueadas para pago. Revíselo antes de subir nada al banco.",
 		})
 		return
 	}

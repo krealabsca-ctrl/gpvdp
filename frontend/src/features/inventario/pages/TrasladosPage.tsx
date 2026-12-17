@@ -78,7 +78,7 @@ export function TrasladosPage() {
 
   function enviar() {
     if (!origen || !destino) {
-      toast.error("Elegí de qué sede sale y a cuál va.");
+      toast.error("Elija de qué sede sale y a cuál va.");
       return;
     }
     if (origen === destino) {
@@ -93,7 +93,7 @@ export function TrasladosPage() {
           : { articulo_id: l.articuloID, cantidad: Number(l.cantidad) || 0 },
       );
     if (items.length === 0) {
-      toast.error("Agregá al menos un artículo.");
+      toast.error("Agregue al menos un artículo.");
       return;
     }
     crear.mutate(
@@ -383,7 +383,7 @@ function LineaTraslado({
             options={[
               {
                 value: "",
-                label: sedeOrigen === "" ? "elegí el origen primero" : "— elegir unidad —",
+                label: sedeOrigen === "" ? "elija el origen primero" : "— elegir unidad —",
               },
               ...disponibles.map((u) => ({ value: u.numero, label: u.numero })),
             ]}

@@ -131,7 +131,7 @@ function ParametrosForm({ anio, inicial, puedeEditar }: { anio: number; inicial:
     const creditoHijoApi = montoParaApi(creditoHijo);
     const creditoConyugeApi = montoParaApi(creditoConyuge);
     if (!creditoHijoApi || !creditoConyugeApi) {
-      toast.error("Indicá los créditos fiscales por hijo y cónyuge (₡/mes).");
+      toast.error("Indique los créditos fiscales por hijo y cónyuge (₡/mes).");
       return;
     }
     guardar.mutate(
@@ -163,7 +163,7 @@ function ParametrosForm({ anio, inicial, puedeEditar }: { anio: number; inicial:
       {inicial.origen === "DEFAULT" && (
         <div className="rounded-lg border border-pendiente/30 bg-pendiente/10 px-3 py-2 text-sm text-content">
           📋 Estos son los <b>parámetros legales de referencia CR 2026</b> (verificados en la maqueta). Aún no se
-          han guardado para esta empresa: revisalos con el Director Financiero y guardá para fijarlos al año {anio}.
+          han guardado para esta empresa: revíselos con el Director Financiero y guarde para fijarlos al año {anio}.
         </div>
       )}
 
@@ -456,7 +456,7 @@ function ConceptoDialog({ onCerrar }: { onCerrar: () => void }) {
 
   function onGuardar(e: FormEvent) {
     e.preventDefault();
-    if (!nombre.trim()) return toast.error("Indicá el nombre del concepto.");
+    if (!nombre.trim()) return toast.error("Indique el nombre del concepto.");
     if (exigeBase && !baseLegal.trim())
       return toast.error("Un ingreso no afecto a CCSS exige citar su base legal.");
     const input: ConceptoInput = {

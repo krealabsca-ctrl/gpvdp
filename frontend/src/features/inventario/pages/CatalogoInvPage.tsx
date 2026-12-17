@@ -70,7 +70,7 @@ export function CatalogoInvPage() {
 
   function agregarCategoria() {
     if (nombreCat.trim() === "") {
-      toast.error("Escribí el nombre de la categoría.");
+      toast.error("Escriba el nombre de la categoría.");
       return;
     }
     crearCat.mutate(
@@ -150,7 +150,7 @@ export function CatalogoInvPage() {
 
           {categorias.isLoading && <LoadingState label="Cargando categorías…" />}
           {cats.length === 0 && categorias.data && (
-            <EmptyState message="Todavía no hay categorías. Empezá creando «Cofres» y «Urnas»." />
+            <EmptyState message="Todavía no hay categorías. Empiece creando «Cofres» y «Urnas»." />
           )}
           {cats.length > 0 && (
             <TableContainer>

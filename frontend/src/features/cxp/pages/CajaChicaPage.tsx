@@ -93,15 +93,15 @@ export function CajaChicaPage() {
         <EmptyState
           message={
             puedeAdministrar
-              ? "No hay fondos todavía. Usá «Nuevo fondo» para constituir la primera caja (monto fijo, custodio, umbral y límite por vale)."
-              : "No tenés fondos de caja chica asignados."
+              ? "No hay fondos todavía. Use «Nuevo fondo» para constituir la primera caja (monto fijo, custodio, umbral y límite por vale)."
+              : "No tiene fondos de caja chica asignados."
           }
         />
       ) : (
         <>
           {bajoUmbral > 0 && (
             <div className="flex items-center gap-2 rounded-lg border border-pendiente/30 bg-pendiente/10 px-3 py-2 text-sm text-content">
-              ⏳ <b>{bajoUmbral} fondo{bajoUmbral === 1 ? "" : "s"} bajo el umbral</b> — generá la reposición para restaurarlo{bajoUmbral === 1 ? "" : "s"}.
+              ⏳ <b>{bajoUmbral} fondo{bajoUmbral === 1 ? "" : "s"} bajo el umbral</b> — genere la reposición para restaurarlo{bajoUmbral === 1 ? "" : "s"}.
             </div>
           )}
           <TableContainer>
@@ -238,13 +238,13 @@ function ValesCard({ fondo, puedeVale }: { fondo: FondoCajaChica; puedeVale: boo
   function onRegistrar(e: FormEvent) {
     e.preventDefault();
     const m = montoParaApi(monto);
-    if (!detalle.trim()) return toast.error("Indicá el detalle del gasto.");
-    if (!gasto) return toast.error("Clasificá el gasto del vale.");
-    if (!m || Number(m) <= 0) return toast.error("Indicá el monto del vale.");
+    if (!detalle.trim()) return toast.error("Indique el detalle del gasto.");
+    if (!gasto) return toast.error("Clasifique el gasto del vale.");
+    if (!m || Number(m) <= 0) return toast.error("Indique el monto del vale.");
     if (limite > 0 && Number(m) > limite)
       return toast.error(`El vale supera el límite del fondo (${formatMoneda(fondo.limite_vale, "CRC")}) — esa compra va por CxP normal con factura.`);
     if (Number(m) > toNumber(fondo.disponible))
-      return toast.error(`El fondo no alcanza (disponible ${formatMoneda(fondo.disponible, "CRC")}) — generá la reposición.`);
+      return toast.error(`El fondo no alcanza (disponible ${formatMoneda(fondo.disponible, "CRC")}) — genere la reposición.`);
     crear.mutate(
       {
         fondoId: fondo.id,
@@ -422,8 +422,8 @@ function FondoDialog({
   function onGuardar(e: FormEvent) {
     e.preventDefault();
     const m = montoParaApi(monto);
-    if (!nombre.trim()) return toast.error("Indicá el nombre del fondo.");
-    if (!m || Number(m) <= 0) return toast.error("Indicá el monto fijo del fondo.");
+    if (!nombre.trim()) return toast.error("Indique el nombre del fondo.");
+    if (!m || Number(m) <= 0) return toast.error("Indique el monto fijo del fondo.");
     const input: FondoInput = {
       nombre: nombre.trim(),
       custodio_id: custodio || undefined,
@@ -455,21 +455,21 @@ function FondoDialog({
           <Input label="Nombre / sede *" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Caja chica Sede Central" />
           <Select
             label="Custodio (usuario responsable)"
-            placeholder={usuariosQ.isPending ? "Cargando…" : "Seleccioná…"}
+            placeholder={usuariosQ.isPending ? "Cargando…" : "Seleccione…"}
             value={custodio}
             onChange={(e) => setCustodio(e.target.value)}
             options={(usuariosQ.data ?? []).map((u) => ({ value: u.id, label: u.nombre || u.email }))}
           />
           <Select
             label="Departamento (valida sus reposiciones)"
-            placeholder="Seleccioná…"
+            placeholder="Seleccione…"
             value={departamento}
             onChange={(e) => setDepartamento(e.target.value)}
             options={(departamentosQ.data ?? []).map((d) => ({ value: d.id, label: d.nombre }))}
           />
           <Select
             label="Proveedor interno (a quién se le paga la reposición)"
-            placeholder={proveedoresQ.isPending ? "Cargando…" : "Seleccioná…"}
+            placeholder={proveedoresQ.isPending ? "Cargando…" : "Seleccione…"}
             value={proveedor}
             onChange={(e) => setProveedor(e.target.value)}
             options={(proveedoresQ.data ?? []).filter((p) => p.activo).map((p) => ({ value: p.id, label: p.nombre }))}

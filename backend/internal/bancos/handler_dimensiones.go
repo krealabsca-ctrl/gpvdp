@@ -340,6 +340,31 @@ func (h *Handler) ControlPresupuestario(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// ExportarControl GET /v1/bancos/control/export?desde=&hasta=&agrupar_por=&busca=&estado=
+//
+// Devuelve el .xlsx del control. Lleva `busca` y `estado` —los dos filtros que la pantalla aplica
+// en el cliente— para que el archivo traiga exactamente las filas que se están mirando.
+func (h *Handler) ExportarControl(c *gin.Context) {
+	claims, ok := claimsDe(c)
+	if !ok {
+		return
+	}
+	desde, hasta, ok := rangoDeMeses(c)
+	if !ok {
+		return
+	}
+	agruparPor := c.DefaultQuery("agrupar_por", AgruparPorDepartamento)
+	buf, nombre, err := h.svc.ExportarControl(c.Request.Context(), claims.EmpresaID, desde, hasta,
+		agruparPor, c.Query("busca"), c.Query("estado"), claims.UsuarioID())
+	if err != nil {
+		h.responderError(c, err, "exportar-control")
+		return
+	}
+	c.Header("Access-Control-Expose-Headers", "Content-Disposition")
+	c.Header("Content-Disposition", `attachment; filename="`+nombre+`"`)
+	c.Data(http.StatusOK, xlsxContentType, buf)
+}
+
 // PartidasDeDimension GET /v1/bancos/control/partidas?agrupar_por=&id=&desde=&hasta= (bancos.ver)
 //
 // `id` vacío pide el gasto SIN dimensión asignada, que es donde empieza el trabajo de atribuirlo.
@@ -381,6 +406,26 @@ func (h *Handler) Presupuesto(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, lineas)
+}
+
+// AuditoriaDePresupuesto GET /v1/bancos/presupuesto/auditoria?departamento_id=&limite= (bancos.ver_control)
+//
+// Mismo permiso que ver el presupuesto, a propósito: quien puede ver el monto de un área puede ver
+// quién lo puso. Esconder el autor detrás de un permiso aparte convertiría la auditoría en algo que
+// solo mira Administración, cuando la pregunta —«¿quién me cambió el presupuesto?»— la hace la
+// gerencia a la que le cambiaron el número.
+func (h *Handler) AuditoriaDePresupuesto(c *gin.Context) {
+	claims, ok := claimsDe(c)
+	if !ok {
+		return
+	}
+	movs, err := h.svc.AuditoriaDePresupuesto(c.Request.Context(), claims.EmpresaID,
+		c.Query("departamento_id"), atoiDefault(c.Query("limite"), LimiteAuditoriaPresupuesto))
+	if err != nil {
+		h.responderError(c, err, "auditoria-presupuesto")
+		return
+	}
+	c.JSON(http.StatusOK, movs)
 }
 
 type presupuestoRequest struct {

@@ -1290,6 +1290,38 @@ export interface ControlPresupuestario {
 }
 
 /** Un monto autorizado en un mes: del departamento completo o de una de sus partidas. */
+/**
+ * Un acto sobre el presupuesto, ya interpretado por el servidor.
+ *
+ * El jsonb crudo de `auditoria_evento` tiene varias formas —un mes trae `periodo` y una
+ * declaración anual trae `desde`/`hasta`— y el servidor las resuelve antes de mandarlas: si la
+ * pantalla también supiera leerlas, la misma regla viviría en dos lenguajes y una de las dos se
+ * quedaría atrás.
+ */
+export interface MovimientoPresupuesto {
+  /** Fecha y hora de Costa Rica, "YYYY-MM-DD HH:MM". */
+  ts: string;
+  usuario: string;
+  accion: string;
+  /** Sobre qué se actuó, en palabras: «Presupuesto del área», «Meta de ingreso». */
+  que: string;
+  /** Qué clase de acto fue: «Cargado», «Reemplazado», «Borrado», «Guardado». */
+  movimiento: string;
+  area: string;
+  partida: string;
+  /** "2026-03" o "2026-01 a 2026-12". */
+  periodo: string;
+  monto_anterior: string;
+  monto_nuevo: string;
+  detalle: string;
+  nota: string;
+  /**
+   * Los eventos de antes del 15-dic-2026 no guardaban el valor anterior. Sin esta marca, el vacío
+   * se leería como «no había presupuesto» y cada cambio viejo parecería un alta.
+   */
+  anterior_sin_registrar: boolean;
+}
+
 export interface PresupuestoLinea {
   departamento_id: string;
   departamento: string;
@@ -2436,6 +2468,33 @@ export const bancosApi = {
     });
   },
 
+  /**
+   * El control presupuestario en .xlsx.
+   *
+   * `busca` y `estado` son los dos filtros que la tabla aplica en el cliente, y viajan al
+   * servidor para que el archivo traiga exactamente las filas que se están mirando: un .xlsx que
+   * no coincide con la pantalla de la que salió se descubre en la reunión, no antes.
+   */
+  exportarControlXLSX(
+    desde: string,
+    hasta: string,
+    agruparPor: string,
+    busca: string,
+    estado: string,
+  ): Promise<DescargaArchivo> {
+    return apiFetch<DescargaArchivo>("/bancos/control/export", {
+      method: "GET",
+      query: {
+        desde,
+        hasta,
+        agrupar_por: agruparPor,
+        busca: busca.trim() || undefined,
+        estado: estado || undefined,
+      },
+      blobConNombre: true,
+    });
+  },
+
   // --- Cuadre / dashboard ---
   cuadre(periodo: string): Promise<CuadreConcepto[]> {
     return apiFetch<CuadreConcepto[]>("/bancos/cuadre", { method: "GET", query: { periodo } });
@@ -2668,8 +2727,14 @@ export const bancosApi = {
    * `<img>` no manda encabezados, así que devolvería 401. Se baja con el cliente autenticado y la
    * pantalla lo muestra con `URL.createObjectURL`.
    */
-  logoMarca(): Promise<Blob> {
-    return apiFetch<Blob>("/bancos/marca/logo", { method: "GET", blob: true });
+  logoMarca(version: string): Promise<Blob> {
+    // La marca de tiempo de la última edición va en la URL, y no es decorativa: la respuesta trae
+    // `Cache-Control: private, max-age=300`, así que con una URL fija el navegador sigue sirviendo
+    // el logotipo ANTERIOR durante cinco minutos, incluso recargando la página. Quien acababa de
+    // cargar su logo veía el viejo y volvía a cargarlo creyendo que no había servido. El campo
+    // `actualizada_en` existía para esto desde la mig 0126, pero nunca se había llegado a usar.
+    const v = version ? `?v=${encodeURIComponent(version)}` : "";
+    return apiFetch<Blob>(`/bancos/marca/logo${v}`, { method: "GET", blob: true });
   },
   /** Guarda el color de marca. Vacío lo quita y la empresa vuelve al verde del grupo. */
   guardarColorMarca(color: string): Promise<MarcaDeEmpresa> {
@@ -2829,6 +2894,13 @@ export const bancosApi = {
     return apiFetch<PresupuestoLinea[]>("/bancos/presupuesto", {
       method: "GET",
       query: { desde, hasta },
+    });
+  },
+  /** Quién tocó el presupuesto. `departamentoId` vacío trae los de toda la empresa. */
+  auditoriaPresupuesto(departamentoId: string, limite: number): Promise<MovimientoPresupuesto[]> {
+    return apiFetch<MovimientoPresupuesto[]>("/bancos/presupuesto/auditoria", {
+      method: "GET",
+      query: { departamento_id: departamentoId || undefined, limite },
     });
   },
   /** Sin `clasificacion_id` fija el TOTAL del departamento; con él, el subpresupuesto de la partida. */
@@ -3639,6 +3711,13 @@ export interface EscenarioOutlook {
 /** El año entero: lo que pasó, lo presupuestado y cómo cierra. */
 export interface OutlookAnual {
   anio: number;
+  /** Nombre del área o la gerencia que se está mirando; ausente = toda la empresa. */
+  ambito?: string;
+  /**
+   * El ingreso de esta respuesta NO EXISTE, no vale cero: el presupuesto de ingreso no tiene
+   * departamento y ningún movimiento de ingreso trae área.
+   */
+  solo_gasto: boolean;
   meses: MesDelAnio[];
   ingreso_ytd: string;
   gasto_ytd: string;
@@ -3663,7 +3742,15 @@ export interface OutlookAnual {
   avisos: string[];
 }
 
-/** Trae el cierre proyectado del año. */
-export function getOutlook(anio: number): Promise<OutlookAnual> {
-  return apiFetch<OutlookAnual>("/bancos/outlook", { query: { anio } });
+/** Recorte del outlook a un pedazo de la empresa. Vacío = toda la empresa. */
+export interface AmbitoOutlook {
+  departamentoId?: string;
+  gerenciaId?: string;
+}
+
+/** Trae el cierre proyectado del año, opcionalmente recortado a un área o una gerencia. */
+export function getOutlook(anio: number, amb: AmbitoOutlook = {}): Promise<OutlookAnual> {
+  return apiFetch<OutlookAnual>("/bancos/outlook", {
+    query: { anio, departamento_id: amb.departamentoId ?? "", gerencia_id: amb.gerenciaId ?? "" },
+  });
 }

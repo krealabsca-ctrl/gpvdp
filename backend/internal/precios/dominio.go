@@ -73,7 +73,7 @@ var (
 	ErrCostoNegativo       = errors.New("precios: el costo no puede ser negativo")
 	ErrCantidadNoPositiva  = errors.New("precios: la cantidad debe ser mayor que cero")
 	ErrFechaVigenciaVacia  = errors.New("precios: hay que decir desde cuándo rige el costo")
-	ErrInsumoRepetido      = errors.New("precios: ese insumo ya está en la receta; cambiá la cantidad en vez de agregarlo otra vez")
+	ErrInsumoRepetido      = errors.New("precios: ese insumo ya está en la receta; cambie la cantidad en vez de agregarlo otra vez")
 	ErrInsumoEnUso         = errors.New("precios: el insumo está en la receta de algún plan; quitalo de ahí antes de eliminarlo")
 	ErrPrecioNegativo      = errors.New("precios: el precio no puede ser negativo")
 	ErrInsumoDeOtraEmpresa = errors.New("precios: el insumo no pertenece a esta empresa")
@@ -82,12 +82,12 @@ var (
 	ErrArchivoVacio           = errors.New("precios: el archivo está vacío o no tiene filas")
 	ErrArchivoIlegible        = errors.New("precios: no se pudo leer el archivo; tiene que ser un Excel (.xlsx)")
 	ErrHojaNoEncontrada       = errors.New("precios: esa hoja no existe en el archivo")
-	ErrColumnaNombreNoHallada = errors.New("precios: no se encontró la columna del nombre; indicá cuál es")
+	ErrColumnaNombreNoHallada = errors.New("precios: no se encontró la columna del nombre; indique cuál es")
 	// La confirmación lleva el número exacto de insumos del plan. Es la misma defensa que usa
 	// rehacer cargos en CxC: entre que la pantalla muestra el plan y el usuario aprieta, el
 	// archivo pudo cambiar, y escribir 693 filas sobre una base equivocada no tiene vuelta atrás.
 	ErrEncabezadoDePlanesNoHallado = errors.New("precios: no se encontró la fila que lista los planes; esta hoja no parece la matriz de costeo")
-	ErrConfirmacionNoCoincide      = errors.New("precios: el número de confirmación no coincide con el plan; volvé a revisarlo")
+	ErrConfirmacionNoCoincide      = errors.New("precios: el número de confirmación no coincide con el plan; vuelva a revisarlo")
 )
 
 // Insumo es una línea del catálogo. NO lleva costo: ver regla 1.

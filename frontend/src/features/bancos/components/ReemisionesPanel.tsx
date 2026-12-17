@@ -167,7 +167,7 @@ function FilaCandidato({
       </div>
       {motivoCorto && motivo.length > 0 && (
         <p className="text-xs text-pendiente">
-          Escribí un poco más: quien revise el mes tiene que entender por qué esa plata no está.
+          Escriba un poco más: quien revise el mes tiene que entender por qué esa plata no está.
         </p>
       )}
     </div>
@@ -246,7 +246,7 @@ export function ReemisionesPanel() {
                 El ejemplo de la referencia no es inventado: el único candidato de los datos reales
                 es un par de consumos de flota con R:033855 y R:034610, que son dos compras. */}
             <p className="rounded-md bg-surface-muted p-3 text-sm text-content-muted">
-              Mirá la descripción antes de enlazar. Varios bancos reusan el consecutivo, así que dos
+              Vea la descripción antes de enlazar. Varios bancos reusan el consecutivo, así que dos
               compras distintas de días seguidos pueden verse casi iguales: lo que las separa suele
               ser la referencia o el número de autorización.
             </p>

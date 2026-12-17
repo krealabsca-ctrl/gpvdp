@@ -49,6 +49,9 @@ func construirXLSXDePrueba(t *testing.T) []byte {
 const claveAgosto13 = "50613082600310109024745300001010000000401177634001"
 const claveAgosto05 = "50605082600310109024745300001010000000402177634002"
 
+// claveNotaCredito lleva «03» en las posiciones 30-31 (el código de nota de crédito de Hacienda).
+const claveNotaCredito = "50605082600310109024745300001030000000402177634002"
+
 // facturaV44 arma una factura electrónica v4.4 con el nodo de moneda COMPUESTO.
 func facturaV44(clave, condicion, plazo, moneda, tc, neta, impuesto, total string) string {
 	return `<?xml version="1.0" encoding="UTF-8"?>
@@ -172,37 +175,64 @@ func TestParsearFacturasXMLEsIndiferenteAlNamespace(t *testing.T) {
 	}
 }
 
-// Solo la factura electrónica genera deuda. Los otros seis tipos se cuentan y se informan.
+// La factura y la NOTA DE CRÉDITO entran; los otros cinco tipos se cuentan y se informan.
 //
-// Sin la lista blanca por la RAÍZ del documento, una NOTA DE CRÉDITO —que RESTA— se registraría
-// como una cuenta por pagar, sumando.
-func TestParsearFacturasXMLSoloLaFacturaGeneraDeuda(t *testing.T) {
+// ── QUÉ CAMBIÓ Y POR QUÉ (15-dic-2026) ───────────────────────────────────────────────────────
+//
+// Hasta hoy la nota de crédito se descartaba acá, con el argumento de que RESTA y entraría
+// sumando. Era cierto mientras no hubiera dónde ponerla, y dejó de serlo con la mig 0106, que le
+// dio tipo propio y una pantalla para restarla de la factura. La puerta se quedó cerrada: medido
+// en la base, 90 notas de crédito vivas por ₡64.979.819,54 registradas como cuentas por pagar,
+// 65 de ellas al lado de su factura gemela del mismo proveedor por el mismo monto.
+//
+// Lo que esta prueba fija es que entrar NO es volverse deuda: la nota entra con su tipo propio,
+// y de ahí `filaAInput` y `CrearDocumento` la bloquean para pago.
+func TestParsearFacturasXMLLaNotaDeCreditoEntraPeroNoComoDeuda(t *testing.T) {
 	nc := `<?xml version="1.0" encoding="UTF-8"?>
 <NotaCreditoElectronica xmlns="https://cdn.comprobanteselectronicos.go.cr/xml-schemas/v4.4/notaCreditoElectronica">
-  <Clave>` + claveAgosto05 + `</Clave>
+  <Clave>` + claveNotaCredito + `</Clave>
   <FechaEmision>2026-08-05T10:00:00-06:00</FechaEmision>
   <Emisor><Nombre>COMAPAN S.A</Nombre><Identificacion><Numero>3101090247</Numero></Identificacion></Emisor>
   <ResumenFactura><CodigoTipoMoneda><CodigoMoneda>CRC</CodigoMoneda></CodigoTipoMoneda><TotalComprobante>500000.00</TotalComprobante></ResumenFactura>
 </NotaCreditoElectronica>`
+	// Un recibo de pago, para que siga probado que lo que NO está en la lista blanca se descarta.
+	recibo := `<?xml version="1.0" encoding="UTF-8"?>
+<ReciboElectronicoPago xmlns="https://cdn.comprobanteselectronicos.go.cr/xml-schemas/v4.4/reciboElectronicoPago">
+  <Clave>` + claveAgosto05 + `</Clave>
+  <FechaEmision>2026-08-05T10:00:00-06:00</FechaEmision>
+  <Emisor><Nombre>COMAPAN S.A</Nombre><Identificacion><Numero>3101090247</Numero></Identificacion></Emisor>
+  <ResumenFactura><CodigoTipoMoneda><CodigoMoneda>CRC</CodigoMoneda></CodigoTipoMoneda><TotalComprobante>700000.00</TotalComprobante></ResumenFactura>
+</ReciboElectronicoPago>`
 	factura := facturaV44(claveAgosto13, "01", "0", "CRC", "", "100.00", "13.00", "113.00")
 
-	filas, traza, err := parsearFacturasXML([]byte(factura + "\n" + nc))
+	filas, traza, err := parsearFacturasXML([]byte(factura + "\n" + nc + "\n" + recibo))
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
-	if len(filas) != 1 {
-		t.Fatalf("filas = %d, quería 1: la nota de crédito NO puede volverse cuenta por pagar", len(filas))
+	if len(filas) != 2 {
+		t.Fatalf("filas = %d, quería 2 (la factura y la nota de crédito)", len(filas))
 	}
-	if filas[0].TipoDocumento != TipoFacturaElectronica {
-		t.Errorf("entró un %s como factura", filas[0].TipoDocumento)
+	var hayNota bool
+	for _, f := range filas {
+		if f.TipoDocumento == TipoNotaCreditoElectronica {
+			hayNota = true
+			// LO QUE IMPORTA: la clave la delata, y de ahí sale el tipo con el que nace.
+			if got := tipoDeClave(f.Clave); got != TipoNotaCredito {
+				t.Errorf("tipoDeClave(%q) = %q, quería %q: si no, entra como una factura más",
+					f.Clave, got, TipoNotaCredito)
+			}
+		}
 	}
-	if traza.Descartados["Nota de crédito"] != 1 {
-		t.Errorf("descartados = %v: la nota de crédito tiene que quedar contada e informada, no perdida", traza.Descartados)
+	if !hayNota {
+		t.Error("la nota de crédito no entró: la factura se queda viva por su total")
 	}
-	// Y de paso queda probado que se leen los DOS comprobantes del archivo: con xml.Unmarshal se
+	if traza.Descartados["Recibo electrónico de pago"] != 1 {
+		t.Errorf("descartados = %v: lo que no entra tiene que quedar contado, no perdido", traza.Descartados)
+	}
+	// Y de paso queda probado que se leen los TRES comprobantes del archivo: con xml.Unmarshal se
 	// habría leído solo el primero, en silencio.
-	if traza.FilasEnHoja != 2 {
-		t.Errorf("filas_hoja = %d, quería 2 (los dos comprobantes del archivo)", traza.FilasEnHoja)
+	if traza.FilasEnHoja != 3 {
+		t.Errorf("filas_hoja = %d, quería 3 (los tres comprobantes del archivo)", traza.FilasEnHoja)
 	}
 }
 

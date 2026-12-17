@@ -46,6 +46,11 @@ func condicionesContratos(empresaID string, f FiltrosContratos) (string, []any) 
 	if f.Estado != "" {
 		conds = append(conds, fmt.Sprintf("c.estado = $%d", add(f.Estado)))
 	}
+	if f.SinGestor {
+		conds = append(conds, "c.gestor_id IS NULL")
+	} else if f.GestorID != "" {
+		conds = append(conds, fmt.Sprintf("c.gestor_id = $%d::uuid", add(f.GestorID)))
+	}
 	if f.EnRevision {
 		conds = append(conds, "c.revision_pendiente = true")
 	}
@@ -75,6 +80,32 @@ const saldoPorContrato = `
 		GROUP BY g.contrato_id
 	) s ON s.contrato_id = c.id`
 
+// condicionesDeSaldo son los dos filtros que miran el saldo DERIVADO, y por eso no caben en
+// `condicionesContratos`: necesitan el JOIN de `saldoPorContrato`.
+//
+// Están en una función y no sueltos dentro del listado porque los usan el listado Y la
+// asignación en lote. Sueltos, asignar «los vencidos sin gestor» habría tomado la cartera
+// ENTERA sin avisar: el filtro que el supervisor ve en pantalla se habría ignorado en silencio.
+func condicionesDeSaldo(where string, f FiltrosContratos) string {
+	if f.ConSaldo {
+		where += " AND COALESCE(s.saldo,0) > 0"
+	}
+	// SOLO LO VENCIDO: la cartera de RECUPERACIÓN.
+	//
+	// «Todo lo que tiene fecha de próximo pago en noviembre ya no es parte de la cartera actual
+	// de recuperación, pero lo anterior sí» (Director Financiero, 13-oct-2026). Un contrato cuya
+	// próxima cuota todavía no venció no se gestiona: no se le llama, no entra en el reparto de
+	// gestores, no cuenta en la mora.
+	//
+	// «Con saldo» no sirve para eso: incluye al que debe la cuota de noviembre que vence la
+	// semana que viene. La diferencia es `vencido`, que ya se calcula contra el día de operación
+	// de Costa Rica en la subconsulta de arriba.
+	if f.SoloVencido {
+		where += " AND COALESCE(s.vencido,0) > 0"
+	}
+	return where
+}
+
 func (r *pgRepository) ListarContratos(ctx context.Context, empresaID string, f FiltrosContratos) (ListaContratos, error) {
 	where, args := condicionesContratos(empresaID, f)
 	// El «hoy» es el día de operación de Costa Rica, no el UTC del servidor: a las 6 p. m.
@@ -97,22 +128,7 @@ func (r *pgRepository) ListarContratos(ctx context.Context, empresaID string, f 
 	}
 	res.Saldo, res.Vencido, res.PorVencer = saldo.String(), vencido.String(), porVencer.String()
 
-	if f.ConSaldo {
-		where += " AND COALESCE(s.saldo,0) > 0"
-	}
-	// SOLO LO VENCIDO: la cartera de RECUPERACIÓN.
-	//
-	// «Todo lo que tiene fecha de próximo pago en noviembre ya no es parte de la cartera actual
-	// de recuperación, pero lo anterior sí» (Director Financiero, 13-oct-2026). Un contrato cuya
-	// próxima cuota todavía no venció no se gestiona: no se le llama, no entra en el reparto de
-	// gestores, no cuenta en la mora.
-	//
-	// «Con saldo» no sirve para eso: incluye al que debe la cuota de noviembre que vence la
-	// semana que viene. La diferencia es `vencido`, que ya se calcula contra el día de operación
-	// de Costa Rica en la subconsulta de arriba.
-	if f.SoloVencido {
-		where += " AND COALESCE(s.vencido,0) > 0"
-	}
+	where = condicionesDeSaldo(where, f)
 	pageSize := f.PageSize
 	if pageSize <= 0 || pageSize > 500 {
 		pageSize = 50
@@ -135,12 +151,14 @@ func (r *pgRepository) ListarContratos(ctx context.Context, empresaID string, f 
 		       COALESCE(s.cargos,0), COALESCE(s.saldo,0),
 		       CASE WHEN s.mas_viejo IS NULL THEN 0 ELSE (` + hoy + ` - s.mas_viejo) END,
 		       c.revision_pendiente, c.revision_motivo,
-		       c.score_origen, c.morosidad_origen, c.dias_vencidos_origen, c.saldo_origen
+		       c.score_origen, c.morosidad_origen, c.dias_vencidos_origen, c.saldo_origen,
+		       c.gestor_origen, COALESCE(c.gestor_id::text,''), COALESCE(gst.nombre,'')
 		FROM contrato_cxc c` + join + `
 		LEFT JOIN cxc_sede sd ON sd.id = c.sede_id
 		LEFT JOIN cxc_modalidad m ON m.id = c.modalidad_id
 		LEFT JOIN cxc_forma_pago fp ON fp.id = c.forma_pago_id
 		LEFT JOIN cxc_asociacion a ON a.id = c.asociacion_id
+		LEFT JOIN cxc_gestor gst ON gst.id = c.gestor_id
 		WHERE ` + where + `
 		ORDER BY ` + ordenContratos(f.Orden) + `
 		LIMIT $` + fmt.Sprint(len(args)-1) + ` OFFSET $` + fmt.Sprint(len(args))
@@ -196,7 +214,8 @@ func scanContrato(rows pgx.Rows) (Contrato, error) {
 		&diaPago, &cuota, &fIni, &fPri, &fTar, &c.Estado,
 		&c.Cargos, &saldo, &c.DiasMoraMax,
 		&c.RevisionPendiente, &c.RevisionMotivo,
-		&c.ScoreOrigen, &c.MorosidadOrigen, &c.DiasVencidosOrigen, &saldoOrigen); err != nil {
+		&c.ScoreOrigen, &c.MorosidadOrigen, &c.DiasVencidosOrigen, &saldoOrigen,
+		&c.GestorOrigen, &c.GestorID, &c.Gestor); err != nil {
 		return Contrato{}, fmt.Errorf("cxc: scan contrato: %w", err)
 	}
 	if diaPago != nil {
@@ -328,10 +347,12 @@ func (r *pgRepository) ContratosParaGenerar(ctx context.Context, empresaID strin
 	q := `
 		SELECT c.id::text, c.numero, c.fecha_primer_cobro, COALESCE(c.dia_pago,0), c.cuota_vigente,
 		       c.fecha_proximo_pago,
-		       COALESCE(m.meses_ciclo,0), COALESCE(m.quincenal,false),
+		       COALESCE(m.meses_ciclo,0), COALESCE(m.quincenal,false), COALESCE(aso.plazo_credito_dias,0),
 		       ` + sqlMotivoNoGenerable + `
 		FROM contrato_cxc c
 		LEFT JOIN cxc_modalidad m ON m.id = c.modalidad_id
+		-- LEFT: un contrato sin asociación cobra de contado y su plazo es 0, no desaparece.
+		LEFT JOIN cxc_asociacion aso ON aso.id = c.asociacion_id
 		WHERE ` + strings.Join(conds, " AND ") + `
 		ORDER BY c.numero`
 	rows, err := r.pool.Query(ctx, q, args...)
@@ -349,10 +370,12 @@ func (r *pgRepository) ContratosParaGenerar(ctx context.Context, empresaID strin
 			ciclo   int16
 			cuota   decimal.Decimal
 			quincen bool
+			plazo   int32
 		)
-		if err := rows.Scan(&g.ID, &g.Numero, &primer, &dia, &cuota, &proximo, &ciclo, &quincen, &g.Motivo); err != nil {
+		if err := rows.Scan(&g.ID, &g.Numero, &primer, &dia, &cuota, &proximo, &ciclo, &quincen, &plazo, &g.Motivo); err != nil {
 			return nil, fmt.Errorf("cxc: scan generable: %w", err)
 		}
+		g.PlazoCreditoDias = int(plazo)
 		if primer != nil {
 			g.PrimerCobro = primer.Format("2006-01-02")
 		}

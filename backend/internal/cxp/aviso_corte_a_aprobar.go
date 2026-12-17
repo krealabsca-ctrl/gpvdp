@@ -55,8 +55,10 @@ func ValoresDelCorteAAprobar(l LotePago, rep ReporteLote, solicitante string) ma
 		"FECHA_CORTE":    fechaLegible(l.FechaCorte),
 		"FACTURAS":       strconv.Itoa(rep.Facturas),
 		"TRANSFERENCIAS": strconv.Itoa(rep.Transferencias),
-		"TOTAL":          shared.MontoConMoneda(rep.TotalCRC, "CRC"),
-		"SOLICITANTE":    solicitante,
+		// El total va POR MONEDA. Antes decía «₡…» pasara lo que pasara, así que un corte con
+		// dólares le anunciaba a la gerencia un número en colones que el banco nunca iba a debitar.
+		"TOTAL":       TotalesLegibles(rep.Totales),
+		"SOLICITANTE": solicitante,
 	}
 }
 

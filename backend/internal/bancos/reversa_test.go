@@ -896,7 +896,7 @@ func TestResponderErrorTraduceLosCentinelasDeLaReversa(t *testing.T) {
 		{"carga inexistente", ErrImportacionNoEncontrada, http.StatusNotFound, "no encontrada", false},
 		{
 			"re-confirmar una revertida", ErrImportacionRevertidaNoSeConfirma,
-			http.StatusConflict, "deshacé la reversa", true,
+			http.StatusConflict, "deshaga la reversa", true,
 		},
 		{
 			"con bloqueos",

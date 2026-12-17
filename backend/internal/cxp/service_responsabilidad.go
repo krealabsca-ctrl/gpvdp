@@ -307,7 +307,7 @@ func (s *Service) AbrirMes(ctx context.Context, empresaID, periodo string, esper
 		return PlanDelMes{}, err
 	}
 	if esperadas >= 0 && esperadas != plan.VaACrear {
-		return plan, fmt.Errorf("cxp: el plan cambió desde que lo viste (ibas a crear %d y ahora son %d); revisalo y confirmá de nuevo",
+		return plan, fmt.Errorf("cxp: el plan cambió desde que lo viste (iba a crear %d y ahora son %d); revíselo y confirme de nuevo",
 			esperadas, plan.VaACrear)
 	}
 	creadas, err := s.repo.AbrirMes(ctx, empresaID, filas)

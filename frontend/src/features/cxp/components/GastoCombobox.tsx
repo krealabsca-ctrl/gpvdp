@@ -311,7 +311,7 @@ function GastoPopover({
             ))}
             {!filtradas.length && !texto && (
               <li className="px-2 py-3 text-center text-xs text-content-muted">
-                Sin categorías todavía — escribí para crear la primera.
+                Sin categorías todavía — escriba para crear la primera.
               </li>
             )}
             {texto && !exacta && (
@@ -329,7 +329,7 @@ function GastoPopover({
                   // Ofrecer un botón que va a responder 403 es peor que no ofrecerlo: decir quién
                   // sí puede abrir el rubro es lo que desatasca la factura.
                   <p className="px-2.5 py-1.5 text-xs text-content-muted">
-                    No existe esa categoría y tu rol no puede abrir rubros nuevos. Pedile a
+                    No existe esa categoría y su rol no puede abrir rubros nuevos. Pídale a
                     Contabilidad (permiso <span className="font-mono">cxp.catalogo</span>) que la
                     cree en <b className="text-content">CxP › Catálogo de gasto</b>.
                   </p>

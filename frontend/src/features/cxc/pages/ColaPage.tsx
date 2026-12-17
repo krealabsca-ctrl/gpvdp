@@ -139,7 +139,7 @@ export function ColaPage() {
         description="Ordenada por valor esperado: primero los contratos donde una gestión de hoy cambia el mes, no los más viejos."
       />
 
-      {/* El encabezado mide LO FILTRADO. Si tocás un filtro, estas cifras se mueven. */}
+      {/* El encabezado mide LO FILTRADO. Si toca un filtro, estas cifras se mueven. */}
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-xl border border-border bg-surface-raised px-4 py-3 shadow-card">
         <Cifra etiqueta="En la cola" valor={r ? r.contratos.toLocaleString("es-CR") : "—"} nota="contratos con algo vencido" />
         <Cifra etiqueta="Vencido" valor={r ? formatMoneda(r.vencido) : "—"} tono="negativo" nota="lo exigible hoy" />
@@ -254,7 +254,7 @@ export function ColaPage() {
         <EmptyState
           message={
             total === 0 && !q && !sinGestionar && !promesaIncumplida && !tarjetaVencida && !tramo
-              ? "No hay nada vencido por cobrar. Si acabás de importar, generá los cargos primero."
+              ? "No hay nada vencido por cobrar. Si acaba de importar, genere los cargos primero."
               : "Ningún contrato coincide con estos filtros."
           }
         />
@@ -532,7 +532,7 @@ function PanelDeGestion({
 
       {!puedeGestionar ? (
         <p className="text-xs text-content-muted">
-          No tenés permiso para anotar gestiones (<span className="font-mono">cxc.gestionar</span>). Podés ver la cola y
+          No tiene permiso para anotar gestiones (<span className="font-mono">cxc.gestionar</span>). Puede ver la cola y
           abrir el contrato.
         </p>
       ) : catalogos.isPending ? (

@@ -270,7 +270,7 @@ export function ExistenciasPage() {
                   message={
                     hayFiltro
                       ? "Nada calza con el filtro."
-                      : "Todavía no hay existencias. Empezá por el catálogo y después registrá una entrada."
+                      : "Todavía no hay existencias. Empiece por el catálogo y después registre una entrada."
                   }
                 />
               ) : (

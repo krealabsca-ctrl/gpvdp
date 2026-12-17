@@ -38,7 +38,7 @@ func (h *Handler) GuardarParametros(c *gin.Context) {
 	}
 	var req guardarParametrosRequest
 	if err := c.ShouldBindJSON(&req); err != nil || len(req.Valores) == 0 {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mandá al menos un parámetro en «valores»")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "mande al menos un parámetro en «valores»")
 		return
 	}
 	n, err := h.svc.GuardarParametros(c.Request.Context(), empresaID, req.Valores, usuarioID)

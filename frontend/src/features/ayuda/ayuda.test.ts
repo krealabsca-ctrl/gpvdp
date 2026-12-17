@@ -45,7 +45,7 @@ describe("el manual no se queda huérfano", () => {
   it("toda guía referida desde una pantalla existe", () => {
     const ids = new Set(GUIAS.map((g) => g.id));
     const rotas = AYUDA_POR_PANTALLA.filter((a) => a.guia && !ids.has(a.guia)).map((a) => a.guia);
-    expect(rotas, "estos enlaces a la guía completa no llevan a ninguna parte").toEqual([]);
+    expect(rotas, "estos enlace a la guía completa no llevan a ninguna parte").toEqual([]);
   });
 
   it("no hay dos pantallas con la misma ruta", () => {

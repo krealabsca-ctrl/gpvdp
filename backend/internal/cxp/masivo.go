@@ -11,7 +11,7 @@ var (
 	// El mensaje dice DÓNDE se arregla: el error anterior («el rol no puede ejecutar esta acción»)
 	// sonaba a límite del sistema y mandaba a buscar en el código, cuando la respuesta está en la
 	// matriz de permisos.
-	ErrRolNoAutorizado = errors.New("cxp: tu rol no tiene el permiso para esta acción; se marca en Configuración › Seguridad")
+	ErrRolNoAutorizado = errors.New("cxp: su rol no tiene el permiso para esta acción; se marca en Configuración › Seguridad")
 	// ErrFechaPagoRequerida indica que falta la fecha de pago al programar en lote.
 	ErrFechaPagoRequerida = errors.New("cxp: la fecha de pago es obligatoria para programar")
 	// ErrSinDocumentos indica que no se indicó ningún documento.

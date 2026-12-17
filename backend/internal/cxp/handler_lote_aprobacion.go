@@ -63,7 +63,7 @@ func (h *Handler) DevolverLote(c *gin.Context) {
 		Motivo string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí qué hay que corregir")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga qué hay que corregir")
 		return
 	}
 	lote, err := h.svc.DevolverLote(c.Request.Context(), empresaID, c.Param("id"), usuarioID, req.Motivo)
@@ -87,7 +87,7 @@ func (h *Handler) ExcluirFacturaDelLote(c *gin.Context) {
 		Motivo string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí por qué sale del corte")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga por qué sale del corte")
 		return
 	}
 	ex, err := h.svc.ExcluirFacturaDelLote(c.Request.Context(), empresaID, c.Param("id"),

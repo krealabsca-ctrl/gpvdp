@@ -112,7 +112,7 @@ func (s *Service) ImportarMapeoXLSX(ctx context.Context, empresaID string, archi
 			}
 			if !cuenta.AceptaMovimiento {
 				res.Rechazos = append(res.Rechazos, rechazo(l, fmt.Sprintf(
-					"la cuenta %s (%s) agrupa a otras, así que no admite asientos: elegí una de movimiento",
+					"la cuenta %s (%s) agrupa a otras, así que no admite asientos: elija una de movimiento",
 					cuenta.Codigo, cuenta.Nombre)))
 				continue
 			}

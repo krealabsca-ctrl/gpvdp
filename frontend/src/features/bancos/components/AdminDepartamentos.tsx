@@ -61,7 +61,7 @@ export function AdminDepartamentos() {
 
   function agregar() {
     if (nuevo.trim() === "") {
-      toast.error("Escribí el nombre del departamento.");
+      toast.error("Escriba el nombre del departamento.");
       return;
     }
     crear.mutate(

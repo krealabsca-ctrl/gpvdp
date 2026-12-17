@@ -52,7 +52,7 @@ func (h *Handler) MiSegmento(c *gin.Context) {
 			"cargado_hasta_cuenta": nil,
 			"carga_por_cuenta":     []CuentaCargadaHasta{},
 			"sin_alcance":          true,
-			"aviso":                "Tu rol todavía no tiene partidas asignadas para consulta. Pedile a Dirección Financiera que las marque en el catálogo de Bancos.",
+			"aviso":                "Su rol todavía no tiene partidas asignadas para consulta. Pídale a Dirección Financiera que las marque en el catálogo de Bancos.",
 		})
 		return
 	}
@@ -184,7 +184,7 @@ func (h *Handler) ReportarFaltante(c *gin.Context) {
 	var req reportarFaltanteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"hacen falta la fecha, el monto y qué esperabas")
+			"hacen falta la fecha, el monto y qué esperaba")
 		return
 	}
 	if err := h.svc.ReportarFaltante(c.Request.Context(), claims.EmpresaID, claims.UsuarioID(),

@@ -40,7 +40,7 @@ var (
 	// la única barrera que queda contra el doble pago, porque el vale de caja chica no lleva la
 	// clave del comprobante. Si en seis meses aparece un pago duplicado, lo único que permite
 	// reconstruir qué pasó es quién lo dijo, cuándo y con qué argumento.
-	ErrMotivoMedioPagoRequerido = errors.New("cxp: decí cómo y cuándo se pagó esta factura (por ejemplo: vale 214 de caja chica del 3 de setiembre)")
+	ErrMotivoMedioPagoRequerido = errors.New("cxp: diga cómo y cuándo se pagó esta factura (por ejemplo: vale 214 de caja chica del 3 de setiembre)")
 	// ErrValeSoloCajaChica: el vale pertenece al fondo fijo.
 	ErrValeSoloCajaChica = errors.New("cxp: el vale es del fondo de caja chica; no se puede ligar a un pago con tarjeta, efectivo o viáticos")
 )

@@ -73,24 +73,32 @@ func escribirReporteCSV(c *gin.Context, rep ReporteLote) {
 	// BOM: sin esto Excel en Windows abre el archivo en ANSI y parte las tildes y las eñes.
 	_, _ = c.Writer.WriteString("\xEF\xBB\xBF")
 	w := csv.NewWriter(c.Writer)
+	// LA MONEDA TIENE COLUMNA PROPIA. Las tres cifras de cada fila van en la moneda de la factura
+	// (ver `LineaDeAviso.Moneda`); sin decir cuál es, quien abre la planilla suma una columna que
+	// mezcla colones con dólares y el número no significa nada.
 	_ = w.Write([]string{
 		"Referencia", "Codigo interno", "Proveedor", "IBAN", "Factura", "Gasto",
-		"Emision", "Vencimiento", "Total", "Anticipos", "Neto a pagar",
+		"Emision", "Vencimiento", "Moneda", "Total", "Anticipos", "Neto a pagar",
 	})
 	for _, p := range rep.Pagos {
 		for _, l := range p.Lineas {
 			_ = w.Write([]string{
 				p.Referencia, p.Huella, shared.TextoParaBanco(p.Proveedor), p.IBAN,
 				l.Consecutivo, l.Gasto, l.FechaEmision, l.FechaVencimiento,
-				l.TotalCRC, l.AnticiposCRC, l.NetoCRC,
+				l.Moneda, l.TotalCRC, l.AnticiposCRC, l.NetoCRC,
 			})
 		}
 	}
 	// El total va en su propia fila, al final y rotulado: una planilla sin total obliga a sumar a
-	// mano justo el número que hay que comparar contra el banco.
+	// mano justo el número que hay que comparar contra el banco. Una fila POR MONEDA, porque el
+	// banco también lo debita con un archivo por moneda.
 	_ = w.Write(nil)
-	_ = w.Write([]string{"TOTAL", "", "", "", "",
-		fmt.Sprintf("%d factura(s) en %d transferencia(s)", rep.Facturas, rep.Transferencias),
-		"", "", "", "", rep.TotalCRC})
+	for i, t := range rep.Totales {
+		contexto := ""
+		if i == 0 {
+			contexto = fmt.Sprintf("%d factura(s) en %d transferencia(s)", rep.Facturas, rep.Transferencias)
+		}
+		_ = w.Write([]string{"TOTAL", "", "", "", "", contexto, "", "", t.Moneda, "", "", t.Total})
+	}
 	w.Flush()
 }

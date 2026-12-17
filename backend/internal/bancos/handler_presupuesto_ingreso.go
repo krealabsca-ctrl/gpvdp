@@ -171,7 +171,7 @@ func (h *Handler) PropuestaDeMeta(c *gin.Context) {
 	resp := gin.H{"items": filas, "desde_base": unAnioAtras(desde), "hasta_base": unAnioAtras(hasta)}
 	if len(filas) == 0 {
 		resp["aviso"] = "No hay ingreso registrado entre " + unAnioAtras(desde) + " y " +
-			unAnioAtras(hasta) + ", así que no hay desde qué proponer. Cargá la meta a mano."
+			unAnioAtras(hasta) + ", así que no hay desde qué proponer. Cargue la meta a mano."
 	}
 	c.JSON(http.StatusOK, resp)
 }
@@ -194,7 +194,27 @@ func (h *Handler) Outlook(c *gin.Context) {
 		}
 		anio = n
 	}
-	out, err := h.svc.Outlook(c.Request.Context(), claims.EmpresaID, anio)
+	// El recorte a un área o a una gerencia. Los dos a la vez se rechazan en vez de que uno gane
+	// en silencio: una gerencia ya contiene a sus departamentos, y pedir las dos cosas significa
+	// que quien llama no sabe cuál está mirando.
+	amb := AmbitoOutlook{
+		DepartamentoID: strings.TrimSpace(c.Query("departamento_id")),
+		GerenciaID:     strings.TrimSpace(c.Query("gerencia_id")),
+	}
+	if amb.DepartamentoID != "" && amb.GerenciaID != "" {
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "elija un área o una gerencia, no las dos")
+		return
+	}
+	// La forma se valida ACÁ y no en el SQL: `'basura'::uuid` no devuelve «no existe», revienta
+	// la consulta entera, y el borde contestaba 500 —un error del sistema— a un parámetro mal
+	// escrito, que es un error del que llama.
+	for _, id := range []string{amb.DepartamentoID, amb.GerenciaID} {
+		if id != "" && !pareceUUID(id) {
+			httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "el área o la gerencia no es un identificador válido")
+			return
+		}
+	}
+	out, err := h.svc.Outlook(c.Request.Context(), claims.EmpresaID, anio, amb)
 	if err != nil {
 		h.responderError(c, err, "outlook")
 		return

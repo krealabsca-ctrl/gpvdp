@@ -152,7 +152,7 @@ export function DocumentoDetailPage() {
 
   function programarPago() {
     if (!fechaPago) {
-      toast.error("Elegí la fecha de pago programada.");
+      toast.error("Elija la fecha de pago programada.");
       return;
     }
     programar.mutate(
@@ -179,6 +179,33 @@ export function DocumentoDetailPage() {
         }
       />
 
+
+      {/*
+        EL BLOQUEO, DICHO EN EL EXPEDIENTE (16-dic-2026).
+
+        El servidor frena estos documentos de verdad —las consultas que arman el archivo del banco
+        filtran por `NOT bloqueado_para_pago`—, pero hasta hoy la pantalla no lo decía en ninguna
+        parte: un tiquete bloqueado se leía igual que una factura corriente, con su «Neto a pagar»
+        en verde, y la única señal era que nunca salía en el corte. Son 31 tiquetes, 90 notas de
+        crédito y los viáticos.
+
+        Un freno que no se explica se vive como un defecto del sistema: alguien pierde la tarde
+        buscando por qué esa factura no sale. El motivo ya viajaba en la respuesta; lo único que
+        faltaba era pintarlo.
+      */}
+      {doc.bloqueado_para_pago && (
+        <Card className="border-pendiente/40 bg-pendiente/5">
+          <CardContent className="flex items-start gap-3 py-4">
+            <Badge tone="pendiente">Bloqueado</Badge>
+            <div className="min-w-0">
+              <p className="font-medium">Este documento no puede salir al archivo del banco</p>
+              <p className="mt-1 text-sm text-content-muted">
+                {doc.bloqueo_motivo || "Está bloqueado para pago."}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       {/* Stepper del flujo */}
       <Card>
         <CardContent className="py-4">
@@ -324,7 +351,7 @@ export function DocumentoDetailPage() {
                 onClick={programarPago}
                 loading={programar.isPending}
                 disabled={!permitido || !fechaPago}
-                title={permitido ? undefined : "Tu rol no puede programar pagos"}
+                title={permitido ? undefined : "Su rol no puede programar pagos"}
               >
                 Programar pago
               </Button>
@@ -335,7 +362,7 @@ export function DocumentoDetailPage() {
                 onClick={ejecutarSimple}
                 loading={transicionPendiente}
                 disabled={!permitido}
-                title={permitido ? undefined : "Tu rol no puede ejecutar esta acción"}
+                title={permitido ? undefined : "Su rol no puede ejecutar esta acción"}
               >
                 {siguiente.label}
               </Button>
@@ -531,7 +558,7 @@ function AnticiposCard({ doc }: { doc: Documento }) {
         {puede && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2">
             <span className="text-xs text-content-muted">
-              ¿Vas a pagar solo una parte ahora? Registrá un abono: se paga por el flujo normal y se descuenta
+              ¿Va a pagar solo una parte ahora? Registre un abono: se paga por el flujo normal y se descuenta
               de esta factura.
             </span>
             <Button size="sm" variant="secondary" onClick={() => setAbonoAbierto(true)}>
@@ -594,7 +621,7 @@ function AnticiposCard({ doc }: { doc: Documento }) {
                 <span className="text-xs text-content-muted">
                   {aplicandoCent > 0
                     ? `Se aplicarán ${formatMoneda(centimosAPlano(aplicandoCent), "CRC")} en ${lineas.length} anticipo(s).`
-                    : "Marcá los anticipos que querés aplicar."}
+                    : "Marque los anticipos que quiere aplicar."}
                 </span>
                 <Button onClick={onAplicar} loading={aplicarLote.isPending} disabled={!lineas.length}>
                   Aplicar y registrar neto
@@ -603,7 +630,7 @@ function AnticiposCard({ doc }: { doc: Documento }) {
             </div>
           ) : (
             <p className="border-t border-border pt-4 text-sm text-content-muted">
-              Este proveedor no tiene anticipos con saldo disponible. Registrá un documento tipo «Anticipo», pagalo,
+              Este proveedor no tiene anticipos con saldo disponible. Registre un documento tipo «Anticipo», pagalo,
               y quedará acá para aplicar.
             </p>
           )
@@ -636,7 +663,7 @@ function AbonoDialog({ doc, onCerrar }: { doc: Documento; onCerrar: () => void }
 
   function confirmar() {
     const m = montoParaApi(monto); // tolera "480 000" / "480.000,00" y manda decimal plano
-    if (!m || Number(m) <= 0) return toast.error("Indicá el monto del abono.");
+    if (!m || Number(m) <= 0) return toast.error("Indique el monto del abono.");
     if (Number(m) > toNumber(doc.neto_crc))
       return toast.error(`El abono no puede superar el neto de la factura (${formatMoneda(doc.neto_crc, "CRC")}).`);
     crear.mutate(
@@ -651,7 +678,7 @@ function AbonoDialog({ doc, onCerrar }: { doc: Documento; onCerrar: () => void }
       },
       {
         onSuccess: () => {
-          toast.success("Abono registrado. Pagalo desde la Bandeja y volvé acá para aplicarlo.");
+          toast.success("Abono registrado. Pagalo desde la Bandeja y vuelva acá para aplicarlo.");
           onCerrar();
         },
         onError: (e) => toast.error(mensajeError(e)),
@@ -688,7 +715,7 @@ function AbonoDialog({ doc, onCerrar }: { doc: Documento; onCerrar: () => void }
           />
           <p className="rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs text-content-muted">
             Se crea como documento tipo «Anticipo» del proveedor. Pasa por el flujo de pago como cualquier
-            desembolso y, una vez pagado, lo aplicás acá: el neto de esta factura baja y solo se paga el resto.
+            desembolso y, una vez pagado, lo aplica acá: el neto de esta factura baja y solo se paga el resto.
           </p>
         </div>
         <div className="mt-5 flex justify-end gap-2">
@@ -915,7 +942,7 @@ function ContabilidadCard({ doc }: { doc: Documento }) {
 
   function marcarComoConta() {
     if (!motivo.trim()) {
-      toast.error("Escribí el motivo: queda en la auditoría de la factura.");
+      toast.error("Escriba el motivo: queda en la auditoría de la factura.");
       return;
     }
     marcar.mutate(
@@ -1001,7 +1028,7 @@ function ContabilidadCard({ doc }: { doc: Documento }) {
         ) : (
           <>
             <p className="text-sm text-content-muted">
-              Marcá la factura si es gasto de Contabilidad y ningún área tiene que confirmarla
+              Marque la factura si es gasto de Contabilidad y ningún área tiene que confirmarla
               (honorarios contables, timbres, comisiones bancarias, Hacienda, auditoría). Deja de
               esperar validación de área; la firma por monto se aplica igual.
             </p>

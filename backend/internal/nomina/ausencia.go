@@ -25,7 +25,7 @@ var (
 	ErrFechaInvalida = errors.New("nomina: fecha inválida (se espera YYYY-MM-DD)")
 	// ErrAusenciaCorridaCerrada impide registrar o anular ausencias de un período cuya
 	// corrida ya está aprobada o pagada: cambiarían números ya congelados.
-	ErrAusenciaCorridaCerrada = errors.New("nomina: la corrida de ese mes ya está aprobada o pagada; anulala si necesitás corregir la ausencia")
+	ErrAusenciaCorridaCerrada = errors.New("nomina: la corrida de ese mes ya está aprobada o pagada; anúlela si necesita corregir la ausencia")
 	// ErrSinSaldoVacaciones impide registrar más días de disfrute que el saldo acumulado.
 	ErrSinSaldoVacaciones = errors.New("nomina: el empleado no tiene tantos días de vacaciones acumulados")
 )

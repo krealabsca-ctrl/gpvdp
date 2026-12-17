@@ -40,6 +40,8 @@ export interface ContratoCxc {
   morosidad_origen: string;
   dias_vencidos_origen: number | null;
   saldo_origen: string | null;
+  /** Quién cobra este contrato según el archivo (mig 0131). Vacío = sin asignar. */
+  gestor_origen: string;
 }
 
 export interface CargoCxc {
@@ -84,6 +86,10 @@ export interface FiltrosCartera {
   /** La cartera de RECUPERACIÓN: solo los que ya tienen al menos una cuota vencida. */
   solo_vencido?: boolean;
   en_revision?: boolean;
+  /** La cartera de una persona. */
+  gestor_id?: string;
+  /** Los que todavía no tienen dueño: la lista de trabajo del supervisor. */
+  sin_gestor?: boolean;
   orden?: string;
   page?: number;
   page_size?: number;
@@ -174,8 +180,69 @@ export interface PlanCargos {
   fuera_del_rango: number;
   /** Total de contratos activos: contra este cierran los tres números de arriba. */
   activos: number;
+  /** De lo que se va a generar, cuánto NO tiene fecha de próximo pago: a esos contratos los
+   *  gobierna solo el rango elegido, así que cada mes que se agregue les crea una cuota más. */
+  sin_piso: number;
+  cargos_sin_piso: number;
   sobre_el_tope: boolean;
   tope: number;
+}
+
+export interface GestorCxc {
+  id: string;
+  nombre: string;
+  activo: boolean;
+  /** Vacío = no entra al sistema. Recibe cartera igual, pero no puede verla él mismo. */
+  usuario_id: string;
+  usuario_nombre: string;
+  contratos: number;
+  saldo: string;
+  vencido: string;
+  /** Porcentaje de SU cartera que está vencida: con esto se comparan carteras de distinto tamaño. */
+  pct_vencido: string;
+  /** Días del cargo vencido más viejo que sigue sin pagarse. */
+  mora_mas_vieja: number;
+  recuperado: string;
+  /** El recuperado comparable: qué parte de lo que estaba vencido entró en el período. */
+  pct_recuperado: string;
+  gestiones: number;
+  contactos: number;
+  pct_contactos: string;
+  contactos_con_promesa: number;
+  pct_promesas_obtenidas: string;
+  exigibles: number;
+  sin_gestionar: number;
+  pct_sin_gestionar: string;
+  datos_marcados: number;
+  datos_cambiados: number;
+  pct_datos_corregidos: string;
+  cobros: number;
+  /** Contratos DE SU CARTERA tocados en el período: mide la cartera, no quién registró. */
+  gestionados: number;
+  pct_cobertura: string;
+  promesas: number;
+  /** Las que ya se pueden juzgar: una promesa aún por vencer no es un incumplimiento. */
+  promesas_juzgables: number;
+  promesas_cumplidas: number;
+  pct_promesas: string;
+}
+
+export interface GestoresCxc {
+  items: GestorCxc[];
+  /** Cuál de los gestores es quien mira la pantalla. Vacío = no es gestor. */
+  mi_gestor_id: string;
+  desde: string;
+  hasta: string;
+  /** Si la empresa registró algún cobro en el período. En falso, los ceros del recuperado hablan
+   *  del dato que falta y no de los gestores. */
+  hay_cobros: boolean;
+  hay_gestiones: boolean;
+  /** Metas puestas en Parámetros. Una clave AUSENTE = ese indicador se muestra sin juzgarse. */
+  metas: Record<string, number>;
+  /** A quién se puede vincular un gestor: los usuarios activos de la empresa. */
+  candidatos: { id: string; nombre: string }[];
+  /** Contratos sin dueño. Es la lista de trabajo del supervisor, no un número de adorno. */
+  sin_asignar: number;
 }
 
 export interface Contrato360 {
@@ -189,6 +256,36 @@ export const cxcApi = {
   },
   contratos(filtros: FiltrosCartera): Promise<ListaContratosCxc> {
     return apiFetch<ListaContratosCxc>("/cxc/contratos", { method: "GET", query: { ...filtros } });
+  },
+  guardarEncargado(asociacionId: string, gestorId: string): Promise<{ adoptados: number }> {
+    return apiFetch(`/cxc/asociaciones/${asociacionId}/encargado`, {
+      method: "PUT",
+      json: { gestor_id: gestorId },
+    });
+  },
+  guardarPlazoCredito(asociacionId: string, dias: number): Promise<{ dias: number }> {
+    return apiFetch(`/cxc/asociaciones/${asociacionId}/plazo-credito`, { method: "PUT", json: { dias } });
+  },
+  gestores(desde: string, hasta: string): Promise<GestoresCxc> {
+    const q = new URLSearchParams({ desde, hasta });
+    return apiFetch<GestoresCxc>(`/cxc/gestores?${q}`, { method: "GET" });
+  },
+  guardarGestor(g: { id?: string; nombre: string; usuario_id?: string; activo?: boolean }): Promise<GestorCxc> {
+    return apiFetch<GestorCxc>("/cxc/gestores", { method: "POST", json: g });
+  },
+  /**
+   * Reparte cartera. `por_filtro` aplica a TODO lo que calza con los filtros que la pantalla
+   * acaba de mostrar con su conteo; sin él, solo a los contratos de la lista.
+   */
+  asignarGestor(
+    filtros: FiltrosCartera,
+    body: { gestor_id: string; contratos?: string[]; por_filtro?: boolean },
+  ): Promise<{ asignados: number }> {
+    return apiFetch<{ asignados: number }>("/cxc/contratos/asignar-gestor", {
+      method: "POST",
+      query: { ...filtros },
+      json: body,
+    });
   },
   contrato(numero: string, soloAbiertos = false): Promise<Contrato360> {
     return apiFetch<Contrato360>(`/cxc/contratos/${encodeURIComponent(numero)}`, {
@@ -452,6 +549,13 @@ export interface FilaAsociacion {
   /** depositado − cobrado. Si no es cero, es un hallazgo que hay que mirar. */
   diferencia_deposito: string;
   planilla_id: string;
+  /** Días de crédito que esta asociación tiene pactados. */
+  plazo_credito_dias: number;
+  /** Contratos de esta asociación sin gestor: los que el encargado adoptaría al nombrarlo. */
+  sin_duenio: number;
+  /** Quién tiene encargada la asociación: las ventas nuevas sin gestor nacen a su nombre. */
+  gestor_id: string;
+  gestor: string;
   referencia: string;
   depositos: number;
   /** SIN_CARGOS · NO_ENVIO · SIN_DEPOSITO · CONCILIADA · CON_DIFERENCIA */
@@ -474,6 +578,8 @@ export interface PanoramaAsociaciones {
   sin_deposito: number;
   con_diferencia: number;
   filas: FilaAsociacion[];
+  /** Cuántos cargos existen ya: mientras sean 0, cambiar un plazo corrige toda la cartera. */
+  cargos_generados: number;
 }
 
 export const asociacionesApi = {

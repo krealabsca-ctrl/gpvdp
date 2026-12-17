@@ -15,21 +15,21 @@ var (
 	// ErrMovimientoNoDivisible: el movimiento no está en condiciones de dividirse. Lo devuelve el
 	// repositorio cuando el UPDATE no encuentra la fila, que a esa altura solo puede ser una
 	// carrera: el service ya descartó antes las causas conocidas con su mensaje propio.
-	ErrMovimientoNoDivisible = errors.New("bancos: ese movimiento ya no se puede dividir; recargá y volvé a intentar")
+	ErrMovimientoNoDivisible = errors.New("bancos: ese movimiento ya no se puede dividir; recargue y vuelva a intentar")
 	// ErrMontoDivisionInvalido: lo que se aparta tiene que ser mayor que cero.
 	ErrMontoDivisionInvalido = errors.New("bancos: el monto a separar tiene que ser mayor que cero")
 	// ErrMontoDivisionExcede: apartar todo o más de lo que hay no es dividir.
 	//
 	// Apartar el monto COMPLETO dejaría el movimiento principal en cero, que no es una división
 	// sino una reclasificación disfrazada —y para eso ya está clasificar—.
-	ErrMontoDivisionExcede = errors.New("bancos: el monto a separar tiene que ser menor que el del movimiento; si querés moverlo entero, cambiale la clasificación")
+	ErrMontoDivisionExcede = errors.New("bancos: el monto a separar tiene que ser menor que el del movimiento; si quiere moverlo entero, cambiale la clasificación")
 	// ErrParteNoDivisible: una parte no se vuelve a dividir.
 	//
 	// Es una restricción de un nivel a propósito: con partes de partes, «padre + hijos» deja de
 	// ser una suma y pasa a ser un árbol que hay que recorrer, y la invariante —que es lo único
 	// que protege la plata— se vuelve mucho más difícil de comprobar. Para repartir en tres, se
 	// divide dos veces el principal.
-	ErrParteNoDivisible = errors.New("bancos: esto ya es una parte de otro movimiento; dividí el movimiento principal otra vez")
+	ErrParteNoDivisible = errors.New("bancos: esto ya es una parte de otro movimiento; divida el movimiento principal otra vez")
 	// Acá vivía ErrDivisionConCxP: «no se divide lo enlazado a CxP». Se quitó el 2-nov-2026 con la
 	// restricción, en vez de dejarlo declarado sin que nadie lo devuelva: un error muerto cuyo
 	// texto afirma una regla que ya no rige es peor que ninguno —el próximo que lo lea va a creer
@@ -39,7 +39,7 @@ var (
 	// libros y deja la factura conciliada contra algo que ya no está. Repartir no saca nada.
 	// ErrDivisionSinClasificacion: la parte que se aparta necesita su propia partida, que es toda
 	// la razón de separarla.
-	ErrDivisionSinClasificacion = errors.New("bancos: decí a qué clasificación va la parte que separás")
+	ErrDivisionSinClasificacion = errors.New("bancos: diga a qué clasificación va la parte que separa")
 	// ErrParteNoEncontrada: no existe esa parte, o ya se deshizo.
 	ErrParteNoEncontrada = errors.New("bancos: no se encontró esa parte")
 	// ErrMovimientoExcluidoNoSeDivide: lo que está fuera de los libros no se reparte.

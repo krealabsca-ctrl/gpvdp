@@ -66,7 +66,7 @@ export function revisarRango(desde: string, hasta: string): RangoRevisado {
   // nada. El servidor responde 400; acá se dice antes de salir, que es lo que pidió el Director.
   const invertido =
     !errorDesde && !errorHasta && desde !== "" && hasta !== "" && desde > hasta
-      ? "«Hasta» es anterior a «Desde». Corregí una de las dos."
+      ? "«Hasta» es anterior a «Desde». Corrija una de las dos."
       : "";
 
   const hayError = Boolean(errorDesde || errorHasta || invertido);

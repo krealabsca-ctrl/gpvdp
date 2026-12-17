@@ -145,7 +145,7 @@ func (h *Handler) responder(c *gin.Context, err error) {
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, err.Error())
 	case errors.Is(err, shared.ErrSMTPNoConfigurado):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio,
-			"el correo saliente no está configurado: guardá el servidor de esta empresa, o definí SMTP_ADDR y SMTP_FROM en el servidor")
+			"el correo saliente no está configurado: guarde el servidor de esta empresa, o defina SMTP_ADDR y SMTP_FROM en el servidor")
 	// El servidor de correo rechazó algo. El mensaje YA viene clasificado y sin el texto crudo del
 	// servidor; el detalle técnico queda en probado_error, que se lee con este mismo permiso.
 	case errors.As(err, &smtpErr):

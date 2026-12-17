@@ -34,7 +34,8 @@ import type { BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatFecha, formatMoneda, toNumber } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
-import { useCartera, useCatalogosCxc } from "@/features/cxc/hooks";
+import { useAsignarGestor, useCartera, useCatalogosCxc, useGestores } from "@/features/cxc/hooks";
+import { useTienePermiso } from "@/features/auth/permisos";
 import { CorregirContratoDialog } from "@/features/cxc/components/CorregirContratoDialog";
 import type { ContratoCxc } from "@/api/cxc";
 
@@ -73,6 +74,16 @@ export function CarteraPage() {
   const [enRevision, setEnRevision] = useState(params.get("en_revision") === "1");
   // Contrato que se está corrigiendo (null = diálogo cerrado).
   const [corrigiendo, setCorrigiendo] = useState<ContratoCxc | null>(null);
+  // Filtro por dueño: "" = todos, "sin" = los que no tienen, o el id de un gestor.
+  const [gestorFiltro, setGestorFiltro] = useState("");
+  // «Mi cartera» es ESTA pantalla con el filtro puesto en uno mismo, no una pantalla aparte:
+  // así se conservan la búsqueda, los filtros y el orden que ya existen acá. El id propio llega
+  // con el catálogo de gestores, así que la persona no tiene que buscarse en una lista.
+  const quiereLaMia = params.get("mio") === "1";
+  // A quién se le pasa lo filtrado. Vive aparte del filtro: uno dice QUÉ se ve, el otro A QUIÉN va.
+  const [gestorDestino, setGestorDestino] = useState("");
+  // Segundo clic para los lotes grandes.
+  const [confirmando, setConfirmando] = useState(false);
   const [orden, setOrden] = useState("");
   const [page, setPage] = useState(1);
 
@@ -82,7 +93,7 @@ export function CarteraPage() {
   }, [qInput]);
   useEffect(() => {
     setPage(1);
-  }, [q, sedeId, modalidadId, formaPagoId, asociacionId, conSaldo, soloVencido, enRevision, orden]);
+  }, [q, sedeId, modalidadId, formaPagoId, asociacionId, conSaldo, soloVencido, enRevision, gestorFiltro, orden]);
 
   // UN solo objeto de filtros: el mismo que mide el encabezado y el que trae las filas.
   const filtros = {
@@ -94,9 +105,17 @@ export function CarteraPage() {
     ...(conSaldo ? { con_saldo: true } : {}),
     ...(soloVencido ? { solo_vencido: true } : {}),
     ...(enRevision ? { en_revision: true } : {}),
+    ...(gestorFiltro === "sin" ? { sin_gestor: true } : gestorFiltro ? { gestor_id: gestorFiltro } : {}),
     ...(orden ? { orden } : {}),
   };
   const carteraQ = useCartera({ ...filtros, page, page_size: PAGE_SIZE });
+  const gestoresQ = useGestores();
+  const asignar = useAsignarGestor();
+  const puede = useTienePermiso();
+  const miGestor = gestoresQ.data?.mi_gestor_id ?? "";
+  useEffect(() => {
+    if (quiereLaMia && miGestor) setGestorFiltro(miGestor);
+  }, [quiereLaMia, miGestor]);
 
   const cat = catalogos.data;
   const items = carteraQ.data?.items ?? [];
@@ -123,7 +142,7 @@ export function CarteraPage() {
         }
       />
 
-      {/* Resumen de LO FILTRADO: si cambiás un filtro, estas cifras se mueven con la lista. */}
+      {/* Resumen de LO FILTRADO: si cambia un filtro, estas cifras se mueven con la lista. */}
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-xl border border-border bg-surface-raised px-4 py-3 shadow-card">
         <Cifra etiqueta="Contratos" valor={r ? r.contratos.toLocaleString("es-CR") : "—"} nota="en el filtro" />
         <Cifra
@@ -151,6 +170,27 @@ export function CarteraPage() {
         <Select label="Modalidad" value={modalidadId} onChange={(e) => setModalidadId(e.target.value)} options={opciones(cat?.modalidades, "Todas")} className="min-w-40" />
         <Select label="Forma de pago" value={formaPagoId} onChange={(e) => setFormaPagoId(e.target.value)} options={opciones(cat?.formas_pago, "Todas")} className="min-w-48" />
         <Select label="Asociación" value={asociacionId} onChange={(e) => setAsociacionId(e.target.value)} options={opciones(cat?.asociaciones, "Todas")} className="min-w-40" />
+        <Select
+          label="Gestor"
+          value={gestorFiltro}
+          onChange={(e) => setGestorFiltro(e.target.value)}
+          options={[
+            { value: "", label: "Todos" },
+            // «Sin asignar» va PRIMERO y con su número: es la lista de trabajo del supervisor,
+            // no una opción más del menú.
+            {
+              value: "sin",
+              label: gestoresQ.data
+                ? `Sin asignar (${gestoresQ.data.sin_asignar.toLocaleString("es-CR")})`
+                : "Sin asignar",
+            },
+            ...(gestoresQ.data?.items ?? []).map((g) => ({
+              value: g.id,
+              label: `${g.nombre} (${g.contratos.toLocaleString("es-CR")})`,
+            })),
+          ]}
+          className="min-w-44"
+        />
         <Select
           label="Ordenar por"
           value={orden}
@@ -182,6 +222,71 @@ export function CarteraPage() {
         </label>
       </div>
 
+      {/* REPARTIR LA CARTERA (mig 0132).
+          Va por FILTRO y no contrato por contrato porque así lo pidió la Jefatura: «hay que
+          asignarlos, lo cual debe ser una forma rápida y sencilla cuando son cientos o miles».
+          El número del botón es el MISMO que mide el encabezado, y por eso está a la vista: lo
+          que se reparte es exactamente lo que la pantalla está mostrando. */}
+      {/* Pidió «mi cartera» y nadie lo vinculó todavía. Decirlo con todas las letras y con el
+          camino: un filtro vacío sin explicación parece que la cartera no existe. */}
+      {quiereLaMia && !miGestor && !gestoresQ.isPending && (
+        <div className="rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm">
+          Su usuario todavía no está vinculado a ningún gestor de cobro, así que esta pantalla le
+          muestra la cartera completa y no la suya.{" "}
+          <span className="text-content-muted">
+            El supervisor hace el vínculo en Cuentas por cobrar › Gestores.
+          </span>
+        </div>
+      )}
+
+      {puede("cxc.asignar_gestor") && total > 0 && (
+        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface-raised px-4 py-3">
+          <Select
+            label="Pasarle lo filtrado a"
+            value={gestorDestino}
+            onChange={(e) => {
+              setGestorDestino(e.target.value);
+              setConfirmando(false);
+            }}
+            options={[
+              { value: "", label: "Elija un gestor" },
+              ...(gestoresQ.data?.items ?? [])
+                .filter((g) => g.activo)
+                .map((g) => ({ value: g.id, label: g.nombre })),
+            ]}
+            className="min-w-56"
+          />
+          <Button
+            variant={confirmando ? "primary" : "secondary"}
+            disabled={!gestorDestino || asignar.isPending}
+            onClick={() => {
+              // Más de 500 pide un segundo clic. No es burocracia: con un filtro mal puesto,
+              // un clic le cambia el dueño a toda la cartera y no hay forma de saber cuál tenía
+              // cada contrato antes.
+              if (total > 500 && !confirmando) {
+                setConfirmando(true);
+                return;
+              }
+              setConfirmando(false);
+              asignar.mutate({ filtros, gestor_id: gestorDestino, por_filtro: true });
+            }}
+          >
+            {asignar.isPending
+              ? "Asignando…"
+              : confirmando
+                ? `Sí, pasarle los ${total.toLocaleString("es-CR")}`
+                : `Asignar ${total.toLocaleString("es-CR")} contrato${total === 1 ? "" : "s"}`}
+          </Button>
+          {asignar.isSuccess && !asignar.isPending && (
+            <span className="pb-2 text-xs text-content-muted">
+              {asignar.data.asignados.toLocaleString("es-CR")} cambiaron de dueño
+              {asignar.data.asignados < total && ` · ${(total - asignar.data.asignados).toLocaleString("es-CR")} ya eran de esa persona`}
+            </span>
+          )}
+          {asignar.isError && <span className="pb-2 text-xs text-negativo">{mensajeError(asignar.error)}</span>}
+        </div>
+      )}
+
       {carteraQ.isPending ? (
         <LoadingState label="Cargando la cartera" />
       ) : carteraQ.isError ? (
@@ -190,7 +295,7 @@ export function CarteraPage() {
         <EmptyState
           message={
             total === 0 && !q && !conSaldo && !enRevision
-              ? "Todavía no hay cartera cargada. Empezá por «Importar cartera»."
+              ? "Todavía no hay cartera cargada. Empiece por «Importar cartera»."
               : "Ningún contrato coincide con estos filtros."
           }
         />
@@ -208,6 +313,7 @@ export function CarteraPage() {
                   <TH className="text-right">Cargos</TH>
                   <TH className="text-right">Saldo</TH>
                   <TH>Mora</TH>
+                  <TH>Gestor</TH>
                   <TH className="text-right">Origen</TH>
                 </TR>
               </THead>
@@ -266,6 +372,11 @@ export function CarteraPage() {
                     </TD>
                     <TD>
                       <Badge tone={tonoTramo(c.dias_mora_max, c.cargos_abiertos)}>{etiquetaMora(c)}</Badge>
+                    </TD>
+                    {/* Quién lo cobra, según el archivo de cartera. «Sin asignar» NO es un vacío
+                        cualquiera: es la lista de trabajo del supervisor. */}
+                    <TD className="max-w-[11rem] truncate text-xs">
+                      {c.gestor_origen || <span className="text-content-muted">Sin asignar</span>}
                     </TD>
                     {/* El dato del sistema viejo, para poder comparar durante la corrida en
                         paralelo. No manda: el tramo lo calcula el ERP con la mora real. */}

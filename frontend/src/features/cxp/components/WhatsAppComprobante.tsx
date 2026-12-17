@@ -89,15 +89,15 @@ export function WhatsAppComprobante({
         />
         <p className="mb-4 mt-1 text-[11px] text-content-muted">
           {telefonoFicha
-            ? "Es el número de la ficha. Podés cambiarlo para este envío; la ficha no se toca."
-            : "Este proveedor no tiene número en la ficha: el que escribas queda guardado ahí."}
+            ? "Es el número de la ficha. Puede cambiarlo para este envío; la ficha no se toca."
+            : "Este proveedor no tiene número en la ficha: el que escriba queda guardado ahí."}
         </p>
 
         {/* Esto NO es una advertencia de relleno: es el único paso que el sistema no puede hacer. */}
         <div className="mb-4 rounded-lg border border-pendiente/40 bg-pendiente/5 px-3 py-2 text-xs text-content">
           WhatsApp no deja adjuntar archivos desde un enlace. Al continuar se{" "}
           <b>descarga el comprobante</b> y se abre el chat con el mensaje ya escrito:{" "}
-          <b>arrastrá el PDF al chat</b> antes de enviarlo.
+          <b>arrastre el PDF al chat</b> antes de enviarlo.
         </div>
 
         <div className="flex justify-end gap-2">

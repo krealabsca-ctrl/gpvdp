@@ -1,0 +1,1 @@
+-- Reversa de la 0141 NEUTRALIZADA: no hay nada que deshacer (la up no cambia datos).

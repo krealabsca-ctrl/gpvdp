@@ -18,13 +18,13 @@ export function mensajeError(err: unknown): string {
     }
     switch (err.status) {
       case 403:
-        return "No tenés permiso para esta acción en esta empresa.";
+        return "No tiene permiso para esta acción en esta empresa.";
       case 404:
         return "No se encontró el recurso solicitado.";
       case 409:
         return "Conflicto: el recurso ya existe o el estado no lo permite.";
       case 422:
-        return "No se pudo procesar: revisá los datos (regla de negocio).";
+        return "No se pudo procesar: revise los datos (regla de negocio).";
       default:
         return "Ocurrió un error al comunicarse con el servidor.";
     }

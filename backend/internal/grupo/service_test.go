@@ -155,7 +155,7 @@ func TestTotalParcialLoConfiesa(t *testing.T) {
 	if len(res.Excluidas) != 1 || !strings.Contains(res.Excluidas[0], "1 empresa") {
 		t.Errorf("excluidas = %v, quiere avisar de 1 empresa", res.Excluidas)
 	}
-	if !strings.Contains(res.Aviso, "no tenés acceso") {
+	if !strings.Contains(res.Aviso, "no tiene acceso") {
 		t.Errorf("el aviso no explica la exclusión: %q", res.Aviso)
 	}
 	// Y no filtra el nombre de la que no puede ver.

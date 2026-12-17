@@ -97,7 +97,7 @@ export function CuadreArbolView({
         <BuscadorMultiple
           label={`Ver solo ${etiquetaPadre.toLowerCase()}`}
           leyendaVacio="todos"
-          placeholder={`Elegí uno o varios para comparar…`}
+          placeholder={`Elija uno o varios para comparar…`}
           opciones={opcConceptos}
           seleccion={elegidos}
           onChange={setElegidos}

@@ -259,7 +259,7 @@ describe("MiSegmentoPage", () => {
     for (const l of llamadas) expect(l).not.toHaveProperty("vista");
 
     // El desplegable: ni el título, ni la fecha de la cuenta que NO es la más atrasada.
-    expect(screen.queryByText(/Hasta cuándo está cargada cada una de tus cuentas/)).toBeNull();
+    expect(screen.queryByText(/Hasta cuándo está cargada cada una de sus cuentas/)).toBeNull();
     expect(screen.queryByText(/Davivienda Colones: /)).toBeNull();
     expect(screen.queryByText(/11\/09\/2026/)).toBeNull();
   });
@@ -272,7 +272,7 @@ describe("MiSegmentoPage", () => {
     expect(screen.queryByText(/BN Privado de Cartago es del/)).toBeNull();
     expect(screen.queryByText(/puede no estar importado todavía/)).toBeNull();
     expect(screen.queryByText(/^Mostrando Setiembre 2026/)).toBeNull();
-    expect(screen.queryByText(/Los créditos que ya están en tu partida/)).toBeNull();
+    expect(screen.queryByText(/Los créditos que ya están en su partida/)).toBeNull();
     // El total en colones tampoco por otro lado: 3.900,00 son los créditos de PARTIDA.
     expect(screen.queryByText(/3\s?900,00/)).toBeNull();
     // Y el paginador sigue diciendo cuántos son, que es lo que impide conciliar viendo una página.
@@ -291,7 +291,7 @@ describe("MiSegmentoPage", () => {
 
     fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-09-01" } });
     expect(
-      await screen.findByText(/Mostrando el rango de fechas que pediste, no el mes activo/),
+      await screen.findByText(/Mostrando el rango de fechas que pidió, no el mes activo/),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Volver a Setiembre 2026/ }));
     expect(screen.queryByText(/Mostrando el rango de fechas/)).toBeNull();
@@ -318,9 +318,9 @@ describe("MiSegmentoPage", () => {
     // El pie: la respuesta queda SIEMPRE en «Mis avisos»; en la fila, solo mientras el movimiento
     // siga acá. Ya no afirma que queda «en la fila» cuando el movimiento deja de aparecer.
     expect(screen.queryByText(/deja de aparecer acá/)).toBeNull();
-    expect(screen.getByText(/La respuesta a cada aviso tuyo queda siempre en «Mis avisos»/)).toBeInTheDocument();
+    expect(screen.getByText(/La respuesta a cada aviso suyo queda siempre en «Mis avisos»/)).toBeInTheDocument();
     expect(screen.getByText(/mientras siga en esta lista y no haya otro aviso abierto sobre él/)).toBeInTheDocument();
-    expect(screen.getByText(/si esperás uno que no ves, buscalo con «Falta un movimiento»/)).toBeInTheDocument();
+    expect(screen.getByText(/si espera uno que no ve, búsquelo con «Falta un movimiento»/)).toBeInTheDocument();
   });
 
   it("«Está mal segmentado» manda el movimiento y el motivo", async () => {
@@ -371,7 +371,7 @@ describe("MiSegmentoPage", () => {
     await user.click(screen.getByRole("tab", { name: /Mis avisos/ }));
 
     // El faltante: lo que la persona escribió, en revisión.
-    const faltante = screen.getByText(/esperabas el 13\/08\/2026/).closest("tr") as HTMLElement;
+    const faltante = screen.getByText(/esperaba el 13\/08\/2026/).closest("tr") as HTMLElement;
     expect(within(faltante).getByText("ref. 10403957")).toBeInTheDocument();
     expect(within(faltante).getByText("En revisión")).toBeInTheDocument();
     expect(within(faltante).getByText("«depósito de la planilla»")).toBeInTheDocument();
@@ -397,10 +397,10 @@ describe("MiSegmentoPage", () => {
       cargado_hasta_cuenta: null,
       carga_por_cuenta: [],
       sin_alcance: true,
-      aviso: "Tu rol todavía no tiene partidas asignadas para consulta.",
+      aviso: "Su rol todavía no tiene partidas asignadas para consulta.",
     };
     montar({ partida: vacia });
-    expect(screen.getByText("Todavía no tenés ninguna partida asignada")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no tiene ninguna partida asignada")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
@@ -436,9 +436,9 @@ describe("MiSegmentoPage", () => {
       montar();
       await buscar(user);
 
-      expect(screen.getByText("Sí está, y es de tu partida.")).toBeInTheDocument();
+      expect(screen.getByText("Sí está, y es de su partida.")).toBeInTheDocument();
       expect(screen.getByText(/SINPE ROJAS/)).toBeInTheDocument();
-      expect(screen.queryByLabelText("¿Qué esperabas? *")).toBeNull();
+      expect(screen.queryByLabelText("¿Qué esperaba? *")).toBeNull();
     });
 
     it.each(["FUERA_DE_MI_PARTIDA", "NO_EXISTE"] as const)(
@@ -457,11 +457,11 @@ describe("MiSegmentoPage", () => {
         if (veredicto === "FUERA_DE_MI_PARTIDA") {
           // Desde el 23-set-2026 acá cae TAMBIÉN lo que nadie clasificó: se dice que existe y nada
           // más, sin nombrar cuenta, referencia ni descripción.
-          expect(screen.getByText("Sí entró ese monto ese día, pero no en tu partida.")).toBeInTheDocument();
+          expect(screen.getByText("Sí entró ese monto ese día, pero no en su partida.")).toBeInTheDocument();
           expect(screen.getByText(/otra partida, o todavía sin partida/)).toBeInTheDocument();
         }
         expect(screen.queryByRole("button", { name: "Es de mi partida" })).toBeNull();
-        await user.type(screen.getByLabelText("¿Qué esperabas? *"), "depósito de ventanilla");
+        await user.type(screen.getByLabelText("¿Qué esperaba? *"), "depósito de ventanilla");
         await user.type(screen.getByLabelText("Referencia (opcional)"), "REC-1");
         await user.click(screen.getByRole("button", { name: "Enviar el aviso" }));
         expect(avisar).toHaveBeenCalledWith(
@@ -537,7 +537,7 @@ describe("MiSegmentoPage", () => {
       },
     });
     expect(
-      screen.getByText("Todavía no entró nada de tu partida en Setiembre 2026."),
+      screen.getByText("Todavía no entró nada de su partida en Setiembre 2026."),
     ).toBeInTheDocument();
   });
 });

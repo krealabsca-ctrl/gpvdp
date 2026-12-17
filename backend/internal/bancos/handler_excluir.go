@@ -23,7 +23,7 @@ func (h *Handler) ExcluirMovimiento(c *gin.Context) {
 		Motivo string `json:"motivo"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "decí por qué se saca este movimiento")
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "diga por qué se saca este movimiento")
 		return
 	}
 	err := h.svc.ExcluirMovimiento(c.Request.Context(), claims.EmpresaID, c.Param("id"),

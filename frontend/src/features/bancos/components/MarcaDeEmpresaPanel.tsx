@@ -37,7 +37,7 @@ function Muestra({ color }: { color: string }) {
   if (!paleta) {
     return (
       <p className="text-sm text-content-muted">
-        Escribí un color en formato <code>#RRGGBB</code> para ver cómo queda.
+        Escriba un color en formato <code>#RRGGBB</code> para ver cómo queda.
       </p>
     );
   }

@@ -252,7 +252,7 @@ describe("CargasHechasPanel", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Vas a excluir 7 movimientos por ₡10\s?000\s?000,00 en débitos y ₡7\s?042\s?727,09 en créditos, del 02\/09\/2026 al 14\/09\/2026 en Promerica · Promerica Colinas/,
+        /Va a excluir 7 movimientos por ₡10\s?000\s?000,00 en débitos y ₡7\s?042\s?727,09 en créditos, del 02\/09\/2026 al 14\/09\/2026 en Promerica · Promerica Colinas/,
       ),
     ).toBeInTheDocument();
     expect(

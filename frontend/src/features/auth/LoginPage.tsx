@@ -16,11 +16,11 @@ import { BrandLogo } from "@/components/shell/BrandLogo";
 /** Traduce un error del backend a un mensaje de UI en español. */
 function mensajeError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 401) return "Credenciales inválidas. Revisá tu correo y contraseña.";
+    if (err.status === 401) return "Credenciales inválidas. Revise su correo y contraseña.";
     if (err.status === 422) return err.message || "Datos inválidos.";
     return err.message || "No se pudo iniciar sesión.";
   }
-  return "No se pudo conectar con el servidor. Intentá de nuevo.";
+  return "No se pudo conectar con el servidor. Intente de nuevo.";
 }
 
 export function LoginPage() {
@@ -59,7 +59,7 @@ export function LoginPage() {
           <CardHeader>
             <CardTitle>Iniciar sesión</CardTitle>
             {/* Antes repetía el nombre y el subtítulo que ya están en el logo de arriba. */}
-            <CardDescription>Ingresá con el correo de tu empresa.</CardDescription>
+            <CardDescription>Ingrese con el correo de su empresa.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>

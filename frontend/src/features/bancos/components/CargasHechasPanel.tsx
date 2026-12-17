@@ -383,14 +383,14 @@ function RevertirDialog({ it, onCerrar }: { it: ImportacionItem; onCerrar: () =>
           </>
         ) : (
           <>
-            Vas a excluir {frasePlata(it)}.{" "}
+            Va a excluir {frasePlata(it)}.{" "}
             <span className="font-medium">Las otras cargas de esa cuenta no se tocan.</span>
           </>
         )}
       </p>
       <p className="mt-2 text-sm text-content-muted">
         Los movimientos no se borran: quedan marcados y dejan de sumar en saldos, cuadre y reportes.
-        Si te equivocaste de carga, se deshace desde esta misma lista.
+        Si se equivocó de carga, se deshace desde esta misma lista.
       </p>
 
       <div className="mt-3">

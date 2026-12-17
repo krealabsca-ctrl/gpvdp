@@ -329,7 +329,7 @@ function FilaConsignada({ fila, puedeOperar }: { fila: ConsignadaSalida; puedeOp
           )}
           {/*
             El «a mano» de los casos que no son un uso normal. Existe porque el aviso de la fila
-            mandaba a «generá la factura a mano acá» y no había ninguna forma de hacerlo: o faltaba
+            mandaba a «genere la factura a mano acá» y no había ninguna forma de hacerlo: o faltaba
             la acción o mentía el texto. Lo que el negocio decidió es que estos casos se deciden,
             así que la acción existe pero pide confirmación explícita. La unidad DEVUELTA no lo
             ofrece nunca: lo que volvió al proveedor no se paga.
@@ -402,8 +402,8 @@ function FilaConsignada({ fila, puedeOperar }: { fila: ConsignadaSalida; puedeOp
           descripcion={
             <>
               Esta unidad <strong>no salió por un servicio</strong>: {fila.estado_legible}. El sistema
-              no decide solo si al proveedor le corresponde cobrarla, así que lo estás confirmando
-              vos. Si el proveedor asume el caso, no generés nada.
+              no decide solo si al proveedor le corresponde cobrarla, así que lo está confirmando
+              usted. Si el proveedor asume el caso, no genere nada.
               {fila.motivo_salida && (
                 <span className="mt-2 block text-content-muted">
                   Lo que se anotó al sacarla: «{fila.motivo_salida}»
@@ -442,7 +442,7 @@ function FilaConsignada({ fila, puedeOperar }: { fila: ConsignadaSalida; puedeOp
           descripcion={
             <>
               Se <strong>anula la provisión</strong> {fila.documento_consecutivo} y la unidad queda
-              enlazada a la factura real. Elegí cuál de las facturas de{" "}
+              enlazada a la factura real. Elija cuál de las facturas de{" "}
               <strong>{fila.proveedor}</strong> corresponde a esta unidad.
               <span className="mt-3 block">
                 <Select
@@ -471,7 +471,7 @@ function FilaConsignada({ fila, puedeOperar }: { fila: ConsignadaSalida; puedeOp
           pendiente={conciliar.isPending}
           onConfirmar={() => {
             if (documentoReal.trim() === "") {
-              toast.error("Pegá el identificador de la factura del proveedor.");
+              toast.error("Pegue el identificador de la factura del proveedor.");
               return;
             }
             conciliar.mutate(

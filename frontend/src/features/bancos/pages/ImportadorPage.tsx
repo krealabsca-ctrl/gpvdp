@@ -100,11 +100,11 @@ export function ImportadorPage() {
 
   function subir() {
     if (!cuentaId) {
-      toast.error("Elegí una cuenta bancaria primero.");
+      toast.error("Elija una cuenta bancaria primero.");
       return;
     }
     if (!archivo) {
-      toast.error("Seleccioná un archivo .xlsx.");
+      toast.error("Seleccione un archivo .xlsx.");
       return;
     }
     setRechazo("");
@@ -172,7 +172,7 @@ export function ImportadorPage() {
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <PageHeader
         title="Importador"
-        description="Subí un estado de cuenta en Excel (.xlsx) y confirmá los movimientos nuevos."
+        description="Suba un estado de cuenta en Excel (.xlsx) y confirme los movimientos nuevos."
       />
 
       <Card>
@@ -189,7 +189,7 @@ export function ImportadorPage() {
           ) : (
             <Select
               label="Cuenta bancaria"
-              placeholder="Elegí una cuenta"
+              placeholder="Elija una cuenta"
               value={cuentaId}
               onChange={(e) => setCuentaId(e.target.value)}
               options={cuentaOptions}
@@ -209,7 +209,7 @@ export function ImportadorPage() {
             )}
           >
             <p className="text-sm text-content-muted">
-              Arrastrá el archivo .xlsx aquí, o
+              Arrastre el archivo .xlsx aquí, o
             </p>
             <Button
               type="button"

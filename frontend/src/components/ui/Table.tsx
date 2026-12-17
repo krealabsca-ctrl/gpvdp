@@ -9,6 +9,23 @@
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
+/**
+ * COLUMNAS QUE SE CAEN CUANDO NO CABEN.
+ *
+ * `TableContainer` tiene `overflow-x-auto`, así que una tabla ancha nunca rompe la página: se
+ * esconde detrás de una barra de arrastre horizontal, que es peor, porque nada avisa de que
+ * falta algo. Medido el 16-dic-2026 en «Mi presupuesto», ventana de 1024: la tabla mes a mes
+ * pedía 905 px y el contenedor daba 590. Un tercio de las columnas, invisible.
+ *
+ * Con estas clases una columna se cae entera —encabezado y celdas— mientras no haya sitio. Se
+ * usan SOLO en columnas que el lector puede reponer de cabeza (una resta) o que traen un dato
+ * en una fila de doce; lo que contesta la pregunta de la pantalla se queda siempre.
+ *
+ * El corte sale del ancho útil medido: el contenedor es la ventana menos unos 434 px de menús,
+ * así que a 1024 quedan 590 px y a 1280 quedan 846.
+ */
+export const COL_DESDE_XL = "hidden xl:table-cell";
+
 /** Contenedor con overflow-x para que la tabla ancha no desborde la página. */
 export function TableContainer({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (

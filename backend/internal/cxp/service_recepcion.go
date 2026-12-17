@@ -152,10 +152,17 @@ func (s *Service) juzgarRecepcion(
 	}
 
 	// 3. El tipo. Solo la factura electrónica genera cuenta por pagar (decisión del Director
-	// Financiero, 2026-09-09). El resto NO se pierde: queda con su XML y su tipo, listo para
-	// cuando se apruebe lo de las notas de crédito.
+	// Financiero, 2026-09-09).
+	//
+	// LA NOTA DE CRÉDITO SÍ ENTRA, desde el 15-dic-2026, y no contradice esa decisión: entra
+	// con tipo NOTA_CREDITO y bloqueada para pago, así que no genera cuenta por pagar ninguna.
+	// Lo que hace es quedar disponible para restarse de la factura del proveedor, que es lo que
+	// la mig 0106 construyó y hasta hoy no tenía por dónde recibir nada: la nota llegaba, se
+	// descartaba acá, y la factura seguía viva por su total.
+	//
+	// El resto de los tipos sigue descartándose, y tampoco se pierde: queda con su XML y su tipo.
 	tipo := comprobantes[0].XMLName.Local
-	if tipo != TipoFacturaElectronica {
+	if tipo != TipoFacturaElectronica && tipo != TipoNotaCreditoElectronica {
 		if nombre, esDeHacienda := nombreDeTipo[tipo]; esDeHacienda {
 			return RecDescartada, "es un comprobante de tipo «" + nombre +
 				"», que no genera cuenta por pagar; se conserva para consulta", "", ""

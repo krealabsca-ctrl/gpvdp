@@ -25,7 +25,7 @@ import (
 )
 
 // ErrTelefonoInvalido: sin un número utilizable no hay a quién abrirle el chat.
-var ErrTelefonoInvalido = errors.New("cxp: escribí el número de WhatsApp del proveedor (8 dígitos, o con el código de país)")
+var ErrTelefonoInvalido = errors.New("cxp: escriba el número de WhatsApp del proveedor (8 dígitos, o con el código de país)")
 
 // MensajeWhatsApp es lo que la pantalla necesita para abrir el chat y adjuntar el comprobante.
 type MensajeWhatsApp struct {

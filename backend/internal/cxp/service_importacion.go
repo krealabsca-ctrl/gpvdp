@@ -239,6 +239,16 @@ func filaAInput(fila FilaImportada, provID string) (DocumentoInput, error) {
 		in.BloqueadoParaPago = true
 		in.BloqueoMotivo = "contado: confirmar si ya se pagó (caja chica, tarjeta o efectivo)"
 	}
+
+	// QUÉ CLASE DE COMPROBANTE ES (15-dic-2026). El .xlsx mezcla todo lo del mes en una sola lista
+	// y no trae una columna que lo diga, así que hasta hoy la nota de crédito entraba como una
+	// factura más: 90 vivas por ₡64.979.819,54, 65 de ellas al lado de su factura gemela.
+	//
+	// El dato sí venía en el archivo, adentro de la clave de Hacienda, que nadie leía para esto.
+	// `CrearDocumento` se encarga del resto (bloquearla para pago).
+	if t := tipoDeClave(fila.Clave); t != "" {
+		in.Tipo = t
+	}
 	return in, nil
 }
 
