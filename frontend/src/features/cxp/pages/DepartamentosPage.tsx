@@ -36,6 +36,7 @@ import {
   useCrearDepartamento,
   useDepartamentos,
   useDesactivarDepartamento,
+  useReactivarDepartamento,
   useQuitarValidador,
   useUsuariosEmpresa,
   useValidadores,
@@ -55,6 +56,7 @@ export function DepartamentosPage() {
   const crear = useCrearDepartamento();
   const actualizar = useActualizarDepartamento();
   const desactivar = useDesactivarDepartamento();
+  const reactivar = useReactivarDepartamento();
 
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(VACIO);
@@ -115,6 +117,13 @@ export function DepartamentosPage() {
   function desactivarDepartamento(d: Departamento) {
     desactivar.mutate(d.id, {
       onSuccess: () => toast.success(`Departamento "${d.nombre}" desactivado.`),
+      onError: (err) => toast.error(mensajeError(err)),
+    });
+  }
+
+  function reactivarDepartamento(d: Departamento) {
+    reactivar.mutate(d.id, {
+      onSuccess: () => toast.success(`«${d.nombre}» vuelve a estar disponible.`),
       onError: (err) => toast.error(mensajeError(err)),
     });
   }
@@ -216,7 +225,7 @@ export function DepartamentosPage() {
                       <Button size="sm" variant="secondary" onClick={() => editar(d)}>
                         Editar
                       </Button>
-                      {d.activo && (
+                      {d.activo ? (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -224,6 +233,19 @@ export function DepartamentosPage() {
                           loading={desactivar.isPending}
                         >
                           Desactivar
+                        </Button>
+                      ) : (
+                        /* EL CAMINO DE VUELTA (23-dic-2026). Sin este botón, desactivar era de
+                           una sola dirección: el nombre queda ocupado —es único por empresa, mire
+                           o no el estado— y en producción la empresa no pudo reordenar sus
+                           departamentos ni volver atrás. */
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => reactivarDepartamento(d)}
+                          loading={reactivar.isPending}
+                        >
+                          Activar
                         </Button>
                       )}
                     </div>

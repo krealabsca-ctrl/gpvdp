@@ -26,6 +26,7 @@ import {
   TH,
   THead,
   TR,
+  Cronometro,
 } from "@/components/ui";
 import { useToast } from "@/components/ui";
 import { formatFecha, formatMoneda, hoyCR } from "@/lib/format";
@@ -40,6 +41,7 @@ import {
 } from "@/features/cxc/hooks";
 import { cxcApi } from "@/api/cxc";
 import { RehacerCargos } from "@/features/cxc/components/RehacerCargos";
+import { ReaplicarSaldoAFavor } from "@/features/cxc/components/ReaplicarSaldoAFavor";
 import type { ConciliacionCobros, ConciliacionCxc } from "@/api/cxc";
 
 export function ImportarCxcPage() {
@@ -121,6 +123,7 @@ export function ImportarCxcPage() {
   const prevCobros = usePrevisualizarCobros();
   const confirmarCobros = useConfirmarCobros();
   const [confirmandoCobros, setConfirmandoCobros] = useState(false);
+  const [arrancoCobros, setArrancoCobros] = useState(0);
 
   function elegirPagos(f: File | null) {
     setArchivoPagos(f);
@@ -138,6 +141,7 @@ export function ImportarCxcPage() {
 
   function aplicarCobros() {
     if (!archivoPagos) return;
+    setArrancoCobros(Date.now());
     confirmarCobros.mutate(
       { archivo: archivoPagos, importacionId: impCobrosId },
       {
@@ -166,6 +170,8 @@ export function ImportarCxcPage() {
   const asocNuevas = reporte?.resolucion?.asociaciones_nuevas ?? [];
   const modDesc = reporte?.resolucion?.modalidades_desconocidas ?? [];
   const formasDesc = reporte?.resolucion?.formas_pago_desconocidas ?? [];
+  const gestNuevos = reporte?.resolucion?.gestores_nuevos ?? [];
+  const vendNuevos = reporte?.resolucion?.vendedores_nuevos ?? [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -216,6 +222,7 @@ export function ImportarCxcPage() {
                   {asocNuevas.length > 0 && <>asociaciones «{asocNuevas.join("», «")}»</>}
                 </div>
               )}
+              {avisoDePersonas(gestNuevos, vendNuevos)}
               {(modDesc.length > 0 || formasDesc.length > 0) && (
                 <div className="rounded-lg border border-pendiente/40 bg-pendiente/5 px-3 py-2 text-xs">
                   <b>No se crean solas</b> (gobiernan el ciclo de cobro y el factor de recuperación; esas filas
@@ -407,6 +414,7 @@ export function ImportarCxcPage() {
               borrarlos y rehacerlos. Vive acá, debajo de Generar, porque es la misma operación
               corregida y no una función aparte que haya que ir a buscar. */}
           <RehacerCargos desde={desde} hasta={hasta} />
+          <ReaplicarSaldoAFavor />
         </CardContent>
       </Card>
 
@@ -533,9 +541,27 @@ export function ImportarCxcPage() {
               ? `${repCobros.sin_identificar} entran a «sin identificar» para resolverlos después`
               : "",
             "Reimportar este mismo archivo no duplica nada: los cobros se reconocen por su consecutivo.",
+            // 53.880 cobros tardaron 3 m 51 s medidos, o sea unos 230 por segundo. Decirlo
+            // ANTES evita que el usuario dé por colgada una carga que está trabajando bien.
+            repCobros.filas > 5000
+              ? `Son muchas filas: puede tardar ${Math.max(
+                  1,
+                  Math.round(repCobros.filas / 230 / 60),
+                )} minuto(s). No cierre esta página mientras corre.`
+              : "",
           ].filter((x) => x !== "")}
           textoConfirmar="Registrar"
           pendiente={confirmarCobros.isPending}
+          mientrasEspera={
+            <>
+              Registrando {repCobros.filas - repCobros.anulados} cobros · llevamos{" "}
+              <b>
+                <Cronometro desde={arrancoCobros} />
+              </b>
+              . No cierre esta página: si la cierra, la carga sigue en el servidor pero usted no
+              verá el resultado.
+            </>
+          }
           onConfirmar={aplicarCobros}
           onCancelar={() => setConfirmandoCobros(false)}
         />
@@ -608,6 +634,41 @@ function Dato({
         {typeof v === "number" ? v.toLocaleString("es-CR") : v}
       </p>
       {nota && <p className="text-[10.5px] text-content-muted">{nota}</p>}
+    </div>
+  );
+}
+
+/** Los primeros nombres y «y N más». Con un maestro completo, la lista entera sería un muro. */
+export function resumirNombres(xs: string[]): string {
+  if (xs.length <= 3) return xs.join(", ");
+  return xs.slice(0, 3).join(", ") + ` y ${xs.length - 3} más`;
+}
+
+/**
+ * PERSONAS QUE EL ARCHIVO TRAE Y EL CATÁLOGO NO TIENE.
+ *
+ * Va aparte de las sedes porque son gente: un maestro completo puede traer decenas de vendedores
+ * de un golpe, y crearlos sin decirlo es justo lo que esta previsualización existe para evitar.
+ * Se cuentan y se nombran los primeros; la lista entera vive en el tooltip, para que cuarenta
+ * nombres no tapen el resto del reporte.
+ */
+export function avisoDePersonas(gestores: string[], vendedores: string[]) {
+  if (gestores.length === 0 && vendedores.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-accent/40 bg-accent/5 px-3 py-2 text-xs">
+      <b>Personas nuevas en el catálogo:</b>{" "}
+      {gestores.length > 0 && (
+        <span title={gestores.join(" · ")}>
+          {gestores.length} {gestores.length === 1 ? "gestor" : "gestores"} ({resumirNombres(gestores)})
+          {vendedores.length > 0 && " · "}
+        </span>
+      )}
+      {vendedores.length > 0 && (
+        <span title={vendedores.join(" · ")}>
+          {vendedores.length} {vendedores.length === 1 ? "vendedor" : "vendedores"} (
+          {resumirNombres(vendedores)})
+        </span>
+      )}
     </div>
   );
 }

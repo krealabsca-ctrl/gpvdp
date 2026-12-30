@@ -2641,8 +2641,11 @@ export const bancosApi = {
    * Los departamentos de la empresa. Es el MISMO catálogo que usa CxP (una sola tabla): editarlo
    * acá lo cambia allá, que es justamente lo que se quiere.
    */
-  departamentosDeBancos(): Promise<DepartamentoRef[]> {
-    return apiFetch<DepartamentoRef[]>("/bancos/catalogo/departamentos", { method: "GET" });
+  departamentosDeBancos(incluirInactivos = false): Promise<DepartamentoRef[]> {
+    return apiFetch<DepartamentoRef[]>("/bancos/catalogo/departamentos", {
+      method: "GET",
+      query: incluirInactivos ? { incluir_inactivos: true } : {},
+    });
   },
   crearDepartamento(nombre: string, codigo = ""): Promise<DepartamentoRef> {
     return apiFetch<DepartamentoRef>("/bancos/catalogo/departamentos", {

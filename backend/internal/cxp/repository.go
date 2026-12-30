@@ -65,6 +65,7 @@ type Repository interface {
 	CrearDepartamento(ctx context.Context, empresaID string, in DepartamentoInput) (Departamento, error)
 	ActualizarDepartamento(ctx context.Context, empresaID, id string, in DepartamentoInput) (Departamento, error)
 	DesactivarDepartamento(ctx context.Context, empresaID, id string) error
+	ReactivarDepartamento(ctx context.Context, empresaID, id string) error
 	EnsureDepartamentos(ctx context.Context) error
 
 	// Validación por departamento (control operativo de área).
@@ -338,7 +339,37 @@ type Repository interface {
 	AbrirMes(ctx context.Context, empresaID string, filas []PeriodoNuevo) (int, error)
 	ListarPeriodos(ctx context.Context, empresaID string, f FiltrosPeriodo) ([]PeriodoResponsabilidad, error)
 	CerrarPeriodo(ctx context.Context, empresaID, id string, c CierrePeriodo, usuarioID string) error
-	ReabrirPeriodo(ctx context.Context, empresaID, id, motivo string) error
+	ReabrirPeriodo(ctx context.Context, empresaID, id, motivo, usuarioID string) error
+	// BitacoraDelPeriodo lee la historia de UN mes. Recibe el alcance porque el detalle tiene que
+	// comprobarlo igual que el listado: sin eso bastaría con adivinar un id para leer la historia
+	// de una responsabilidad que no le toca.
+	BitacoraDelPeriodo(ctx context.Context, empresaID, periodoID string, a Alcance) ([]LineaDeBitacora, error)
+
+	// ── El calendario de días hábiles (migración 0143) ──
+	//
+	// Los feriados del país no llevan empresa y los ven todas; los propios de una empresa, solo
+	// ella. AniosConFeriados es lo que impide que el cálculo invente: un año sin cargar NO es un
+	// año sin feriados.
+	ListarFeriados(ctx context.Context, empresaID, desde, hasta string) ([]Feriado, error)
+	AniosConFeriados(ctx context.Context, empresaID string) ([]int, error)
+	CrearFeriado(ctx context.Context, empresaID string, in FeriadoInput, usuarioID string) (string, error)
+	EliminarFeriado(ctx context.Context, empresaID, id string) error
+
+	// ── Los recordatorios (migración 0144) ──
+	//
+	// ReservarRecordatorio es el candado contra el correo repetido: devuelve ErrRecordatorioYaEnviado
+	// cuando ese aviso ya salió hoy, que es el resultado normal —no un fallo— de las otras tres
+	// pasadas del día.
+	PendientesParaRecordar(ctx context.Context, empresaID string, desde, hasta time.Time) ([]PendienteParaAvisar, error)
+	ReservarRecordatorio(ctx context.Context, empresaID, clase, usuarioID string, dia time.Time, cuantas int) (string, error)
+	AnotarFalloRecordatorio(ctx context.Context, id, motivo string) error
+	RecordatoriosEnviados(ctx context.Context, empresaID string, limite int) ([]RecordatorioEnviado, error)
+	EmpresasConRecordatorios(ctx context.Context) ([]string, error)
+
+	// ── La apertura automática del mes (migración 0145) ──
+	AnotarAperturaDelMes(ctx context.Context, empresaID, periodo string, cuantas int) error
+	AperturasAutomaticas(ctx context.Context, empresaID string, limite int) ([]AperturaDelMes, error)
+	EmpresasConApertura(ctx context.Context) ([]string, error)
 	IDsConFilaEnElMes(ctx context.Context, empresaID, periodo string) (map[string]bool, error)
 	// UltimaFechaBanco: hasta dónde alcanzan los datos para poder afirmar que algo está vencido.
 	UltimaFechaBanco(ctx context.Context, empresaID string) (string, error)

@@ -25,9 +25,15 @@ type Handler struct {
 // NewHandler construye el handler de CxC.
 func NewHandler(svc *Service, log *zap.Logger) *Handler { return &Handler{svc: svc, log: log} }
 
-// TopeArchivo es el máximo que se acepta subir. Un archivo de 70 000 contratos ronda los
-// 20 MB; 64 dan aire sin dejar la puerta abierta a un archivo absurdo.
-const TopeArchivo = 64 << 20
+// TopeArchivo es el máximo que se acepta subir.
+//
+// Va A LA PAR del Caddyfile a propósito: mientras el proxy cortaba en 24 MB y esto aceptaba
+// 64, un archivo de 40 MB pasaba este control y moría en el proxy con un error que no decía
+// nada. El número que manda es el más bajo de los dos, así que tenerlos distintos solo sirve
+// para esconder cuál es.
+//
+// 256 MB dan para unas 650.000 filas. Un archivo de pagos de un año ronda los 21 MB.
+const TopeArchivo = 256 << 20
 
 func (h *Handler) claims(c *gin.Context) (empresaID, rol, usuarioID string, ok bool) {
 	cl, existe := auth.ClaimsFromContext(c)
@@ -44,7 +50,7 @@ func (h *Handler) Catalogos(c *gin.Context) {
 	if !ok {
 		return
 	}
-	cat, err := h.svc.Catalogos(c.Request.Context(), empresaID)
+	cat, err := h.svc.Catalogos(c.Request.Context(), empresaID, filtrosDeQuery(c))
 	if err != nil {
 		h.error(c, err, "catalogos")
 		return
@@ -98,7 +104,7 @@ func (h *Handler) PlantillaCartera(c *gin.Context) {
 	if !ok {
 		return
 	}
-	cat, err := h.svc.Catalogos(c.Request.Context(), empresaID)
+	cat, err := h.svc.Catalogos(c.Request.Context(), empresaID, filtrosDeQuery(c))
 	if err != nil {
 		h.error(c, err, "plantilla-cartera")
 		return
@@ -209,9 +215,9 @@ func (h *Handler) archivoDe(c *gin.Context) ([]byte, string, error) {
 		// sobra un megabyte o cincuenta, ni si conviene partir el archivo en dos o en veinte.
 		// Con las dos cifras a la vista la decisión se toma sola.
 		//
-		// Y lleva el aviso del proxy porque el límite EFECTIVO puede ser más bajo: el Caddyfile
-		// del despliegue corta en 24 MB, así que un archivo de 40 MB pasa este control y muere
-		// antes de llegar acá, con un error del servidor web que no dice nada de esto.
+		// El Caddyfile del despliegue corta en el MISMO número, así que lo que pasa de acá
+		// llega: cuando los dos topes eran distintos, el archivo moría en el proxy con un
+		// error del servidor web que no mencionaba ningún tamaño.
 		return nil, "", fmt.Errorf(
 			"el archivo pesa %s y el máximo es %s. Partilo en varios y subilos de a uno "+
 				"—reimportar no duplica—. Si el sistema está detrás de un proxy, el tope real "+
@@ -240,6 +246,8 @@ func (h *Handler) error(c *gin.Context, err error, op string) {
 		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, err.Error())
 	case errors.Is(err, ErrArchivoVacio), errors.Is(err, ErrSinEncabezado), errors.Is(err, ErrSinFilas):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, err.Error())
+	case errors.Is(err, ErrPeriodoInvalido):
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, err.Error())
 	case errors.Is(err, ErrSinDesde), errors.Is(err, ErrRangoInvalido), errors.Is(err, ErrRangoDemasiadoAmplio):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, err.Error())
 	// Rehacer los cargos se confirma con el número exacto del plan. Que no coincida es un
@@ -657,4 +665,55 @@ func (h *Handler) RegenerarCargos(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// DiagnosticoSinIdentificar: el retrato del dinero sin dueño, agrupado por contrato y con la
+// causa de cada uno. Sin esto la bandeja no se puede trabajar: son 660 líneas que el operador
+// intentaría identificar una por una, y las 660 fracasarían porque el contrato no existe.
+func (h *Handler) DiagnosticoSinIdentificar(c *gin.Context) {
+	empresaID, _, _, ok := h.claims(c)
+	if !ok {
+		return
+	}
+	d, err := h.svc.DiagnosticarSinIdentificar(c.Request.Context(), empresaID)
+	if err != nil {
+		h.error(c, err, "diagnosticar el dinero sin identificar")
+		return
+	}
+	c.JSON(http.StatusOK, d)
+}
+
+// PlanReaplicacion GET /v1/cxc/cobros/reaplicar/plan — cuánta plata a favor podría aplicarse.
+func (h *Handler) PlanReaplicacion(c *gin.Context) {
+	empresaID, _, _, ok := h.claims(c)
+	if !ok {
+		return
+	}
+	plan, err := h.svc.PlanDeReaplicacion(c.Request.Context(), empresaID)
+	if err != nil {
+		h.error(c, err, "plan de reaplicación")
+		return
+	}
+	c.JSON(http.StatusOK, plan)
+}
+
+// ReaplicarSaldoAFavor POST /v1/cxc/cobros/reaplicar
+func (h *Handler) ReaplicarSaldoAFavor(c *gin.Context) {
+	empresaID, _, usuarioID, ok := h.claims(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		ConfirmarContratos int `json:"confirmar_contratos"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "no se entendió la confirmación")
+		return
+	}
+	hecho, plan, err := h.svc.ReaplicarSaldoAFavor(c.Request.Context(), empresaID, usuarioID, in.ConfirmarContratos)
+	if err != nil {
+		h.error(c, err, "reaplicar saldo a favor")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"hecho": hecho, "plan": plan})
 }

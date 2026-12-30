@@ -285,7 +285,7 @@ export function usePagarCorrida() {
       invalidarCorridas(qc, empresaId, id);
       // El pago descuenta saldos de deducciones: refrescar empleados y sus deducciones.
       void qc.invalidateQueries({ queryKey: queryKeys.rrhh.empleadosRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["rrhh", "deducciones", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["rrhh", empresaId, "deducciones"] });
     },
   });
 }
@@ -362,7 +362,7 @@ export function usePagarFiniquito() {
       invalidarFiniquitos(qc, empresaId, id);
       // El pago da de baja la ficha y cierra sus deducciones.
       void qc.invalidateQueries({ queryKey: queryKeys.rrhh.empleadosRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["rrhh", "deducciones", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["rrhh", empresaId, "deducciones"] });
     },
   });
 }

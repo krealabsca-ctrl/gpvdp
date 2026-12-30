@@ -61,6 +61,10 @@ var aliasContrato = map[string][]string{
 	// La trae el archivo real y hasta la mig 0131 se leía y se tiraba: la cartera entraba sin
 	// dueño. El nombre viene escrito a mano («Tatiana Yescas»), no un código.
 	"gestor": {"gestor", "gestor de cobro", "gestor de cobros", "cobrador"},
+	// Quién VENDIÓ el contrato, que no es quien lo cobra. La Jefatura avisó el 23-dic-2026 que
+	// el reporte maestro ya la trae; hasta que ese archivo llegue, los contratos entran con el
+	// campo vacío y eso no es un defecto, es que el dato todavía no vino.
+	"vendedor": {"vendedor", "asesor", "asesor de ventas", "vendedor asignado", "ejecutivo"},
 }
 
 // FilaContrato es una fila del archivo ya interpretada, con los motivos por los que
@@ -101,6 +105,9 @@ type FilaContrato struct {
 	// GestorOrigen: quién cobra este contrato según el archivo. Nombre a mano, no un usuario
 	// del ERP: el empate lo hace el supervisor, no el importador.
 	GestorOrigen string `json:"gestor_origen"`
+	// VendedorOrigen: quién vendió este contrato según el archivo. Como el gestor, es un nombre
+	// escrito a mano y no un código, así que se guarda tal cual y aparte del catálogo.
+	VendedorOrigen string `json:"vendedor_origen"`
 
 	Motivos []string `json:"motivos"`
 }
@@ -163,6 +170,7 @@ func LeerContratos(h Hoja, r ReglasImportacion) ([]FilaContrato, error) {
 			EstadoOrigen:    celda(fila, cols["estado"]),
 			MorosidadOrigen: celda(fila, cols["morosidad"]),
 			GestorOrigen:    celda(fila, cols["gestor"]),
+			VendedorOrigen:  celda(fila, cols["vendedor"]),
 		}
 		f.RazonSocial, f.Plaza = partirSede(f.SedeCruda)
 

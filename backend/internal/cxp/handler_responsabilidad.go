@@ -45,6 +45,12 @@ type responsabilidadRequest struct {
 	Notas           string `json:"notas"`
 	TitularID       string `json:"titular_id" validate:"omitempty,uuid"`
 	SuplenteID      string `json:"suplente_id" validate:"omitempty,uuid"`
+	// ConvencionDiaHabil VACÍA significa «no se declaró», y entonces no se toca: al crear manda
+	// el valor de fábrica de la columna y al editar se conserva lo que el acuerdo ya tenía. Sin
+	// esa distinción, un cliente que no mande el campo le cambiaría la regla de fecha a un
+	// acuerdo que nadie tocó. El `oneof` evita que un valor inventado llegue hasta el CHECK de la
+	// base, donde saldría como un 500 en vez de como un error del formulario.
+	ConvencionDiaHabil string `json:"convencion_dia_habil" validate:"omitempty,oneof=NINGUNA ANTERIOR SIGUIENTE"`
 }
 
 func (r responsabilidadRequest) aInput() ResponsabilidadInput {
@@ -57,6 +63,7 @@ func (r responsabilidadRequest) aInput() ResponsabilidadInput {
 		EsperaFactura: r.EsperaFactura, Deducible: r.Deducible,
 		ClasificacionID: r.ClasificacionID, DepartamentoID: r.DepartamentoID,
 		Notas: r.Notas, TitularID: r.TitularID, SuplenteID: r.SuplenteID,
+		ConvencionDiaHabil: r.ConvencionDiaHabil,
 	}
 }
 
@@ -287,6 +294,20 @@ func (h *Handler) CerrarPeriodo(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// BitacoraDelPeriodo GET /v1/cxp/responsabilidades/periodos/:id/bitacora
+func (h *Handler) BitacoraDelPeriodo(c *gin.Context) {
+	empresaID, rol, usuarioID, ok := ctxResponsabilidad(c)
+	if !ok {
+		return
+	}
+	lineas, err := h.svc.BitacoraDelPeriodo(c.Request.Context(), empresaID, rol, usuarioID, c.Param("id"))
+	if err != nil {
+		h.responderError(c, err, "bitacora-periodo")
+		return
+	}
+	c.JSON(http.StatusOK, lineas)
 }
 
 type reabrirPeriodoRequest struct {

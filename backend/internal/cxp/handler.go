@@ -326,7 +326,8 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		errors.Is(err, ErrTelefonoInvalido), errors.Is(err, ErrEmailDestinoInvalido),
 		errors.Is(err, ErrTipoAdjuntoInvalido):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
-	case errors.Is(err, ErrProveedorDuplicado), errors.Is(err, ErrDocumentoDuplicado), errors.Is(err, ErrDepartamentoDuplicado):
+	case errors.Is(err, ErrProveedorDuplicado), errors.Is(err, ErrDocumentoDuplicado), errors.Is(err, ErrDepartamentoDuplicado),
+		errors.Is(err, ErrDepartamentoInactivoConEseNombre):
 		httpx.Abort(c, http.StatusConflict, httpx.CodeConflicto, sinPrefijoCxP(err))
 	case errors.Is(err, ErrTransicionInvalida), errors.Is(err, ErrYaAprobado):
 		httpx.Abort(c, http.StatusConflict, httpx.CodeConflicto, sinPrefijoCxP(err))
@@ -395,7 +396,22 @@ func (h *Handler) responderError(c *gin.Context, err error, op string) {
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
 	case errors.Is(err, ErrMotivoObligatorio), errors.Is(err, ErrPruebaObligatoria),
 		errors.Is(err, ErrSinComprobanteNoDeducible), errors.Is(err, ErrRespaldoSinArchivo),
-		errors.Is(err, ErrPeriodicidadInvalida):
+		errors.Is(err, ErrPeriodicidadInvalida), errors.Is(err, ErrMismoTitularYSuplente):
+		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
+	// El calendario de días hábiles (mig 0143). Repetir una fecha es un conflicto —el feriado ya
+	// está y no hay nada que arreglar—, mientras que el nombre vacío y la fecha ilegible son
+	// errores del formulario.
+	case errors.Is(err, ErrFeriadoNoEncontrado):
+		httpx.Abort(c, http.StatusNotFound, httpx.CodeNoEncontrado, sinPrefijoCxP(err))
+	// ErrRecordatorioYaEnviado no es una falla: es el candado contra el correo repetido. Llega
+	// acá solo si alguna vez se deja de consumir en el servicio, y entonces 409 dice exactamente
+	// lo que pasó —ese aviso ya salió hoy— en vez de un «error interno».
+	case errors.Is(err, ErrRecordatorioYaEnviado):
+		c.JSON(http.StatusConflict, gin.H{"error": "ese recordatorio ya salió hoy"})
+	case errors.Is(err, ErrFeriadoRepetido):
+		httpx.Abort(c, http.StatusConflict, httpx.CodeConflicto, sinPrefijoCxP(err))
+	case errors.Is(err, ErrFeriadoSinNombre), errors.Is(err, ErrFeriadoFechaInvalida),
+		errors.Is(err, ErrConvencionInvalida):
 		httpx.Abort(c, http.StatusUnprocessableEntity, httpx.CodeReglaNegocio, sinPrefijoCxP(err))
 	default:
 		// Red de seguridad: id UUID inválido (22P02) o fecha inválida (22007/22008) → 400, no 500.

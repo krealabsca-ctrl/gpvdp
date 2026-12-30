@@ -168,6 +168,14 @@ func run(migrateOnly bool) error {
 	plantillasH := plantillas.NewHandler(plantillasSvc, logger)
 	cxpSvc.SetPlantillas(plantillasSvc)
 
+	// Los recordatorios de las responsabilidades (migración 0144). Va DESPUÉS de SetPlantillas
+	// a propósito: arrancarlo antes dejaría una ventana en la que los correos saldrían con el
+	// texto de fábrica en vez del que la empresa escribió.
+	//
+	// No se enciende acá: el proceso le pregunta a la base qué empresas lo tienen activado, y el
+	// parámetro nace apagado. Si nadie lo encendió, este bucle no manda un solo correo.
+	go correrSchedulerResponsabilidades(ctx, cxpSvc, logger)
+
 	// RRHH / Nómina (Fase 3): siembra el catálogo base de conceptos (idempotente).
 	// Los de sistema nacen con banderas bloqueadas: comisiones/bonos habituales SON salario.
 	nominaSvc := nomina.NewService(nomina.NewRepository(pool), audit, logger)
@@ -282,6 +290,79 @@ func run(migrateOnly bool) error {
 		return fmt.Errorf("apagado: %w", err)
 	}
 	return nil
+}
+
+// correrSchedulerResponsabilidades abre el mes solo (migración 0145) y manda los avisos (0144).
+//
+// Despierta cada 6 horas y NO lleva cuenta de lo que mandó: la cuenta la lleva la base, con un
+// UNIQUE por (empresa, clase, persona, día). Por eso cuatro despertares producen un correo, y por
+// eso reiniciar el servidor cinco veces en una mañana tampoco duplica nada.
+//
+// SOLO ESCRIBE EN HORARIO DE OFICINA (7 a 19, hora de Costa Rica). Un ticker de 6 horas que
+// arranca de madrugada le mandaría a la gente un recordatorio de trabajo a las 3 a.m.; el aviso
+// espera al siguiente ciclo y sale a una hora en la que alguien puede hacer algo con él.
+//
+// Nunca tumba el servidor: todo fallo se registra y se reintenta en el próximo ciclo.
+func correrSchedulerResponsabilidades(ctx context.Context, svc *cxp.Service, logger *zap.Logger) {
+	tick := time.NewTicker(6 * time.Hour)
+	defer tick.Stop()
+	revisar := func() {
+		ahora := time.Now()
+
+		// PRIMERO se abre el mes, y SIN la restricción de horario. Son dos cosas distintas:
+		// abrir el mes no le escribe a nadie —crea las filas que alguien tendría que crear
+		// igual— y si el servidor arranca a las 3 de la mañana del día 1, mejor que la lista
+		// exista desde esa hora. Además tiene que correr ANTES que los avisos: un mes sin abrir
+		// no tiene de qué avisar.
+		if empresas, err := svc.EmpresasConApertura(ctx); err != nil {
+			logger.Warn("apertura automática: no se pudo saber qué empresas la tienen encendida", zap.Error(err))
+		} else {
+			for _, empresaID := range empresas {
+				res, err := svc.AbrirElMesSolo(ctx, empresaID, ahora)
+				if err != nil {
+					logger.Warn("apertura automática: falló", zap.String("empresa", empresaID), zap.Error(err))
+					continue
+				}
+				if res.Creadas > 0 {
+					logger.Info("el mes se abrió solo", zap.String("empresa", empresaID),
+						zap.String("periodo", res.Periodo), zap.Int("filas", res.Creadas))
+				}
+			}
+		}
+
+		// Los avisos sí esperan al horario de oficina: un recordatorio de trabajo a las 3 a.m.
+		// no lo puede atender nadie.
+		if h := ahora.In(cxp.ZonaCR).Hour(); h < 7 || h >= 19 {
+			return
+		}
+		empresas, err := svc.EmpresasConRecordatorios(ctx)
+		if err != nil {
+			logger.Warn("recordatorios: no se pudo saber qué empresas los tienen encendidos", zap.Error(err))
+			return
+		}
+		for _, empresaID := range empresas {
+			res, err := svc.CorrerRecordatorios(ctx, empresaID, ahora)
+			if err != nil {
+				logger.Warn("recordatorios: falló la corrida", zap.String("empresa", empresaID), zap.Error(err))
+				continue
+			}
+			if res.Enviados > 0 || res.Fallidos > 0 || len(res.SinCorreo) > 0 {
+				logger.Info("recordatorios enviados",
+					zap.String("empresa", empresaID), zap.String("dia", res.Dia),
+					zap.Int("enviados", res.Enviados), zap.Int("fallidos", res.Fallidos),
+					zap.Int("sin_correo", len(res.SinCorreo)), zap.Bool("resumen_semanal", res.Resumen))
+			}
+		}
+	}
+	revisar() // al arrancar, por si hoy toca y el proceso estuvo caído
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			revisar()
+		}
+	}
 }
 
 // correrSchedulerBCCR dispara el sync del BCCR una vez al día en días 1/15/último.

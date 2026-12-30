@@ -59,6 +59,8 @@ import {
   KeyRound,
   Paperclip,
   CalendarCheck,
+  Award,
+  Target,
   UserCheck,} from "lucide-react";
 
 export interface NavPage {
@@ -363,6 +365,10 @@ export const MODULES: NavModule[] = [
       { label: "Mi cartera", descripcion: "Los contratos que me toca cobrar", to: "/cxc/cartera?mio=1", icon: UserCheck },
       { label: "Cartera", descripcion: "Contratos, cargos y saldo", to: "/cxc/cartera", icon: HandCoins, anchoCompleto: true },
       { label: "Gestores", descripcion: "Quién cobra qué, y quién no tiene dueño", to: "/cxc/gestores", icon: UserCheck },
+      { label: "Efectividad", descripcion: "Cuánto cobró cada gestor en el mes", to: "/cxc/efectividad", icon: Target },
+      { label: "Vendedores", descripcion: "Qué colocó cada quien y si eso arrancó a pagar", to: "/cxc/vendedores", icon: TrendingUp },
+      { label: "Metas del vendedor", descripcion: "Qué se le exige a cada equipo", to: "/cxc/metas-vendedor", icon: Award, permiso: "cxc.parametros" },
+      { label: "Comisiones", descripcion: "Cuánto pagarle a cada vendedor y gestor", to: "/cxc/comisiones", icon: Award, permiso: "cxc.ver" },
       { label: "Cobros", descripcion: "Lo que entró y a qué se aplicó", to: "/cxc/cobros", icon: Coins },
       { label: "Arreglos de pago", descripcion: "Planes pactados y cartera morosa", to: "/cxc/arreglos", icon: Handshake, permiso: "cxc.arreglos" },
       { label: "Asociaciones", descripcion: "Planillas solidaristas: esperado vs cobrado", to: "/cxc/asociaciones", icon: Building2 },

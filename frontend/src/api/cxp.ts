@@ -1826,6 +1826,10 @@ export const cxpApi = {
   desactivarDepartamento(id: string): Promise<void> {
     return apiFetch<void>(`/cxp/departamentos/${id}/desactivar`, { method: "POST" });
   },
+  /** El camino de vuelta: sin esto, desactivar deja el nombre ocupado para siempre. */
+  reactivarDepartamento(id: string): Promise<void> {
+    return apiFetch<void>(`/cxp/departamentos/${id}/reactivar`, { method: "POST" });
+  },
   validadores(departamentoId: string): Promise<Validador[]> {
     return apiFetch<Validador[]>(`/cxp/departamentos/${departamentoId}/validadores`, { method: "GET" });
   },
@@ -2692,6 +2696,56 @@ export const cxpApi = {
   reabrirPeriodo(id: string, motivo: string): Promise<{ ok: boolean }> {
     return apiFetch<{ ok: boolean }>(`/cxp/responsabilidades/periodos/${id}/reabrir`, { method: "POST", json: { motivo } });
   },
+  bitacoraDelPeriodo(id: string): Promise<LineaDeBitacora[]> {
+    return apiFetch<LineaDeBitacora[]>(`/cxp/responsabilidades/periodos/${id}/bitacora`, { method: "GET" });
+  },
+
+  // ── El calendario de días hábiles (mig 0143) ──
+  feriados(): Promise<EstadoDelCalendario> {
+    return apiFetch<EstadoDelCalendario>("/cxp/feriados", { method: "GET" });
+  },
+
+  crearFeriado(input: FeriadoInput): Promise<{ id: string }> {
+    return apiFetch<{ id: string }>("/cxp/feriados", { method: "POST", json: input });
+  },
+
+  eliminarFeriado(id: string): Promise<void> {
+    return apiFetch<void>(`/cxp/feriados/${id}`, { method: "DELETE" });
+  },
+
+  // ── Los recordatorios por correo (mig 0144) ──
+  recordatorios(): Promise<EstadoRecordatorios> {
+    return apiFetch<EstadoRecordatorios>("/cxp/recordatorios", { method: "GET" });
+  },
+
+  encenderRecordatorios(encendido: boolean): Promise<{ encendido: boolean }> {
+    return apiFetch<{ encendido: boolean }>("/cxp/recordatorios/encendido", {
+      method: "PUT",
+      json: { encendido },
+    });
+  },
+
+  /** Manda ahora los avisos que correspondan a hoy. No puede duplicar: lo ya enviado se omite. */
+  correrRecordatorios(): Promise<ResultadoRecordatorios> {
+    return apiFetch<ResultadoRecordatorios>("/cxp/recordatorios/correr", { method: "POST" });
+  },
+
+  // ── La apertura automática del mes (mig 0145) ──
+  aperturaAutomatica(): Promise<EstadoApertura> {
+    return apiFetch<EstadoApertura>("/cxp/apertura-automatica", { method: "GET" });
+  },
+
+  encenderApertura(encendido: boolean): Promise<{ encendido: boolean }> {
+    return apiFetch<{ encendido: boolean }>("/cxp/apertura-automatica/encendido", {
+      method: "PUT",
+      json: { encendido },
+    });
+  },
+
+  /** Abre ahora el mes en curso si falta. No crea nada de más: la base impide filas repetidas. */
+  correrApertura(): Promise<ResultadoApertura> {
+    return apiFetch<ResultadoApertura>("/cxp/apertura-automatica/correr", { method: "POST" });
+  },
 
   /**
    * Archiva una factura que ya se pagó por FUERA del banco (mig 0102).
@@ -2780,8 +2834,18 @@ export interface Responsabilidad {
   titular_nombre?: string;
   suplente_id?: string;
   suplente_nombre?: string;
+  /**
+   * Qué hacer cuando el vencimiento cae sábado, domingo o feriado (mig 0143).
+   *
+   * Va por acuerdo y no por sistema porque no hay una sola respuesta correcta: la CCSS se
+   * adelanta porque el plazo legal no se corre por el fin de semana, un alquiler se puede pagar
+   * el lunes. Lo declarado antes de la 0143 quedó en NINGUNA y no cambió de fecha.
+   */
+  convencion_dia_habil: ConvencionDiaHabil;
   creado_en: string;
 }
+
+export type ConvencionDiaHabil = "NINGUNA" | "ANTERIOR" | "SIGUIENTE";
 
 export interface ResponsabilidadInput {
   nombre: string;
@@ -2803,6 +2867,7 @@ export interface ResponsabilidadInput {
   notas?: string;
   titular_id?: string;
   suplente_id?: string;
+  convencion_dia_habil?: ConvencionDiaHabil;
 }
 
 export interface PeriodoResponsabilidad {
@@ -2812,6 +2877,12 @@ export interface PeriodoResponsabilidad {
   contraparte: string;
   periodo: string;
   vence_en: string;
+  /**
+   * El día tal como se declaró, antes de correrlo al día hábil (mig 0143). Viaja al lado de
+   * `vence_en` para poder explicar una fecha que no es la que alguien escribió; cuando no hubo
+   * corrimiento, las dos son iguales.
+   */
+  vence_nominal: string;
   monto_esperado: string;
   moneda: "CRC" | "USD";
   monto_tipo: MontoTipo;
@@ -2828,8 +2899,29 @@ export interface PeriodoResponsabilidad {
   cerrado_por_nombre?: string;
   cerrado_en?: string;
   semaforo: Semaforo;
+  /**
+   * Cuántas veces este mes se cerró y se volvió a abrir (mig 0142).
+   *
+   * Es lo que hace que la fila se vea DISTINTA de una que nunca se cerró. Antes un mes con un ida
+   * y vuelta encima era indistinguible de uno intacto, y la corrección quedaba invisible.
+   */
+  veces_reabierto: number;
   /** Positivo cuando ya venció. Lo calcula el servidor: la zona horaria del navegador lo corre un día. */
   dias_de_atraso: number;
+}
+
+/**
+ * Una vez que el mes cambió de manos (mig 0142). No se pisa ni se borra: corregir un cierre
+ * agrega una línea, no altera la anterior.
+ */
+export interface LineaDeBitacora {
+  id: string;
+  accion: "CUMPLIDA" | "NO_APLICA" | "REABIERTA";
+  cumplida_con?: PruebaCumplimiento;
+  motivo?: string;
+  usuario_nombre?: string;
+  /** `YYYY-MM-DD HH:MM` en el reloj de Costa Rica: dos reaperturas del mismo día se distinguen por la hora. */
+  cuando: string;
 }
 
 export interface ResumenDelMes {
@@ -2867,6 +2959,107 @@ export interface PlanDelMes {
   monto_esperado: string;
   /** Lo que queda afuera, agrupado por razón: «38 de 41» sin explicar las 3 no le sirve a nadie. */
   afuera: MotivoAfuera[];
+  /** Las fechas que NO quedan donde dice el acuerdo. Se avisan ANTES de escribirlas. */
+  corridas: FechaCorrida[];
+  /** Las que caen en día no hábil y NO se mueven: el acuerdo lo pidió, o faltan feriados del año. */
+  avisos_de_calendario: FechaCorrida[];
+}
+
+export interface FechaCorrida {
+  nombre: string;
+  declara: string;
+  queda: string;
+  motivo: string;
+}
+
+/** Un día no laborable: del país (lo ven las tres empresas) o propio de una (mig 0143). */
+export interface Feriado {
+  id: string;
+  empresa_id?: string;
+  fecha: string;
+  nombre: string;
+  /** Si NO se puede mover plata ese día. Solo los bancarios corren fechas de vencimiento. */
+  bancario: boolean;
+  del_pais: boolean;
+  /** Resuelto en el servidor: calcularlo acá lo corre un día según la zona horaria del equipo. */
+  dia_semana: string;
+}
+
+export interface EstadoDelCalendario {
+  feriados: Feriado[];
+  anios: number[];
+  hasta_anio: number;
+  /**
+   * El año que viene no tiene feriados cargados. Importa porque sin ese aviso el primer enero
+   * sin calendario pasa inadvertido y las fechas dejan de correrse EN SILENCIO.
+   */
+  falta_el_proximo_anio: boolean;
+}
+
+/** Las tres clases de aviso que el sistema manda (mig 0144). */
+export type ClaseRecordatorio = "SEMANAL" | "POR_VENCER" | "VENCIDA";
+
+export interface RecordatorioEnviado {
+  id: string;
+  clase: ClaseRecordatorio;
+  usuario: string;
+  email?: string;
+  dia: string;
+  cuantas: number;
+  /** Vacío = salió bien. Con texto = se intentó y falló; ese día ya no se reintenta. */
+  error?: string;
+  enviado_en: string;
+}
+
+export interface EstadoRecordatorios {
+  encendido: boolean;
+  historial: RecordatorioEnviado[];
+}
+
+/** A quién le tocaba un aviso y no se le pudo mandar porque su ficha no tiene correo. */
+export interface SinCorreoRecordatorio {
+  clase: ClaseRecordatorio;
+  usuario_id: string;
+  nombre: string;
+  cuantas: number;
+}
+
+export interface ResultadoRecordatorios {
+  dia: string;
+  enviados: number;
+  /** Ya habían salido hoy. No es un fallo: es el candado contra el correo repetido. */
+  omitidos: number;
+  fallidos: number;
+  sin_correo: SinCorreoRecordatorio[];
+  /** Hoy es el primer día hábil de la semana, así que tocaba el resumen. */
+  resumen: boolean;
+}
+
+/** Una vez que el SISTEMA abrió un mes (mig 0145). */
+export interface AperturaDelMes {
+  periodo: string;
+  cuantas: number;
+  abierto_en: string;
+}
+
+export interface EstadoApertura {
+  encendido: boolean;
+  historial: AperturaDelMes[];
+}
+
+export interface ResultadoApertura {
+  periodo: string;
+  creadas: number;
+  /** El mes ya tenía todas sus filas. No es un fallo: es el caso normal. */
+  ya_estaba: boolean;
+  apagada: boolean;
+}
+
+export interface FeriadoInput {
+  fecha: string;
+  nombre: string;
+  solo_esta_empresa?: boolean;
+  bancario?: boolean;
 }
 
 export interface CierrePeriodo {

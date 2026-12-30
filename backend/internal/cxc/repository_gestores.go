@@ -331,7 +331,7 @@ func (r *pgRepository) AsignarGestorPorFiltro(ctx context.Context, empresaID str
 	where, args := condicionesContratos(empresaID, f)
 	hoy := "(now() AT TIME ZONE 'America/Costa_Rica')::date"
 	join := strings.ReplaceAll(saldoPorContrato, "$HOY", hoy)
-	where = condicionesDeSaldo(where, f)
+	where, args = condicionesDeSaldo(where, f, args)
 
 	args = append(args, gestorID, usuarioID)
 	nG, nU := len(args)-1, len(args)

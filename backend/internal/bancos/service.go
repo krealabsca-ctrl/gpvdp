@@ -329,7 +329,7 @@ type Repository interface {
 	CrearSede(ctx context.Context, empresaID, nombre, codigo string) (Sede, error)
 	ActualizarSede(ctx context.Context, empresaID, sedeID, nombre, codigo string) error
 	CambiarActivoSede(ctx context.Context, empresaID, sedeID string, activo bool) error
-	DepartamentosActivos(ctx context.Context, empresaID string) ([]Departamento, error)
+	DepartamentosActivos(ctx context.Context, empresaID string, incluirInactivos bool) ([]Departamento, error)
 	CrearDepartamento(ctx context.Context, empresaID, nombre, codigo string) (Departamento, error)
 	ActualizarDepartamento(ctx context.Context, empresaID, deptoID, nombre, codigo string) error
 	CambiarActivoDepartamento(ctx context.Context, empresaID, deptoID string, activo bool) error

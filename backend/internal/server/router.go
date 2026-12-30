@@ -58,7 +58,6 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 	v1.GET("/readyz", readyz(estado))
 
 	// Públicos
-	// login: 10/min; refresh: 30/min (el cliente lo llama al vencer el access token).
 	v1.POST("/auth/login", rateLimit(10, time.Minute), authH.Login)
 	v1.POST("/auth/refresh", rateLimit(30, time.Minute), authH.Refresh)
 
@@ -593,6 +592,7 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			scoped.POST("/cxp/departamentos", P("cxp.departamentos"), cxpH.CrearDepartamento)
 			scoped.PATCH("/cxp/departamentos/:id", P("cxp.departamentos"), cxpH.ActualizarDepartamento)
 			scoped.POST("/cxp/departamentos/:id/desactivar", P("cxp.departamentos"), cxpH.DesactivarDepartamento)
+			scoped.POST("/cxp/departamentos/:id/reactivar", P("cxp.departamentos"), cxpH.ReactivarDepartamento)
 			scoped.POST("/cxp/departamentos/:id/validadores", P("cxp.departamentos"), cxpH.AsignarValidador)
 			scoped.DELETE("/cxp/departamentos/:id/validadores/:usuarioId", P("cxp.departamentos"), cxpH.QuitarValidador)
 			// Caja chica (fondo fijo): fondos, vales y reposición
@@ -654,6 +654,30 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 
 			scoped.POST("/cxp/responsabilidades/periodos/:id/cerrar", P("cxp.responsabilidades.cerrar"), cxpH.CerrarPeriodo)
 			scoped.POST("/cxp/responsabilidades/periodos/:id/reabrir", P("cxp.responsabilidades.cerrar"), cxpH.ReabrirPeriodo)
+			// La bitácora es LECTURA: quien puede ver el mes puede ver por qué una fila cambió de
+			// manos. El alcance lo recorta el service, igual que en el listado.
+			scoped.GET("/cxp/responsabilidades/periodos/:id/bitacora", lectura, cxpH.BitacoraDelPeriodo)
+
+			// El calendario de días hábiles (mig 0143). VERLO no pide permiso: el 25 de diciembre
+			// no es información de nadie, y la pantalla lo necesita para explicar por qué un
+			// vencimiento no cayó donde decía el acuerdo. Editarlo sí, porque mover un feriado
+			// mueve fechas de toda la instalación.
+			scoped.GET("/cxp/feriados", cxpH.Feriados)
+			scoped.POST("/cxp/feriados", P("admin.feriados"), cxpH.CrearFeriado)
+			scoped.DELETE("/cxp/feriados/:id", P("admin.feriados"), cxpH.EliminarFeriado)
+
+			// Los recordatorios (migración 0144). Verlos es parte de ver CxP; encenderlos y
+			// dispararlos a mano mueve correos a nombre de la empresa, así que van con el permiso
+			// de parámetros, que es el mismo con el que se tocan los umbrales de validación.
+			scoped.GET("/cxp/recordatorios", P("cxp.ver"), cxpH.Recordatorios)
+			scoped.PUT("/cxp/recordatorios/encendido", P("cxp.parametros"), cxpH.EncenderRecordatorios)
+			scoped.POST("/cxp/recordatorios/correr", P("cxp.parametros"), cxpH.CorrerRecordatorios)
+
+			// La apertura automática del mes (migración 0145). Abrir el mes a mano ya pide
+			// `cxp.responsabilidades.declarar`; encender que lo haga solo es un parámetro.
+			scoped.GET("/cxp/apertura-automatica", P("cxp.ver"), cxpH.AperturaAutomatica)
+			scoped.PUT("/cxp/apertura-automatica/encendido", P("cxp.parametros"), cxpH.EncenderApertura)
+			scoped.POST("/cxp/apertura-automatica/correr", P("cxp.parametros"), cxpH.CorrerApertura)
 
 			// ── Módulo RRHH / Nómina ──
 			// Dashboard del mes (costo real, ciclo, alertas)
@@ -1000,8 +1024,48 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// El reparto de la cartera por persona (mig 0132). Ver quién cobra qué va con
 			// «cxc.ver»; MOVER cartera ajena es del supervisor y pide su propio permiso.
 			scoped.GET("/cxc/gestores", P("cxc.ver"), cxcH.Gestores)
+			scoped.GET("/cxc/vendedores", P("cxc.ver"), cxcH.Vendedores)
+			scoped.GET("/cxc/vendedores/historial", P("cxc.ver"), cxcH.HistorialVendedor)
+			scoped.GET("/cxc/vendedores/comisiones", P("cxc.ver"), cxcH.ComisionesDelPeriodo)
+			// Las categorías de vendedor y sus metas. Leerlas es parte de ver el reporte;
+			// cambiarlas es configurar cómo se mide a la gente, y eso va con el permiso de
+			// parámetros, igual que las metas del gestor.
+			scoped.GET("/cxc/categorias-vendedor", P("cxc.ver"), cxcH.CategoriasVendedor)
+			scoped.POST("/cxc/categorias-vendedor", P("cxc.parametros"), cxcH.CrearCategoriaVendedor)
+			scoped.PUT("/cxc/vendedores/:id/categoria", P("cxc.parametros"), cxcH.AsignarCategoriaVendedor)
+			scoped.GET("/cxc/vendedores/catalogo", P("cxc.ver"), cxcH.CatalogoDeVendedores)
+			scoped.GET("/cxc/vendedores/tramo", P("cxc.ver"), cxcH.VentasDelTramo)
+			// El cuadro de comisiones y su archivo. El archivo lleva el permiso de exportar
+			// porque saca del sistema cuánto gana cada persona.
+			scoped.GET("/cxc/gestores/comisiones", P("cxc.ver"), cxcH.ComisionesDeGestores)
+			// De dónde sale la comisión de un vendedor, contrato por contrato.
+			scoped.GET("/cxc/vendedores/:id/comision-detalle", P("cxc.ver"), cxcH.ComisionDetallada)
+			scoped.GET("/cxc/vendedores/:id/comision-detalle/export", P("cxc.exportar_cartera"), cxcH.DescargarComisionDetallada)
+			scoped.GET("/cxc/vendedores/comisiones/export", P("cxc.exportar_cartera"), cxcH.DescargarComisionesVendedores)
+			scoped.GET("/cxc/gestores/comisiones/export", P("cxc.exportar_cartera"), cxcH.DescargarComisionesGestores)
+			scoped.PUT("/cxc/vendedores/categoria-lote", P("cxc.parametros"), cxcH.AsignarCategoriaEnLote)
+			// El arrastre reparte plata: verlo va con el permiso de ver, cambiar la regla con
+			// el de parámetros. Son dos cosas distintas y conviene que lo sigan siendo.
+			scoped.GET("/cxc/vendedores/:id/arrastre", P("cxc.ver"), cxcH.Arrastre)
+			scoped.PUT("/cxc/vendedores/:id/participacion", P("cxc.parametros"), cxcH.GuardarExcepcionVendedor)
+			scoped.PUT("/cxc/categorias-vendedor/:id/regla", P("cxc.parametros"), cxcH.GuardarReglaCategoria)
+
+			// El motor de medición configurable (mig 0154): el catálogo de indicadores, sus
+			// metas por equipo o por persona, y la salida del vendedor.
+			scoped.GET("/cxc/indicadores", P("cxc.ver"), cxcH.Indicadores)
+			scoped.POST("/cxc/indicadores", P("cxc.parametros"), cxcH.CrearIndicador)
+			scoped.PUT("/cxc/indicadores/:id", P("cxc.parametros"), cxcH.ActualizarIndicador)
+			scoped.DELETE("/cxc/indicadores/:id", P("cxc.parametros"), cxcH.BorrarIndicador)
+			scoped.PUT("/cxc/metas-vendedor", P("cxc.parametros"), cxcH.GuardarMetaVendedor)
+			scoped.PUT("/cxc/vendedores/:id/salida", P("cxc.parametros"), cxcH.MarcarSalida)
+			scoped.DELETE("/cxc/vendedores/:id/salida", P("cxc.parametros"), cxcH.ReactivarVendedor)
+			scoped.GET("/cxc/gestores/efectividad", P("cxc.ver"), cxcH.EfectividadGestores)
+			// La descarga NO va con `cxc.ver`: el archivo sale del sistema con nombre y cédula de
+			// miles de clientes, así que lleva permiso propio y nadie lo tiene por omisión (mig 0147).
+			scoped.GET("/cxc/gestores/efectividad/export", P("cxc.exportar_cartera"), cxcH.DescargarCarteraMedida)
 			scoped.POST("/cxc/gestores", P("cxc.asignar_gestor"), cxcH.GuardarGestor)
 			scoped.POST("/cxc/contratos/asignar-gestor", P("cxc.asignar_gestor"), cxcH.AsignarGestor)
+			scoped.POST("/cxc/contratos/repartir", P("cxc.repartir_cartera"), cxcH.RepartirCartera)
 			// «Mi cartera» no necesita permiso aparte: es la de uno mismo, recortada por el
 			// vínculo gestor ⇢ usuario.
 			scoped.GET("/cxc/mi-cartera", P("cxc.ver"), cxcH.MiCartera)
@@ -1027,9 +1091,16 @@ func NewRouter(cfg config.Config, log *zap.Logger, authH *auth.Handler, bancosH 
 			// Cobros (fase 2): archivo, API idempotente, reversa e identificación.
 			scoped.GET("/cxc/cobros", P("cxc.ver"), cxcH.Cobros)
 			scoped.GET("/cxc/asociaciones/panorama", P("cxc.ver"), cxcH.PanoramaAsociaciones)
+			scoped.GET("/cxc/asociaciones/comisiones", P("cxc.ver"), cxcH.ComisionesDeAsociaciones)
+			scoped.PUT("/cxc/asociaciones/:id/comision", P("cxc.parametros"), cxcH.GuardarComisionAsociacion)
 			scoped.POST("/cxc/cobros", P("cxc.cobros"), cxcH.RegistrarCobro)
 			scoped.POST("/cxc/cobros/:id/reversar", P("cxc.aplicar"), cxcH.ReversarCobro)
 			scoped.POST("/cxc/cobros/:id/identificar", P("cxc.aplicar"), cxcH.IdentificarCobro)
+			// Reaplicar la plata que quedó a favor. Mismo permiso que aplicar un cobro: es
+			// exactamente eso, hecho en lote sobre lo que ya entró.
+			scoped.GET("/cxc/cobros/reaplicar/plan", P("cxc.ver"), cxcH.PlanReaplicacion)
+			scoped.POST("/cxc/cobros/reaplicar", P("cxc.aplicar"), cxcH.ReaplicarSaldoAFavor)
+			scoped.GET("/cxc/cobros/sin-identificar/diagnostico", P("cxc.ver"), cxcH.DiagnosticoSinIdentificar)
 			scoped.POST("/cxc/importaciones/cobros/previsualizar", P("cxc.importar"), cxcH.PrevisualizarCobros)
 			scoped.POST("/cxc/importaciones/cobros/confirmar", P("cxc.cobros"), cxcH.ConfirmarCobros)
 			// Gestión de cobro (fase 3): la cola por valor esperado y lo que se hizo con

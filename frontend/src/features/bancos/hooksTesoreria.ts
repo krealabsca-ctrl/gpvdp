@@ -94,7 +94,7 @@ export function useFirmarActa() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.conciliacionRaiz(empresaId) });
       // Firmar habilita el cierre del período: el estado del período también cambia.
-      void qc.invalidateQueries({ queryKey: ["bancos", "periodo", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "periodo"] });
     },
   });
 }

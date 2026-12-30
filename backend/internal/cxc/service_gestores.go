@@ -188,6 +188,22 @@ func (s *Service) GuardarEncargadoDeAsociacion(ctx context.Context, empresaID, u
 	return n, nil
 }
 
+// ClavesDeMeta: qué parámetro del catálogo alimenta cada indicador del gestor.
+//
+// Está afuera de la función y exportado porque la pantalla «Medición del gestor» ofrece
+// exactamente estas siete y ninguna más. Una meta que se pueda poner y que el motor no lea es
+// peor que no tenerla: la Jefatura la configura creyendo que mide y no mide nada. Una prueba
+// cuenta las claves para que agregar un indicador obligue a pasar por la pantalla.
+var ClavesDeMeta = map[string]string{
+	"META_COBERTURA_GESTION":     "cobertura",
+	"META_CUMPLIMIENTO_PROMESAS": "promesas",
+	"META_RECUPERADO":            "recuperado",
+	"META_CONTACTOS_EFECTIVOS":   "contactos",
+	"META_PROMESAS_OBTENIDAS":    "promesas_obtenidas",
+	"META_SIN_GESTIONAR":         "sin_gestionar",
+	"META_DATOS_CORREGIDOS":      "datos_corregidos",
+}
+
 // metasDelGestor lee del catálogo de parámetros las metas que Cobranza haya puesto.
 //
 // Una clave vacía NO entra al mapa: ausente significa «este indicador no se evalúa», y es la
@@ -202,15 +218,7 @@ func (s *Service) metasDelGestor(ctx context.Context, empresaID string) map[stri
 	if err != nil {
 		return metas
 	}
-	for clave, destino := range map[string]string{
-		"META_COBERTURA_GESTION":     "cobertura",
-		"META_CUMPLIMIENTO_PROMESAS": "promesas",
-		"META_RECUPERADO":            "recuperado",
-		"META_CONTACTOS_EFECTIVOS":   "contactos",
-		"META_PROMESAS_OBTENIDAS":    "promesas_obtenidas",
-		"META_SIN_GESTIONAR":         "sin_gestionar",
-		"META_DATOS_CORREGIDOS":      "datos_corregidos",
-	} {
+	for clave, destino := range ClavesDeMeta {
 		if n, hay := metaDe(p[clave]); hay {
 			metas[destino] = n
 		}
@@ -233,4 +241,41 @@ func metaDe(valor string) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// EfectividadDeGestores: qué rindió cada cartera en un mes, con el detalle que permite cuadrar
+// el reporte contra el Excel de la Jefatura: la conciliación de TODO el dinero del mes, el
+// universo completo de contratos partido en cobrables y no cobrables, y el desglose por tramo
+// de mora. Las cuatro piezas salen de la misma definición y del mismo mes, así que se arman
+// juntas: pedirlas por separado desde la pantalla abriría la puerta a mostrar un total de un
+// mes y un desglose de otro.
+func (s *Service) EfectividadDeGestores(ctx context.Context, empresaID, periodo string) (ReporteEfectividad, error) {
+	rep, err := s.repo.EfectividadDeGestores(ctx, empresaID, periodo)
+	if err != nil {
+		return ReporteEfectividad{}, err
+	}
+	if rep.Conciliacion, err = s.repo.ConciliacionDelMes(ctx, empresaID, periodo); err != nil {
+		return ReporteEfectividad{}, err
+	}
+	if rep.Universo, err = s.repo.UniversoDeContratos(ctx, empresaID, periodo); err != nil {
+		return ReporteEfectividad{}, err
+	}
+	if rep.PorTramo, err = s.repo.EfectividadPorTramo(ctx, empresaID, periodo); err != nil {
+		return ReporteEfectividad{}, err
+	}
+	if rep.RollRate, err = s.repo.RollRateDelMes(ctx, empresaID, periodo); err != nil {
+		return ReporteEfectividad{}, err
+	}
+	return rep, nil
+}
+
+// UltimoMesConPagos: el mes más reciente con cobros cargados, o "" si no hay ninguno.
+func (s *Service) UltimoMesConPagos(ctx context.Context, empresaID string) (string, error) {
+	return s.repo.UltimoMesConPagos(ctx, empresaID)
+}
+
+// CarteraMedidaDelMes: la cartera del mes contrato por contrato, para descargarla. Pasa derecho
+// al repositorio: no hay regla que aplicar, es la misma medición abierta en filas.
+func (s *Service) CarteraMedidaDelMes(ctx context.Context, empresaID, periodo, gestorID string) ([]FilaCarteraMedida, error) {
+	return s.repo.CarteraMedidaDelMes(ctx, empresaID, periodo, gestorID)
 }

@@ -26,6 +26,7 @@ export interface ContratoCxc {
   cuota_vigente: string;
   fecha_inicial: string;
   fecha_primer_cobro: string;
+  fecha_proximo_pago: string;
   tarjeta_vence: string;
   estado: string;
   /** Derivados de los cargos abiertos. */
@@ -42,6 +43,14 @@ export interface ContratoCxc {
   saldo_origen: string | null;
   /** Quién cobra este contrato según el archivo (mig 0131). Vacío = sin asignar. */
   gestor_origen: string;
+  /** Quién VENDIÓ el contrato, según el archivo (mig 0148). No es quien lo cobra, y no se
+   *  asigna desde el sistema: la única fuente es el reporte maestro del origen, que trae la
+   *  columna desde el 23-dic-2026. Vacío = cargado antes de esa fecha, o el archivo no la trajo. */
+  vendedor_origen: string;
+  /** A quién se lo asignó el supervisor (mig 0132). MANDA sobre el del archivo: el archivo
+   *  propone, la asignación dispone. Vacío = todavía no tiene dueño. */
+  gestor_id: string;
+  gestor: string;
 }
 
 export interface CargoCxc {
@@ -65,6 +74,8 @@ export interface ResumenCartera {
   vencido: string;
   por_vencer: string;
   cargos_abiertos: number;
+  /** Cuántos de los filtrados YA tienen gestor: con esto la pantalla avisa antes de pisar. */
+  con_gestor: number;
 }
 
 export interface ListaContratosCxc {
@@ -86,6 +97,15 @@ export interface FiltrosCartera {
   /** La cartera de RECUPERACIÓN: solo los que ya tienen al menos una cuota vencida. */
   solo_vencido?: boolean;
   en_revision?: boolean;
+  /** Los que no cuadran con el saldo del archivo del origen: la lista de lo que hay que mirar. */
+  no_cuadra_origen?: boolean;
+  /** La línea de producto, tal cual la nombra el archivo. */
+  tipo_servicio?: string;
+  /** El código del tramo de mora del catálogo. Deja fuera a los que no tienen cargos abiertos. */
+  tramo?: string;
+  /** Hasta cuándo está pagado. Se pueden usar sueltos o juntos. */
+  proximo_pago_anio?: number;
+  proximo_pago_mes?: number;
   /** La cartera de una persona. */
   gestor_id?: string;
   /** Los que todavía no tienen dueño: la lista de trabajo del supervisor. */
@@ -115,6 +135,18 @@ export interface CatalogosCxc {
   formas_pago: ItemCatalogoCxc[];
   asociaciones: ItemCatalogoCxc[];
   tramos: TramoCxc[];
+  /** Los distintos que trae la cartera cargada: no hay tabla de catálogo detrás. */
+  tipos_servicio: ItemCatalogoCxc[];
+  /** Los años que de verdad aparecen en «hasta cuándo está pagado». */
+  anios_proximo_pago: { anio: number; contratos: number }[];
+  /**
+   * Cuántos contratos DE LOS FILTRADOS lleva cada gestor. No es lo mismo que `useGestores()`,
+   * que mide la cartera completa de cada persona con su saldo y su recuperado para la pantalla
+   * de Gestores: acá hace falta el conteo dentro de lo que se está viendo.
+   */
+  gestores: ItemCatalogoCxc[];
+  /** Cuántos de los filtrados no tienen dueño: la opción «Sin asignar» del mismo selector. */
+  sin_gestor: number;
 }
 
 /** Una fila del archivo ya interpretada, con los motivos por los que iría a cuarentena. */
@@ -141,6 +173,11 @@ export interface ResolucionCxc {
   asociaciones_nuevas: string[] | null;
   modalidades_desconocidas: string[] | null;
   formas_pago_desconocidas: string[] | null;
+  /** Gestores y vendedores que el archivo trae y el catálogo todavía no tiene. El servidor los
+   *  mandaba desde la mig 0131/0148 y la pantalla no los pintaba: se creaban en silencio, que es
+   *  justo lo que esta previsualización existe para evitar. */
+  gestores_nuevos: string[] | null;
+  vendedores_nuevos: string[] | null;
 }
 
 /** El reporte que se muestra ANTES de confirmar: nada entra en silencio. */
@@ -250,9 +287,250 @@ export interface Contrato360 {
   cargos: CargoCxc[];
 }
 
+
+/** Una fila del reporte de vendedores: lo que colocó y qué pasó con eso (fase 1, mig 0148). */
+export interface VendedorCxc {
+  id: string;
+  nombre: string;
+  /** Contratos cuya fecha inicial cae en el período. */
+  colocados: number;
+  /** La suma de sus cuotas. La unidad que fijó la Jefatura: «el archivo trae la cuota, ese es
+   *  el parámetro» — no el valor del plan, que el reporte maestro no trae. */
+  cuota_colocada: string;
+  /** De los colocados, cuántos registran algún cobro. ESTA es la venta efectiva: «una venta
+   *  efectiva es aquella que pagó su primera cuota». */
+  arrancaron: number;
+  /** De los arrancados, los que ya se pueden juzgar: el numerador del porcentaje. Con
+   *  `arrancaron` a secas el resultado pasaba del 100 % (se vio 140,8 % en datos reales). */
+  arrancaron_juzgables: number;
+  recaudado: string;
+  /** Lo que esas mismas ventas llevan cobrado hasta hoy, dentro y fuera del período. */
+  recaudado_total: string;
+  /** Cuántos pagos entraron en el período. Pagos, no contratos: un quincenal trae dos al mes. */
+  pagos_en_periodo: number;
+  /** Colocados hace tan poco que todavía no se les puede exigir la primera cuota. */
+  en_espera: number;
+  /** Arrancaron sobre los que YA se pueden juzgar. Vacío = todos están en espera. */
+  pct_arranque: string;
+  saldo_vivo: string;
+  /** PMC: días entre la venta y su primera cuota pagada. Vacío cuando no se puede medir. */
+  pmc_dias: string;
+  pmc_base: number;
+  /** PMP: días entre una cuota pagada y la siguiente. Necesita al menos dos cobros. */
+  pmp_dias: string;
+  pmp_base: number;
+  cuota_media: string;
+
+  /** Vacío = este vendedor no pertenece a ningún equipo, así que no se le exige nada. */
+  categoria: string;
+  categoria_id: string;
+  /** Todo lo que se le mide, ya evaluado. La empresa decide cuáles y cuántos (mig 0154). */
+  indicadores: IndicadorEvaluado[];
+  /** El resumen en dos números, para no crecer una columna por indicador. */
+  metas_juzgadas: number;
+  metas_logradas: number;
+}
+
+/** Una magnitud que el motor sabe medir. La lista la fija el sistema, no el usuario. */
+export interface MagnitudVendedor {
+  clave: string;
+  nombre: string;
+  que: string;
+  unidad: "NUMERO" | "DINERO" | "PORCENTAJE" | "DIAS";
+  /** Si la cifra crece con el tiempo que se mire: su meta es mensual y se escala. */
+  acumula: boolean;
+  direccion: "MAS_ES_MEJOR" | "MENOS_ES_MEJOR";
+  /** 0 = sin techo. Impide una meta imposible, como «120 % de efectividad». */
+  tope: number;
+}
+
+/** Una medición declarada por pantalla. */
+export interface IndicadorVendedor {
+  id: string;
+  clave: string;
+  nombre: string;
+  descripcion: string;
+  magnitud: string;
+  /** Vacío = la magnitud a secas. Con valor, el indicador es magnitud/entre × 100. */
+  entre: string;
+  direccion: "MAS_ES_MEJOR" | "MENOS_ES_MEJOR";
+  orden: number;
+  activo: boolean;
+  /** Vino con el sistema: se apaga, no se borra, para no perder sus metas. */
+  de_fabrica: boolean;
+}
+
+/** Un indicador medido contra una persona y un período. */
+export interface IndicadorEvaluado {
+  id: string;
+  clave: string;
+  nombre: string;
+  unidad: "NUMERO" | "DINERO" | "PORCENTAJE" | "DIAS";
+  /** Vacío = no se pudo medir. Nunca cero: un cero diría que le fue pésimo. */
+  valor: string;
+  /** Ya escalada al período. Vacía = no se juzga. */
+  meta: string;
+  /** La meta tal como se declaró, antes de escalar. */
+  meta_mensual: string;
+  cumple: string;
+  logrado: boolean;
+  /** PERSONA, EQUIPO o vacío. */
+  de_quien: string;
+  direccion: "MAS_ES_MEJOR" | "MENOS_ES_MEJOR";
+}
+
+/** Una meta declarada: le toca a un equipo o a una persona, nunca a los dos. */
+/**
+ * Si una razón se lee como porcentaje o como un número con unidad propia.
+ *
+ * Plata entre plata o contratos entre contratos: porcentaje. Plata entre contratos: colones
+ * por contrato, y multiplicarlo por cien daría «10 000 000 %». Esta es la misma regla que
+ * aplica el motor en el servidor; vive acá para que la pantalla no prometa otra cosa.
+ */
+export function razonEsPorcentaje(
+  magnitudes: MagnitudVendedor[],
+  magnitud: string,
+  entre: string,
+): boolean {
+  if (!entre) return false;
+  const a = magnitudes.find((m) => m.clave === magnitud);
+  const b = magnitudes.find((m) => m.clave === entre);
+  if (!a || !b) return true;
+  return a.unidad === b.unidad;
+}
+
+export interface MetaDeclarada {
+  indicador_id: string;
+  categoria_id: string;
+  vendedor_id: string;
+  valor: string;
+}
+
+/** Un corte del negocio dentro de lo que un vendedor colocó: por canal o por producto. */
+/** Los cortes del reporte de vendedores. Son los mismos que ofrece la cartera, a propósito. */
+export interface FiltrosVendedores {
+  q?: string;
+  forma_pago_id?: string;
+  tipo_servicio?: string;
+  asociacion_id?: string;
+}
+
+export interface CorteDelVendedor {
+  nombre: string;
+  colocadas: number;
+  cuota: string;
+  cobradas: number;
+  recaudado: string;
+  en_espera: number;
+}
+
+/** El pie de la tabla. EN BRUTO: sin descontar nada, porque los descuentos por forma de pago
+ *  (IVA, comisión bancaria) todavía no están declarados en el sistema. */
+/** Un equipo de vendedores con lo que se le exige. Meta nula = informativo, no se juzga. */
+/** Las ventas de un mes y lo que esas ventas pagaron dentro del período. El arrastre. */
+export interface Cosecha {
+  mes: string;
+  contratos: number;
+  entro: string;
+  reconocible: string;
+  participacion: string;
+  agotados: number;
+  /** La cosecha es anterior al primer cobro cargado: no se sabe qué cuotas ya se pagaron. */
+  incierto: boolean;
+}
+
+/** El período de un vendedor visto desde el dinero, no desde las ventas. */
+export interface ArrastreDelVendedor {
+  vendedor: string;
+  participacion_pct: string;
+  cuotas_reconocidas: number;
+  /** "una excepción suya", "su categoría Premium" o "el valor de la empresa". */
+  de_donde_sale: string;
+  entro: string;
+  reconocible: string;
+  participacion: string;
+  descontado: string;
+  desde_cuando_hay_cobros: string;
+  /** La parte que sale de ventas con historial de cobros completo. La única pagable sin revisar. */
+  participacion_cierta: string;
+  cosechas: Cosecha[];
+}
+
+export interface CategoriaVendedor {
+  id: string;
+  nombre: string;
+  orden: number;
+  /** Cuántos indicadores ENCENDIDOS juzgan a este equipo. Cero = es solo una etiqueta. */
+  metas: number;
+  /** NULL = use el de la empresa. Cero = a este equipo no se le reconoce nada. */
+  participacion_pct: string | null;
+  cuotas_reconocidas: number | null;
+  activa: boolean;
+  /** Cuántos vendedores tiene adentro. Una categoría con metas y sin nadie no mide nada. */
+  vendedores: number;
+}
+
+export interface TotalesVendedores {
+  vendedores: number;
+  colocados: number;
+  cuota_colocada: string;
+  arrancaron: number;
+  recaudado: string;
+  /** Lo que esas mismas ventas llevan cobrado hasta hoy, dentro y fuera del período. */
+  recaudado_total: string;
+  /** Cuántos pagos entraron en el período. Pagos, no contratos: un quincenal trae dos al mes. */
+  pagos_en_periodo: number;
+  saldo_vivo: string;
+  en_espera: number;
+  pct_arranque: string;
+  pmc_dias: string;
+  pmp_dias: string;
+}
+
+export interface ReporteVendedores {
+  items: VendedorCxc[];
+  desde: string;
+  hasta: string;
+  /** Qué espera concede cada canal antes de juzgar una venta (mig 0149). Reemplaza al número
+   *  único: el plazo cambia por forma de pago. */
+  plazos: { forma_pago: string; dias: number; contratos: number }[];
+  /** Cómo se llama el rango que se está mirando: «este mes», «últimos 6 meses», «este año». */
+  rotulo: string;
+  totales: TotalesVendedores;
+  /** Los meses que de verdad tienen ventas. El selector sale de acá y no del calendario: uno
+   *  armado con los últimos N meses ofrece vacíos y esconde los que importan. */
+  meses_con_ventas: { mes: string; ventas: number }[];
+  contratos_con_vendedor: number;
+  contratos_sin_vendedor: number;
+  hay_cobros: boolean;
+  /** Vendedores distintos en TODA la cartera. El reporte muestra solo los del rango. */
+  vendedores_en_cartera: number;
+  /** El retrato del rango entero: colocado, cobrado y lo que falta. */
+  como_va: ComoVaLoColocado;
+}
+
+/** Una cosecha: las ventas de un mes y qué pasó con ellas. */
+export interface MesDelVendedor {
+  mes: string;
+  colocadas: number;
+  cuota_colocada: string;
+  cobradas: number;
+  recaudado: string;
+  en_espera: number;
+}
+
+export interface HistorialVendedor {
+  nombre: string;
+  meses: MesDelVendedor[];
+  por_forma_pago: CorteDelVendedor[];
+  por_tipo_servicio: CorteDelVendedor[];
+  /** Qué pagaron las ventas del período y qué no. */
+  como_va: ComoVaLoColocado;
+}
+
 export const cxcApi = {
-  catalogos(): Promise<CatalogosCxc> {
-    return apiFetch<CatalogosCxc>("/cxc/catalogos", { method: "GET" });
+  catalogos(filtros?: FiltrosCartera): Promise<CatalogosCxc> {
+    return apiFetch<CatalogosCxc>("/cxc/catalogos", { method: "GET", query: { ...(filtros ?? {}) } });
   },
   contratos(filtros: FiltrosCartera): Promise<ListaContratosCxc> {
     return apiFetch<ListaContratosCxc>("/cxc/contratos", { method: "GET", query: { ...filtros } });
@@ -266,9 +544,190 @@ export const cxcApi = {
   guardarPlazoCredito(asociacionId: string, dias: number): Promise<{ dias: number }> {
     return apiFetch(`/cxc/asociaciones/${asociacionId}/plazo-credito`, { method: "PUT", json: { dias } });
   },
+  /** Efectividad de las carteras en un mes (YYYY-MM). */
+  /**
+   * Baja la cartera medida del mes a un archivo, contrato por contrato. Pide el permiso
+   * `cxc.exportar_cartera`, que nadie tiene por omisión: el archivo sale del sistema con
+   * nombre y cédula de los clientes.
+   */
+  descargarCarteraMedida(periodo: string, gestorId?: string): Promise<Blob> {
+    return apiFetch<Blob>("/cxc/gestores/efectividad/export", {
+      method: "GET",
+      query: { periodo, gestor_id: gestorId || undefined },
+      blob: true,
+    });
+  },
+  efectividadGestores(periodo: string): Promise<ReporteEfectividad> {
+    const q = new URLSearchParams({ periodo });
+    return apiFetch<ReporteEfectividad>(`/cxc/gestores/efectividad?${q}`, { method: "GET" });
+  },
   gestores(desde: string, hasta: string): Promise<GestoresCxc> {
     const q = new URLSearchParams({ desde, hasta });
     return apiFetch<GestoresCxc>(`/cxc/gestores?${q}`, { method: "GET" });
+  },
+  arrastre(vendedorID: string, periodo: string): Promise<ArrastreDelVendedor> {
+    const p = new URLSearchParams({ periodo });
+    return apiFetch(`/cxc/vendedores/${vendedorID}/arrastre?${p.toString()}`);
+  },
+
+  guardarReglaCategoria(
+    id: string,
+    regla: { participacion_pct: string; cuotas_reconocidas: string },
+  ): Promise<{ ok: boolean }> {
+    return apiFetch(`/cxc/categorias-vendedor/${id}/regla`, { method: "PUT", json: regla });
+  },
+
+  guardarExcepcionVendedor(id: string, participacionPct: string): Promise<{ ok: boolean }> {
+    return apiFetch(`/cxc/vendedores/${id}/participacion`, {
+      method: "PUT",
+      json: { participacion_pct: participacionPct },
+    });
+  },
+
+  categoriasVendedor(): Promise<{ items: CategoriaVendedor[] }> {
+    return apiFetch("/cxc/categorias-vendedor");
+  },
+
+  /** El catálogo de indicadores, lo que el motor sabe medir, y las metas ya declaradas. */
+  indicadores(): Promise<{
+    items: IndicadorVendedor[];
+    magnitudes: MagnitudVendedor[];
+    metas: MetaDeclarada[];
+  }> {
+    return apiFetch("/cxc/indicadores");
+  },
+  crearIndicador(i: {
+    nombre: string;
+    descripcion: string;
+    magnitud: string;
+    entre: string;
+    direccion: string;
+  }): Promise<{ id: string }> {
+    return apiFetch("/cxc/indicadores", { method: "POST", json: i });
+  },
+  actualizarIndicador(
+    id: string,
+    i: {
+      nombre: string;
+      descripcion: string;
+      magnitud: string;
+      entre: string;
+      direccion: string;
+      activo: boolean;
+    },
+  ): Promise<void> {
+    return apiFetch(`/cxc/indicadores/${id}`, { method: "PUT", json: i });
+  },
+  borrarIndicador(id: string): Promise<void> {
+    return apiFetch(`/cxc/indicadores/${id}`, { method: "DELETE" });
+  },
+  /** Declara o retira una meta. Un `valor` vacío la retira y apaga el juicio. */
+  guardarMetaVendedor(m: {
+    indicador_id: string;
+    categoria_id: string;
+    vendedor_id: string;
+    valor: string;
+  }): Promise<void> {
+    return apiFetch("/cxc/metas-vendedor", { method: "PUT", json: m });
+  },
+  /** Saca a un vendedor de la operación. La fecha decide hasta cuándo comisiona. */
+  marcarSalidaVendedor(id: string, fechaSalida: string): Promise<void> {
+    return apiFetch(`/cxc/vendedores/${id}/salida`, {
+      method: "PUT",
+      json: { fecha_salida: fechaSalida },
+    });
+  },
+  reactivarVendedor(id: string): Promise<void> {
+    return apiFetch(`/cxc/vendedores/${id}/salida`, { method: "DELETE" });
+  },
+
+  crearCategoriaVendedor(nombre: string, orden: number): Promise<{ id: string }> {
+    return apiFetch("/cxc/categorias-vendedor", {
+      method: "POST",
+      json: { nombre, orden },
+    });
+  },
+
+  asignarCategoriaVendedor(vendedorID: string, categoriaID: string): Promise<{ ok: boolean }> {
+    return apiFetch(`/cxc/vendedores/${vendedorID}/categoria`, {
+      method: "PUT",
+      json: { categoria_id: categoriaID },
+    });
+  },
+
+  vendedores(periodo: string, f: FiltrosVendedores = {}): Promise<ReporteVendedores> {
+    const q = new URLSearchParams({ periodo });
+    for (const [k, v] of Object.entries(f)) if (v) q.set(k, v);
+    return apiFetch<ReporteVendedores>(`/cxc/vendedores?${q}`, { method: "GET" });
+  },
+  /** Lo que habría que pagar del período, vendedor por vendedor. */
+  comisionesVendedores(periodo: string): Promise<ComisionesDelPeriodo> {
+    const q = new URLSearchParams({ periodo });
+    return apiFetch<ComisionesDelPeriodo>(`/cxc/vendedores/comisiones?${q}`, { method: "GET" });
+  },
+  /** Todos los vendedores del catálogo, vendan o no. */
+  descargarComisionesVendedores(desde: string, hasta: string): Promise<Blob> {
+    return apiFetch<Blob>("/cxc/vendedores/comisiones/export", {
+      method: "GET", query: { desde, hasta }, blob: true,
+    });
+  },
+
+  descargarComisionesGestores(desde: string, hasta: string): Promise<Blob> {
+    return apiFetch<Blob>("/cxc/gestores/comisiones/export", {
+      method: "GET", query: { desde, hasta }, blob: true,
+    });
+  },
+
+  comisionDetallada(vendedorId: string, desde: string, hasta: string): Promise<ComisionDetallada> {
+    const q = new URLSearchParams({ desde, hasta }).toString();
+    return apiFetch<ComisionDetallada>(`/cxc/vendedores/${vendedorId}/comision-detalle?${q}`, { method: "GET" });
+  },
+
+  descargarComisionDetallada(vendedorId: string, desde: string, hasta: string): Promise<Blob> {
+    return apiFetch<Blob>(`/cxc/vendedores/${vendedorId}/comision-detalle/export`, {
+      method: "GET", query: { desde, hasta }, blob: true,
+    });
+  },
+
+  comisionesGestores(desde: string, hasta: string): Promise<ComisionesDeGestores> {
+    const q = new URLSearchParams({ desde, hasta }).toString();
+    return apiFetch<ComisionesDeGestores>(`/cxc/gestores/comisiones?${q}`, { method: "GET" });
+  },
+
+  /** El cuadro del vendedor por rango de fechas: Coopeprofa paga el 8 y el 22, no por mes. */
+  comisionesVendedoresRango(desde: string, hasta: string): Promise<ComisionesDelPeriodo> {
+    const q = new URLSearchParams({ desde, hasta }).toString();
+    return apiFetch<ComisionesDelPeriodo>(`/cxc/vendedores/comisiones?${q}`, { method: "GET" });
+  },
+
+  comisionesAsociaciones(): Promise<{ items: AsociacionConComision[] }> {
+    return apiFetch<{ items: AsociacionConComision[] }>("/cxc/asociaciones/comisiones", { method: "GET" });
+  },
+  guardarComisionAsociacion(id: string, comision: string): Promise<void> {
+    return apiFetch<void>(`/cxc/asociaciones/${id}/comision`, {
+      method: "PUT",
+      json: { comision_pct: comision },
+    });
+  },
+  catalogoVendedores(): Promise<{ items: VendedorDelCatalogo[] }> {
+    return apiFetch<{ items: VendedorDelCatalogo[] }>("/cxc/vendedores/catalogo", { method: "GET" });
+  },
+  /** Mete a varias personas en un equipo de una pasada. Con categoriaId vacío, las saca. */
+  asignarCategoriaEnLote(categoriaId: string, vendedores: string[]): Promise<{ asignados: number }> {
+    return apiFetch<{ asignados: number }>("/cxc/vendedores/categoria-lote", {
+      method: "PUT",
+      json: { categoria_id: categoriaId, vendedores },
+    });
+  },
+  /** Las ventas de un tramo. `cuotas: -1` trae el tramo «ya son parte del flujo». */
+  ventasDelTramo(nombre: string, periodo: string, cuotas: number): Promise<{ items: VentaDelTramo[] }> {
+    const q = new URLSearchParams({ periodo, cuotas: String(cuotas) });
+    if (nombre) q.set("nombre", nombre);
+    return apiFetch<{ items: VentaDelTramo[] }>(`/cxc/vendedores/tramo?${q}`, { method: "GET" });
+  },
+  historialVendedor(nombre: string, periodo: string): Promise<HistorialVendedor> {
+    const q = new URLSearchParams({ nombre, periodo });
+    return apiFetch<HistorialVendedor>(`/cxc/vendedores/historial?${q}`, { method: "GET" });
   },
   guardarGestor(g: { id?: string; nombre: string; usuario_id?: string; activo?: boolean }): Promise<GestorCxc> {
     return apiFetch<GestorCxc>("/cxc/gestores", { method: "POST", json: g });
@@ -279,12 +738,24 @@ export const cxcApi = {
    */
   asignarGestor(
     filtros: FiltrosCartera,
-    body: { gestor_id: string; contratos?: string[]; por_filtro?: boolean },
+    body: { gestor_id: string; contratos: string[] },
   ): Promise<{ asignados: number }> {
     return apiFetch<{ asignados: number }>("/cxc/contratos/asignar-gestor", {
       method: "POST",
       query: { ...filtros },
       json: body,
+    });
+  },
+  /**
+   * Repartir en lote: pasarle a un gestor TODO lo que el filtro muestra. Puerta y permiso
+   * propios desde la mig 0146 (`cxc.repartir_cartera`): mueve cientos de contratos de un clic,
+   * incluidos los que ya son de otra persona, y el dueño anterior no queda guardado.
+   */
+  repartirCartera(filtros: FiltrosCartera, gestor_id: string): Promise<{ asignados: number }> {
+    return apiFetch<{ asignados: number }>("/cxc/contratos/repartir", {
+      method: "POST",
+      query: { ...filtros },
+      json: { gestor_id },
     });
   },
   contrato(numero: string, soloAbiertos = false): Promise<Contrato360> {
@@ -350,6 +821,23 @@ export const cxcApi = {
   },
 
   /** Qué pasaría si se rehicieran los cargos. No toca nada. */
+  planReaplicacion(): Promise<PlanReaplicacion> {
+    return apiFetch<PlanReaplicacion>("/cxc/cobros/reaplicar/plan", { method: "GET" });
+  },
+
+  /**
+   * Reparte contra los cargos pendientes la plata que quedó a favor.
+   *
+   * Pide confirmar el número de contratos del plan: si entre mirar y apretar entró un cobro,
+   * el servidor contesta que el número cambió y no toca nada.
+   */
+  reaplicarSaldoAFavor(confirmarContratos: number): Promise<{ hecho: ReaplicacionHecha }> {
+    return apiFetch<{ hecho: ReaplicacionHecha }>("/cxc/cobros/reaplicar", {
+      method: "POST",
+      json: { confirmar_contratos: confirmarContratos },
+    });
+  },
+
   planRegeneracion(): Promise<RegeneracionPlan> {
     return apiFetch<RegeneracionPlan>("/cxc/cargos/regenerar/plan", { method: "GET" });
   },
@@ -498,6 +986,12 @@ export interface AplicadoCobros {
 export const cobrosApi = {
   listar(filtros: FiltrosCobros): Promise<ListaCobros> {
     return apiFetch<ListaCobros>("/cxc/cobros", { method: "GET", query: { ...filtros } });
+  },
+  /** Por qué el dinero que entró no tiene dueño, agrupado por contrato. */
+  diagnosticoSinIdentificar(): Promise<DiagnosticoSinIdentificar> {
+    return apiFetch<DiagnosticoSinIdentificar>("/cxc/cobros/sin-identificar/diagnostico", {
+      method: "GET",
+    });
   },
   registrar(cobro: NuevoCobro): Promise<CobroRegistrado> {
     return apiFetch<CobroRegistrado>("/cxc/cobros", { method: "POST", json: cobro });
@@ -806,6 +1300,9 @@ export interface FormaPagoConfig {
   id: string;
   nombre: string;
   factor_recuperacion: string;
+  /** Lo que el canal se lleva antes de repartirle al vendedor, en porcentaje. */
+  descuento_pct: string;
+  dias_arranque_esperado: number;
   es_asociacion: boolean;
   es_domiciliado: boolean;
   activa: boolean;
@@ -861,8 +1358,11 @@ export const configCxcApi = {
   actualizarTramo(codigo: string, cambio: CambioTramo): Promise<void> {
     return apiFetch<void>(`/cxc/tramos/${encodeURIComponent(codigo)}`, { method: "PATCH", json: cambio });
   },
-  actualizarFormaPago(id: string, factor: string): Promise<void> {
-    return apiFetch<void>(`/cxc/formas-pago/${id}`, { method: "PATCH", json: { factor_recuperacion: factor } });
+  actualizarFormaPago(
+    id: string,
+    cambio: { factor_recuperacion?: string; descuento_pct?: string; dias_arranque_esperado?: number },
+  ): Promise<void> {
+    return apiFetch<void>(`/cxc/formas-pago/${id}`, { method: "PATCH", json: cambio });
   },
   crearSede(nombre: string, plaza?: string): Promise<SedeConfig> {
     return apiFetch<SedeConfig>("/cxc/sedes", { method: "POST", json: { nombre, plaza: plaza ?? "" } });
@@ -1269,4 +1769,320 @@ export interface RegeneracionHecha {
   borrados: number;
   creados: number;
   plan: PlanCargos;
+}
+
+/**
+ * Lo que rindió una cartera en un mes. La fórmula es de la Jefatura de Cobros (22-dic-2026):
+ * monto pagado / suma de las cuotas de los contratos cobrables, y contratos cobrados sobre
+ * contratos cobrables. Cuenta todo el dinero del mes, esté adelantado, atrasado o moroso.
+ */
+export interface EfectividadGestor {
+  /** Vacío con nombre «Sin asignar»: los contratos que todavía no tienen dueño. */
+  gestor_id: string;
+  gestor: string;
+  contratos_cobrables: number;
+  meta: string;
+  contratos_cobrados: number;
+  cobrado: string;
+  /** Porcentaje con un decimal. VACÍO cuando no hay meta: sin cartera no hay efectividad. */
+  efectividad_monto: string;
+  efectividad_contratos: string;
+  /** Contratos sin cuota declarada: no se pueden medir, y su dinero no entra al porcentaje. */
+  no_medibles: number;
+  cobrado_no_medible: string;
+}
+
+/** Todo el dinero que entró en el mes, partido en tres, para que la suma cierre contra el banco. */
+export interface ConciliacionMes {
+  total_entro: string;
+  cobros: number;
+  /** Lo que entró por contratos CON cuota: el numerador de la efectividad. */
+  en_medicion: string;
+  /** Entró por contratos sin cuota: dinero real, sin meta contra la cual medirlo. */
+  fuera_por_sin_cuota: string;
+  /** Cobros que no se pegaron a ningún contrato: no son de ningún gestor. */
+  sin_identificar: string;
+  cobros_sin_identificar: number;
+}
+
+/** La cartera completa, partida en lo que se puede medir y lo que no. */
+export interface UniversoContratos {
+  total: number;
+  cobrables: number;
+  no_cobrables: number;
+  pagaron: number;
+  no_pagaron: number;
+  no_cobrables_que_pagaron: number;
+}
+
+/** Lo que rindió un tramo de mora. El tramo se mide AL EMPEZAR el mes, no hoy. */
+export interface EfectividadTramo {
+  /** La fila del total de la empresa. No se deduce del gestor vacío: «sin asignar» también lo trae. */
+  es_total: boolean;
+  gestor_id: string;
+  codigo: string;
+  etiqueta: string;
+  orden: number;
+  contratos_cobrables: number;
+  meta: string;
+  contratos_cobrados: number;
+  cobrado: string;
+  efectividad_monto: string;
+  efectividad_contratos: string;
+}
+
+/** Un movimiento de tramo a tramo entre dos cortes. */
+export interface MovimientoTramo {
+  desde_codigo: string;
+  desde_etiqueta: string;
+  desde_orden: number;
+  hasta_codigo: string;
+  hasta_etiqueta: string;
+  hasta_orden: number;
+  contratos: number;
+  /** "mejoro" | "igual" | "empeoro". Lo decide el servidor: la pantalla no reordena tramos. */
+  movimiento: string;
+}
+
+/**
+ * Si la cartera sanó o se deterioró de un mes al siguiente (roll rate).
+ *
+ * Mide algo que la efectividad no ve: se puede cobrar mucho y terminar el mes peor que como se
+ * empezó. Los contratos sin cuotas generadas quedan en `sin_medir` y NO en «se mantuvieron»:
+ * darlos por estables sería inventar estabilidad.
+ */
+export interface ResumenRollRate {
+  mejoraron: number;
+  se_mantuvieron: number;
+  empeoraron: number;
+  sin_medir: number;
+  detalle: MovimientoTramo[];
+}
+
+export interface ReporteEfectividad {
+  periodo: string;
+  items: EfectividadGestor[];
+  total: EfectividadGestor;
+  /** Los meses que de verdad tienen pagos cargados: el selector ofrece eso y no un rango inventado. */
+  meses_con_pagos: string[];
+  conciliacion: ConciliacionMes;
+  universo: UniversoContratos;
+  por_tramo: EfectividadTramo[];
+  roll_rate: ResumenRollRate;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// EL DINERO QUE ENTRÓ Y NO TIENE DUEÑO
+// ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** Un contrato del archivo de pagos que la cartera no tiene. */
+export interface ContratoSinDueno {
+  numero: string;
+  cobros: number;
+  monto: string;
+  desde: string;
+  hasta: string;
+  causa: string;
+  /** Si los dos números contiguos están vivos: entonces es un hueco en la numeración. */
+  vecinos_vivos: boolean;
+  canal: string;
+  asociacion: string;
+}
+
+export interface GrupoSinDueno {
+  causa: string;
+  etiqueta: string;
+  contratos: number;
+  cobros: number;
+  monto: string;
+}
+
+export interface SerieCartera {
+  prefijo: string;
+  contratos: number;
+  desde: string;
+  hasta: string;
+}
+
+export interface DiagnosticoSinIdentificar {
+  cobros: number;
+  monto: string;
+  contratos: number;
+  con_vecinos_vivos: number;
+  series: SerieCartera[];
+  grupos: GrupoSinDueno[];
+  lista: ContratoSinDueno[];
+}
+
+/** Cuántas cuotas lleva pagadas una venta. `cuotas: -1` es el tramo «4 o más». */
+export interface TramoDeCuotas {
+  cuotas: number;
+  etiqueta: string;
+  ventas: number;
+  aportado: string;
+}
+
+/**
+ * Cómo va lo que colocó: lo cobrado contra lo colocado, en monto y en cantidad de ventas.
+ *
+ * `exigible` es lo que de verdad vencía en el período, que puede ser mucho menos que la cuota
+ * colocada: una venta del 28 no tiene nada que pagar ese mes.
+ */
+export interface ComoVaLoColocado {
+  ventas: number;
+  cuota_colocada: string;
+  recaudado_en_periodo: string;
+  total_aportado: string;
+  no_cobrado: string;
+  ventas_sin_cobrar: number;
+  exigible: string;
+  no_cobrado_exigible: string;
+  tramos: TramoDeCuotas[];
+}
+
+/** Lo que le tocaría a una persona por el período, con la regla que se le aplicó. */
+export interface ComisionDeVendedor {
+  vendedor_id: string;
+  nombre: string;
+  participacion_pct: string;
+  cuotas_reconocidas: number;
+  de_donde_sale: string;
+  entro: string;
+  reconocible: string;
+  descontado: string;
+  le_toca: string;
+  /** La parte que se puede pagar sin revisar nada más. */
+  le_toca_cierto: string;
+  por_revisar: string;
+}
+
+/**
+ * La planilla del período.
+ *
+ * `total_cierto` es con lo que se arma un pago: deja fuera las ventas anteriores al primer
+ * cobro cargado, donde el sistema no sabe cuántas cuotas ya se habían pagado.
+ */
+export interface ComisionesDelPeriodo {
+  desde: string;
+  hasta: string;
+  vendedores: ComisionDeVendedor[];
+  total_entro: string;
+  total_reconocible: string;
+  total_descontado: string;
+  total_le_toca: string;
+  total_cierto: string;
+  total_por_revisar: string;
+  desde_cuando_hay_cobros: string;
+}
+
+/** Una persona del catálogo de vendedores, con lo suficiente para decidir su equipo. */
+export interface VendedorDelCatalogo {
+  id: string;
+  nombre: string;
+  categoria_id: string;
+  categoria_nombre: string;
+  contratos: number;
+  /** AAAA-MM-DD, vacío si nunca colocó. */
+  ultima_venta: string;
+  activo: boolean;
+  /** El día en que dejó la empresa, vacío si sigue. Es la fecha hasta la que comisiona. */
+  fecha_salida: string;
+}
+
+/** Un contrato de un tramo, con lo que lleva pagado. */
+export interface VentaDelTramo {
+  contrato_id: string;
+  numero: string;
+  cliente: string;
+  cuota: string;
+  aportado: string;
+  cuotas_pagadas: number;
+  fecha_inicial: string;
+  ultimo_pago: string;
+  forma_pago: string;
+  vendedor: string;
+}
+
+/** Una asociación con lo que cobra por recaudar. */
+export interface AsociacionConComision {
+  id: string;
+  nombre: string;
+  /** Vacío = sin declarar: hereda la de su forma de pago. "0" = declarada, no cobra. */
+  comision_pct: string;
+  contratos: number;
+  /** Lo que heredaría hoy si no tuviera la suya. Viene calculado del servidor. */
+  hereda_de: string;
+  activa: boolean;
+}
+
+/** Lo que se aplicaría al repartir la plata que quedó a favor. */
+export interface PlanReaplicacion {
+  contratos: number;
+  a_favor: string;
+  deuda: string;
+  se_aplicaria: string;
+}
+
+export interface ReaplicacionHecha {
+  contratos: number;
+  cobros: number;
+  cargos: number;
+  aplicado: string;
+}
+
+/** Una fila del cuadro de comisiones del gestor de cobros. */
+export interface ComisionDeGestor {
+  gestor_id: string;
+  nombre: string;
+  contratos: number;
+  cobros: number;
+  recuperado: string;
+  del_vencido: string;
+  pct: string;
+  le_toca: string;
+}
+
+export interface ComisionesDeGestores {
+  desde: string;
+  hasta: string;
+  /** Vacío = no hay porcentaje declarado y el cuadro informa sin pagar. */
+  pct: string;
+  gestores: ComisionDeGestor[];
+  total_recuperado: string;
+  total_del_vencido: string;
+  total_le_toca: string;
+  /** Plata que entró en contratos sin gestor: no comisiona y va fuera del total. */
+  sin_gestor: string;
+}
+
+/** Un contrato dentro de la comisión de un vendedor. */
+export interface FilaDeComision {
+  numero: string;
+  cliente: string;
+  fecha_inicial: string;
+  cuota: string;
+  /** Cuota × las cuotas que cuentan: todo lo que ese contrato puede comisionar en su vida. */
+  tope: string;
+  /** Cuánto del tope estaba consumido al empezar el período. */
+  ya_llevaba: string;
+  entro: string;
+  cuenta: string;
+  le_toca: string;
+  /** VENTA_NUEVA · CRUZA_EL_TOPE · YA_ES_FLUJO */
+  por_que: string;
+}
+
+export interface ComisionDetallada {
+  vendedor_id: string;
+  nombre: string;
+  desde: string;
+  hasta: string;
+  participacion_pct: string;
+  cuotas_reconocidas: number;
+  filas: FilaDeComision[];
+  total_entro: string;
+  total_cuenta: string;
+  total_le_toca: string;
+  /** Lo que entró y NO comisiona: la cifra que explica la diferencia. */
+  total_flujo: string;
 }

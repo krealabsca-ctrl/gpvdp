@@ -386,7 +386,7 @@ function useInvalidarConsignacion() {
   return () => {
     void qc.invalidateQueries({ queryKey: queryKeys.inventario.consignacionRaiz(empresaId) });
     void qc.invalidateQueries({ queryKey: queryKeys.inventario.unidadesRaiz(empresaId) });
-    void qc.invalidateQueries({ queryKey: ["cxp"] });
+    void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) });
   };
 }
 

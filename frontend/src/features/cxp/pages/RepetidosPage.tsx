@@ -110,7 +110,7 @@ export function RepetidosPage() {
 
   const refrescar = () => {
     void qc.invalidateQueries({ queryKey: queryKeys.cxp.repetidos(empresaId) });
-    void qc.invalidateQueries({ queryKey: ["cxp", "documentos", empresaId] });
+    void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "documentos"] });
     setAbierto(null);
     setNota("");
   };

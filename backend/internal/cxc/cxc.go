@@ -13,7 +13,7 @@ import (
 var (
 	ErrContratoNoEncontrado = errors.New("cxc: contrato no encontrado")
 	ErrSinDesde             = errors.New("cxc: hay que indicar desde cuándo generar cargos")
-	ErrRangoDemasiadoAmplio = errors.New("cxc: el rango pedido genera demasiados cargos; acotalo o confirme el total")
+	ErrRangoDemasiadoAmplio = errors.New("cxc: el rango pedido genera demasiados cargos; acótelo o confirme el total")
 	ErrSinPermisoSedes      = errors.New("cxc: no tiene permiso para ver la cartera de todas las sedes")
 )
 
@@ -57,6 +57,10 @@ type Contrato struct {
 	Cuota        string `json:"cuota_vigente"`
 	FechaInicial string `json:"fecha_inicial"`
 	PrimerCobro  string `json:"fecha_primer_cobro"`
+	// Hasta cuándo está pagado: el origen la mueve conforme el cliente paga, y es el PISO
+	// desde el que se generan las cuotas. Va en la lista porque sin ella el saldo no se
+	// puede contrastar contra el archivo del origen (22-dic-2026).
+	ProximoPago  string `json:"fecha_proximo_pago"`
 	TarjetaVence string `json:"tarjeta_vence"`
 	Estado       string `json:"estado"`
 	// Cargos y saldo DERIVADOS: no se guardan. El saldo de un contrato es la suma de
@@ -74,7 +78,8 @@ type Contrato struct {
 	SaldoOrigen        *string `json:"saldo_origen"`
 	// Quién cobra este contrato según el archivo (mig 0131). Nombre escrito a mano, no un
 	// usuario del ERP: sirve para ver y agrupar la cartera, no para dar permisos.
-	GestorOrigen string `json:"gestor_origen"`
+	GestorOrigen   string `json:"gestor_origen"`
+	VendedorOrigen string `json:"vendedor_origen"`
 	// A quién le toca cobrarlo (mig 0132). GestorID vacío = sin asignar, que es la lista de
 	// trabajo del supervisor.
 	GestorID string `json:"gestor_id"`
@@ -112,9 +117,27 @@ type FiltrosContratos struct {
 	SoloVencido bool
 	// EnRevision: solo los que quedaron en cuarentena al importar.
 	EnRevision bool
-	Orden      string
-	Page       int
-	PageSize   int
+	// NoCuadraConOrigen: los contratos cuyo saldo calculado aquí NO coincide con el que traía
+	// el archivo del sistema viejo. NO es una lista de errores: los dos números se arman con
+	// reglas distintas (aquí, cuotas abiertas desde la fecha de próximo pago). Es la lista de
+	// lo que hay que mirar, que sin filtro había que buscar contrato por contrato entre 14.404.
+	// Deja fuera a los que no traen saldo del origen: sin el otro número no hay nada que comparar.
+	NoCuadraConOrigen bool
+	// TipoServicio: el texto tal cual viene del archivo («PLANES COOPEPROFA», «ESCAPADITAS»).
+	// No hay catálogo detrás: son los distintos que trae la cartera cargada.
+	TipoServicio string
+	// TramoCodigo: el tramo de mora del catálogo (`cxc_tramo`), por código. Deja fuera a los
+	// contratos sin cargos abiertos, que en la pantalla salen como «sin saldo» y no tienen
+	// tramo: incluirlos metería a los 4.661 sin cuotas generadas dentro de «Al día».
+	TramoCodigo string
+	// Hasta cuándo está pagado, según `fecha_proximo_pago`. Año y mes se pueden usar sueltos o
+	// juntos. Es la única medida de pago que hay: en el sistema NO hay cobros cargados todavía,
+	// así que «último pago» no existe como hecho registrado (medido el 22-dic-2026: 0 cobros).
+	ProximoPagoAnio int
+	ProximoPagoMes  int
+	Orden           string
+	Page            int
+	PageSize        int
 	// GestorID: la cartera de una persona. SinGestor: la lista de trabajo del supervisor, los
 	// que todavía no tienen dueño. Son excluyentes; si vienen los dos, manda SinGestor.
 	GestorID  string
@@ -141,6 +164,10 @@ type ResumenCartera struct {
 	Vencido   string `json:"vencido"`
 	PorVencer string `json:"por_vencer"`
 	Cargos    int    `json:"cargos_abiertos"`
+	// ConGestor: cuántos de los filtrados YA tienen dueño. Es lo que la pantalla necesita para
+	// avisar antes de repartir: el sistema no guarda el gestor anterior, así que pisar a 4.311
+	// personas no se deshace. Sin este número el aviso tendría que mentir o callarse.
+	ConGestor int `json:"con_gestor"`
 }
 
 // Catalogos alimenta los selectores de la pantalla en una sola llamada.
@@ -150,6 +177,26 @@ type Catalogos struct {
 	FormasPago   []ItemCatalogo `json:"formas_pago"`
 	Asociaciones []ItemCatalogo `json:"asociaciones"`
 	Tramos       []Tramo        `json:"tramos"`
+	// TiposServicio: los distintos que trae la cartera cargada, no una tabla de catálogo.
+	TiposServicio []ItemCatalogo `json:"tipos_servicio"`
+	// AniosProximoPago: los años con contratos, para no inventar un rango de años vacío en el
+	// selector (el mismo problema del cap de meses de Bancos).
+	AniosProximoPago []AnioConteo `json:"anios_proximo_pago"`
+	// Gestores: cuántos contratos DE LOS FILTRADOS lleva cada uno. No sale de `/cxc/gestores`,
+	// que mide la cartera completa de cada persona con su saldo y su recuperado para la pantalla
+	// de Gestores: acá hace falta el conteo dentro de lo que se está viendo, como el resto de
+	// los selectores. Van todos, activos o no: un gestor dado de baja que todavía lleva
+	// contratos tiene que poder encontrarse para quitárselos.
+	Gestores []ItemCatalogo `json:"gestores"`
+	// SinGestor: cuántos de los filtrados no tienen dueño. Es la opción «Sin asignar» del mismo
+	// selector, y es la lista de trabajo del supervisor.
+	SinGestor int `json:"sin_gestor"`
+}
+
+// AnioConteo es un año con cuántos contratos caen en él.
+type AnioConteo struct {
+	Anio      int `json:"anio"`
+	Contratos int `json:"contratos"`
 }
 
 type ItemCatalogo struct {

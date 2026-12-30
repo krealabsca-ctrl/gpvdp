@@ -464,13 +464,22 @@ func (r *pgRepository) BorrarPresupuesto(ctx context.Context, empresaID, deptoID
 
 // DepartamentosActivos devuelve el catálogo de departamentos de la empresa. Vive en el paquete de
 // CxP (migración 0026) pero es de toda la empresa: Bancos lo LEE, no lo administra.
-func (r *pgRepository) DepartamentosActivos(ctx context.Context, empresaID string) ([]Departamento, error) {
-	const q = `SELECT d.id::text, d.nombre, COALESCE(d.codigo, ''), d.activo,
+//
+// `incluirInactivos` existe por una sola pantalla: la de ADMINISTRAR el catálogo, que tiene un
+// botón «Reactivar» que hasta el 23-dic-2026 era inalcanzable —la lista que lo alimentaba
+// filtraba los inactivos, así que el botón no se dibujaba nunca y desactivar quedaba sin vuelta—.
+// Todo lo demás (selectores de factura, alcance de usuario, filtros) sigue pidiendo solo los
+// activos: ofrecer para elegir algo que la empresa dio de baja es el defecto contrario.
+func (r *pgRepository) DepartamentosActivos(ctx context.Context, empresaID string, incluirInactivos bool) ([]Departamento, error) {
+	q := `SELECT d.id::text, d.nombre, COALESCE(d.codigo, ''), d.activo,
 	                  COALESCE(g.id::text, ''), COALESCE(g.nombre, '')
 	           FROM departamento d
 	           LEFT JOIN gerencia g ON g.id = d.gerencia_id
-	           WHERE d.empresa_id = $1::uuid AND d.activo
-	           ORDER BY d.orden, d.nombre`
+	           WHERE d.empresa_id = $1::uuid`
+	if !incluirInactivos {
+		q += ` AND d.activo`
+	}
+	q += ` ORDER BY d.orden, d.nombre`
 	rows, err := r.pool.Query(ctx, q, empresaID)
 	if err != nil {
 		return nil, fmt.Errorf("bancos: departamentos: %w", err)

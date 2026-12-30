@@ -13,7 +13,7 @@ import (
 // Repository abstrae el acceso a datos de CxC.
 type Repository interface {
 	// Catálogos
-	Catalogos(ctx context.Context, empresaID string) (Catalogos, error)
+	Catalogos(ctx context.Context, empresaID string, f FiltrosContratos) (Catalogos, error)
 	Parametros(ctx context.Context, empresaID string) (map[string]string, error)
 	TramoDe(ctx context.Context, empresaID string, dias int) (Tramo, error)
 	SedesDeUsuario(ctx context.Context, empresaID, usuarioID string) ([]string, error)
@@ -33,6 +33,40 @@ type Repository interface {
 
 	// Reparto de la cartera por persona (mig 0132)
 	ListarGestores(ctx context.Context, empresaID, desde, hasta string, tolPromesa, diasSinGestionar int) ([]Gestor, int, error)
+	ListarVendedores(ctx context.Context, empresaID, desde, hasta string, f FiltrosVendedores) (ReporteVendedores, error)
+	HistorialDeVendedor(ctx context.Context, empresaID, nombre, desde, hasta string) (HistorialVendedor, error)
+
+	// Las categorías de vendedor y sus metas (mig 0150). Meta vacía = informativo.
+	ListarCategoriasVendedor(ctx context.Context, empresaID string) ([]CategoriaVendedor, error)
+	CrearCategoriaVendedor(ctx context.Context, empresaID, nombre string, orden int) (string, error)
+	AsignarCategoria(ctx context.Context, empresaID, vendedorID, catID string) error
+
+	// El arrastre (mig 0151): lo que las ventas de meses anteriores le siguen pagando.
+	ArrastreDeVendedor(ctx context.Context, empresaID, vendedorID, desde, hasta string, pct decimal.Decimal, cuotas int) (ArrastreDelVendedor, error)
+	ReglaDelVendedor(ctx context.Context, empresaID, vendedorID string) (decimal.Decimal, int, string, error)
+	GuardarReglaCategoria(ctx context.Context, empresaID, catID string, pct *decimal.Decimal, cuotas *int) error
+	GuardarExcepcionVendedor(ctx context.Context, empresaID, vendedorID string, pct *decimal.Decimal) error
+
+	// El motor de indicadores configurable (mig 0154).
+	IndicadoresDe(ctx context.Context, empresaID string, soloActivos bool) ([]Indicador, error)
+	CrearIndicador(ctx context.Context, empresaID string, i Indicador) (string, error)
+	ActualizarIndicador(ctx context.Context, empresaID, id string, i Indicador) error
+	BorrarIndicador(ctx context.Context, empresaID, id string) error
+	MetasDeclaradasDe(ctx context.Context, empresaID string) (MetasDeclaradas, error)
+	GuardarMeta(ctx context.Context, empresaID, indicadorID, categoriaID, vendedorID string, valor *decimal.Decimal) error
+
+	// La salida del vendedor (mig 0154).
+	MarcarSalidaVendedor(ctx context.Context, empresaID, vendedorID, fecha string) error
+	ReactivarVendedor(ctx context.Context, empresaID, vendedorID string) error
+	SalidaDelVendedor(ctx context.Context, empresaID, vendedorID string) (string, error)
+	HastaEfectivoDe(ctx context.Context, empresaID, vendedorID, hasta string) (string, string, error)
+	EfectividadDeGestores(ctx context.Context, empresaID, periodo string) (ReporteEfectividad, error)
+	UltimoMesConPagos(ctx context.Context, empresaID string) (string, error)
+	ConciliacionDelMes(ctx context.Context, empresaID, periodo string) (ConciliacionMes, error)
+	UniversoDeContratos(ctx context.Context, empresaID, periodo string) (UniversoContratos, error)
+	EfectividadPorTramo(ctx context.Context, empresaID, periodo string) ([]EfectividadTramo, error)
+	RollRateDelMes(ctx context.Context, empresaID, periodo string) (ResumenRollRate, error)
+	CarteraMedidaDelMes(ctx context.Context, empresaID, periodo, gestorID string) ([]FilaCarteraMedida, error)
 	HayCobrosEnElPeriodo(ctx context.Context, empresaID, desde, hasta string) (bool, error)
 	HayGestionesEnElPeriodo(ctx context.Context, empresaID, desde, hasta string) (bool, error)
 	GuardarPlazoCredito(ctx context.Context, empresaID, asociacionID string, dias int) error
@@ -60,6 +94,21 @@ type Repository interface {
 	// Cobros (fase 2). Registrar aplica en la MISMA transacción; reversar devuelve los
 	// cargos a su saldo con la antigüedad original.
 	RegistrarCobro(ctx context.Context, empresaID string, in CobroInput, usuarioID string) (CobroRegistrado, error)
+	// RegistrarCobrosEnLote: el camino de la importación. Hace el mismo trabajo que
+	// RegistrarCobro con unas once consultas por lote en vez de diez por fila.
+	RegistrarCobrosEnLote(ctx context.Context, empresaID string, entradas []CobroInput, usuarioID string) (ResultadoLote, error)
+	DiagnosticarSinIdentificar(ctx context.Context, empresaID string) (DiagnosticoSinIdentificar, error)
+	ComoVaLoColocadoDe(ctx context.Context, empresaID, nombre, desde, hasta string) (ComoVaLoColocado, error)
+	ComisionesDelPeriodoDe(ctx context.Context, empresaID, desde, hasta string) (ComisionesDelPeriodo, error)
+	CatalogoDeVendedores(ctx context.Context, empresaID string) ([]VendedorDelCatalogo, error)
+	VentasDelTramo(ctx context.Context, empresaID, nombre, desde, hasta string, cuotas, topeCuotas, tope int) ([]VentaDelTramo, error)
+	ComisionesDeAsociaciones(ctx context.Context, empresaID string) ([]AsociacionConComision, error)
+	ComisionesDeGestoresDe(ctx context.Context, empresaID, desde, hasta, pct string) (ComisionesDeGestores, error)
+	ComisionDetalladaDe(ctx context.Context, empresaID, vendedorID, desde, hasta string, pct decimal.Decimal, cuotas int) (ComisionDetallada, error)
+	PlanDeReaplicacion(ctx context.Context, empresaID string) (PlanReaplicacion, error)
+	ReaplicarSaldoAFavor(ctx context.Context, empresaID string) (ReaplicacionHecha, error)
+	GuardarComisionAsociacion(ctx context.Context, empresaID, asociacionID, comision string) error
+	AsignarCategoriaEnLote(ctx context.Context, empresaID, catID string, vendedorIDs []string) (int, error)
 	ReversarCobro(ctx context.Context, empresaID, cobroID, motivo, usuarioID string) error
 	IdentificarCobro(ctx context.Context, empresaID, cobroID, numeroContrato, usuarioID string) (CobroRegistrado, error)
 	ListarCobros(ctx context.Context, empresaID string, f FiltrosCobros) (ListaCobros, error)
@@ -111,7 +160,7 @@ type Repository interface {
 	ConfigCxC(ctx context.Context, empresaID string) (ConfigCxC, error)
 	GuardarParametros(ctx context.Context, empresaID string, valores map[string]string, usuarioID string) (int, error)
 	ActualizarTramo(ctx context.Context, empresaID, codigo string, c CambioTramo) error
-	ActualizarFormaPago(ctx context.Context, empresaID, id string, factor *string, activa *bool) error
+	ActualizarFormaPago(ctx context.Context, empresaID, id string, factor *string, activa *bool, descuento *string, diasArranque *int) error
 	CrearSede(ctx context.Context, empresaID, nombre, razonSocial, plaza string) (SedeConfig, error)
 	ActualizarSede(ctx context.Context, empresaID, id string, nombre *string, activa *bool) error
 	AsignarSedes(ctx context.Context, empresaID, usuarioID string, sedeIDs []string) error
@@ -128,12 +177,16 @@ type Resolucion struct {
 	// Gestores: quién cobra. Catálogo igual que los otros (mig 0132); el archivo lo alimenta
 	// con la columna «Gestor» y el supervisor lo corrige después.
 	Gestores map[string]string `json:"gestores"` // nombre → id
+	// Vendedores: quién VENDIÓ, que no es quien cobra (mig 0148). Mismo trato que el gestor:
+	// el archivo alimenta el catálogo y el nombre crudo queda igual en el contrato.
+	Vendedores map[string]string `json:"vendedores"` // nombre → id
 	// Nuevas: las entradas que NO existían y se crearían.
 	SedesNuevas        []string `json:"sedes_nuevas"`
 	AsociacionesNuevas []string `json:"asociaciones_nuevas"`
 	ModalidadesNuevas  []string `json:"modalidades_desconocidas"`
 	FormasPagoNuevas   []string `json:"formas_pago_desconocidas"`
 	GestoresNuevos     []string `json:"gestores_nuevos"`
+	VendedoresNuevos   []string `json:"vendedores_nuevos"`
 }
 
 // Aplicado es el resultado de escribir los contratos.
@@ -184,33 +237,60 @@ func NewRepository(pool *pgxpool.Pool) Repository { return &pgRepository{pool: p
 
 // ---- Catálogos ----
 
-func (r *pgRepository) Catalogos(ctx context.Context, empresaID string) (Catalogos, error) {
+// Catalogos arma los selectores de la cartera CON EL CONTEO DENTRO DE LO QUE SE ESTÁ VIENDO.
+//
+// LO QUE ESTABA MAL (23-dic-2026, reportado por la Jefatura: «quería ver lo que tiene Yescas de
+// su cartera pero los datos están predefinidos»): los conteos se calculaban sobre TODA la
+// empresa, pasara lo que pasara con los filtros. Con la cartera de una gestora a la vista —8.197
+// contratos— el selector ofrecía «Descuento por Asociación Solidarista (4 748)» cuando ella
+// tenía 3. El número no era un adorno: era la respuesta a «¿qué tiene esta persona?», y estaba
+// contestando otra pregunta.
+//
+// Cada dimensión se cuenta aplicando todos los filtros MENOS EL SUYO. Si se contara también el
+// propio, al elegir «Débito Automático» las demás formas de pago mostrarían 0 y no se podría
+// cambiar de opción sin borrar el filtro primero.
+//
+// Con los filtros vacíos devuelve exactamente lo de antes, que es lo que piden las otras
+// pantallas (Cobros, Cola, Preventivo).
+func (r *pgRepository) Catalogos(ctx context.Context, empresaID string, f FiltrosContratos) (Catalogos, error) {
 	out := Catalogos{
 		Sedes: []ItemCatalogo{}, Modalidades: []ItemCatalogo{},
 		FormasPago: []ItemCatalogo{}, Asociaciones: []ItemCatalogo{}, Tramos: []Tramo{},
+		TiposServicio: []ItemCatalogo{}, AniosProximoPago: []AnioConteo{},
+		Gestores: []ItemCatalogo{},
 	}
-	// Cada catálogo viene con su conteo de contratos: un selector con «San José (31 240)»
-	// dice más que uno con solo el nombre.
+	// `sinLaPropia` devuelve los filtros con una dimensión anulada: la que se está contando.
+	hoy := "(now() AT TIME ZONE 'America/Costa_Rica')::date"
+	join := strings.ReplaceAll(saldoPorContrato, "$HOY", hoy)
+	conteoDe := func(campo string, quitar func(*FiltrosContratos)) (string, []any) {
+		g := f
+		quitar(&g)
+		where, args := condicionesContratos(empresaID, g)
+		where, args = condicionesDeSaldo(where, g, args)
+		return fmt.Sprintf(`SELECT c.%s::text AS k, count(*)::int AS n
+			FROM contrato_cxc c%s WHERE %s GROUP BY 1`, campo, join, where), args
+	}
 	type spec struct {
 		tabla   string
 		columna string
 		dest    *[]ItemCatalogo
 		activo  string
+		quitar  func(*FiltrosContratos)
 	}
 	for _, sp := range []spec{
-		{"cxc_sede", "sede_id", &out.Sedes, "activa"},
-		{"cxc_modalidad", "modalidad_id", &out.Modalidades, "activa"},
-		{"cxc_forma_pago", "forma_pago_id", &out.FormasPago, "activa"},
-		{"cxc_asociacion", "asociacion_id", &out.Asociaciones, "activa"},
+		{"cxc_sede", "sede_id", &out.Sedes, "activa", func(g *FiltrosContratos) { g.SedeID = "" }},
+		{"cxc_modalidad", "modalidad_id", &out.Modalidades, "activa", func(g *FiltrosContratos) { g.ModalidadID = "" }},
+		{"cxc_forma_pago", "forma_pago_id", &out.FormasPago, "activa", func(g *FiltrosContratos) { g.FormaPagoID = "" }},
+		{"cxc_asociacion", "asociacion_id", &out.Asociaciones, "activa", func(g *FiltrosContratos) { g.AsociacionID = "" }},
 	} {
+		sub, args := conteoDe(sp.columna, sp.quitar)
 		q := fmt.Sprintf(`
-			SELECT c.id::text, c.nombre, count(k.id)::int
-			FROM %s c
-			LEFT JOIN contrato_cxc k ON k.%s = c.id AND k.empresa_id = c.empresa_id
-			WHERE c.empresa_id = $1::uuid AND c.%s = true
-			GROUP BY c.id, c.nombre
-			ORDER BY c.nombre`, sp.tabla, sp.columna, sp.activo)
-		rows, err := r.pool.Query(ctx, q, empresaID)
+			SELECT cat.id::text, cat.nombre, COALESCE(x.n, 0)
+			FROM %s cat
+			LEFT JOIN (%s) x ON x.k = cat.id::text
+			WHERE cat.empresa_id = $1::uuid AND cat.%s = true
+			ORDER BY cat.nombre`, sp.tabla, sub, sp.activo)
+		rows, err := r.pool.Query(ctx, q, args...)
 		if err != nil {
 			return Catalogos{}, fmt.Errorf("cxc: catálogo %s: %w", sp.tabla, err)
 		}
@@ -227,6 +307,107 @@ func (r *pgRepository) Catalogos(ctx context.Context, empresaID string) (Catalog
 			return Catalogos{}, err
 		}
 	}
+	// LOS TIPOS DE SERVICIO no son una tabla: son el texto que trae cada contrato del archivo.
+	// Se listan los distintos que hay cargados, con su conteo DENTRO DEL FILTRO, para que el
+	// selector ofrezca exactamente lo que existe y no una lista inventada.
+	gTipos := f
+	gTipos.TipoServicio = ""
+	whereT, argsT := condicionesContratos(empresaID, gTipos)
+	whereT, argsT = condicionesDeSaldo(whereT, gTipos, argsT)
+	filas, err := r.pool.Query(ctx, `
+		SELECT c.tipo_servicio, count(*)::int
+		FROM contrato_cxc c`+join+`
+		WHERE `+whereT+` AND COALESCE(c.tipo_servicio,'') <> ''
+		GROUP BY c.tipo_servicio ORDER BY c.tipo_servicio`, argsT...)
+	if err != nil {
+		return Catalogos{}, fmt.Errorf("cxc: tipos de servicio: %w", err)
+	}
+	for filas.Next() {
+		var it ItemCatalogo
+		if err := filas.Scan(&it.Nombre, &it.Contratos); err != nil {
+			filas.Close()
+			return Catalogos{}, fmt.Errorf("cxc: scan tipo de servicio: %w", err)
+		}
+		// Sin tabla detrás no hay id: el propio nombre es la clave, y es lo que viaja al filtro.
+		it.ID = it.Nombre
+		out.TiposServicio = append(out.TiposServicio, it)
+	}
+	filas.Close()
+	if err := filas.Err(); err != nil {
+		return Catalogos{}, err
+	}
+
+	// LOS AÑOS que de verdad aparecen en «hasta cuándo está pagado». Se listan los que hay y no
+	// un rango armado desde el reloj: un selector con años vacíos esconde los que sí tienen
+	// contratos y ofrece los que no (ya pasó en Bancos con el cap de meses). El mes se anula
+	// junto con el año: los dos selectores trabajan en pareja, y contar los años «de marzo»
+	// escondería los años que solo tienen otros meses.
+	gAnios := f
+	gAnios.ProximoPagoAnio, gAnios.ProximoPagoMes = 0, 0
+	whereA, argsA := condicionesContratos(empresaID, gAnios)
+	whereA, argsA = condicionesDeSaldo(whereA, gAnios, argsA)
+	anios, err := r.pool.Query(ctx, `
+		SELECT EXTRACT(year FROM c.fecha_proximo_pago)::int AS anio, count(*)::int
+		FROM contrato_cxc c`+join+`
+		WHERE `+whereA+` AND c.fecha_proximo_pago IS NOT NULL
+		GROUP BY 1 ORDER BY 1`, argsA...)
+	if err != nil {
+		return Catalogos{}, fmt.Errorf("cxc: años de próximo pago: %w", err)
+	}
+	for anios.Next() {
+		var a AnioConteo
+		if err := anios.Scan(&a.Anio, &a.Contratos); err != nil {
+			anios.Close()
+			return Catalogos{}, fmt.Errorf("cxc: scan año: %w", err)
+		}
+		out.AniosProximoPago = append(out.AniosProximoPago, a)
+	}
+	anios.Close()
+	if err := anios.Err(); err != nil {
+		return Catalogos{}, err
+	}
+
+	// LOS GESTORES, con su conteo dentro del filtro. Se anulan las dos caras de la dimensión
+	// —el gestor elegido y «sin asignar»—, porque son el mismo selector: si no, al tener a una
+	// persona puesta las demás saldrían en 0 y no se podría pasar de una a otra.
+	gGestor := f
+	gGestor.GestorID, gGestor.SinGestor = "", false
+	whereG, argsG := condicionesContratos(empresaID, gGestor)
+	whereG, argsG = condicionesDeSaldo(whereG, gGestor, argsG)
+	qg := `
+		SELECT cat.id::text, cat.nombre, COALESCE(x.n, 0)
+		FROM cxc_gestor cat
+		LEFT JOIN (
+			SELECT c.gestor_id::text AS k, count(*)::int AS n
+			FROM contrato_cxc c` + join + `
+			WHERE ` + whereG + ` AND c.gestor_id IS NOT NULL
+			GROUP BY 1
+		) x ON x.k = cat.id::text
+		WHERE cat.empresa_id = $1::uuid
+		ORDER BY cat.nombre`
+	gs, err := r.pool.Query(ctx, qg, argsG...)
+	if err != nil {
+		return Catalogos{}, fmt.Errorf("cxc: gestores del catálogo: %w", err)
+	}
+	for gs.Next() {
+		var it ItemCatalogo
+		if err := gs.Scan(&it.ID, &it.Nombre, &it.Contratos); err != nil {
+			gs.Close()
+			return Catalogos{}, fmt.Errorf("cxc: scan gestor: %w", err)
+		}
+		out.Gestores = append(out.Gestores, it)
+	}
+	gs.Close()
+	if err := gs.Err(); err != nil {
+		return Catalogos{}, err
+	}
+	// Y «Sin asignar», que es una opción más del mismo selector.
+	if err := r.pool.QueryRow(ctx, `
+		SELECT count(*)::int FROM contrato_cxc c`+join+`
+		 WHERE `+whereG+` AND c.gestor_id IS NULL`, argsG...).Scan(&out.SinGestor); err != nil {
+		return Catalogos{}, fmt.Errorf("cxc: sin gestor: %w", err)
+	}
+
 	rows, err := r.pool.Query(ctx, `
 		SELECT codigo, etiqueta, dias_min, dias_max, prob_recuperacion
 		FROM cxc_tramo WHERE empresa_id = $1::uuid ORDER BY orden`, empresaID)
@@ -307,11 +488,12 @@ func (r *pgRepository) ResolverCatalogo(ctx context.Context, empresaID string, f
 	res := Resolucion{
 		Sedes: map[string]string{}, Modalidades: map[string]string{},
 		FormasPago: map[string]string{}, Asociaciones: map[string]string{},
-		Gestores: map[string]string{},
+		Gestores: map[string]string{}, Vendedores: map[string]string{},
 	}
 	// Nombres distintos que trae el archivo.
 	sedes, modalidades, formas, asociaciones := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	gestores := map[string]bool{}
+	vendedores := map[string]bool{}
 	for _, f := range filas {
 		if n := nombreSede(f); n != "" {
 			sedes[n] = true
@@ -327,6 +509,9 @@ func (r *pgRepository) ResolverCatalogo(ctx context.Context, empresaID string, f
 		}
 		if f.GestorOrigen != "" {
 			gestores[f.GestorOrigen] = true
+		}
+		if f.VendedorOrigen != "" {
+			vendedores[f.VendedorOrigen] = true
 		}
 	}
 	cargar := func(tabla string, nombres map[string]bool, dest map[string]string, nuevas *[]string) error {
@@ -377,6 +562,9 @@ func (r *pgRepository) ResolverCatalogo(ctx context.Context, empresaID string, f
 		return Resolucion{}, err
 	}
 	if err := cargar("cxc_gestor", gestores, res.Gestores, &res.GestoresNuevos); err != nil {
+		return Resolucion{}, err
+	}
+	if err := cargar("cxc_vendedor", vendedores, res.Vendedores, &res.VendedoresNuevos); err != nil {
 		return Resolucion{}, err
 	}
 	return res, nil
@@ -446,6 +634,14 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 		}
 		res.Gestores[n] = id
 	}
+	// Un vendedor nuevo es SOLO UN NOMBRE, igual que un gestor: no trae cuenta ni permisos.
+	for _, n := range res.VendedoresNuevos {
+		id, err := crear("cxc_vendedor", n, nil)
+		if err != nil {
+			return Aplicado{}, err
+		}
+		res.Vendedores[n] = id
+	}
 
 	var out Aplicado
 	const upsert = `
@@ -454,7 +650,8 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 			servicio, tipo_servicio, modalidad_id, forma_pago_id, asociacion_id,
 			dia_pago, cuota_vigente, fecha_inicial, fecha_primer_cobro, tarjeta_vence,
 			score_origen, estado_origen, morosidad_origen, dias_vencidos_origen, saldo_origen,
-			revision_pendiente, revision_motivo, fecha_proximo_pago, gestor_origen, gestor_id
+			revision_pendiente, revision_motivo, fecha_proximo_pago, gestor_origen, gestor_id,
+			vendedor_origen, vendedor_id
 		) VALUES (
 			$1::uuid, $2, NULLIF($3,'')::uuid, $4, $5, $6, $7,
 			$8, $9, NULLIF($10,'')::uuid, NULLIF($11,'')::uuid, NULLIF($12,'')::uuid,
@@ -468,7 +665,12 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 			COALESCE(
 				NULLIF($27,'')::uuid,
 				(SELECT a.gestor_id FROM cxc_asociacion a WHERE a.id = NULLIF($12,'')::uuid)
-			)
+			),
+			-- El vendedor NO hereda de la asociación: a diferencia del cobro, que se reparte
+			-- por cartera, una venta la hizo una persona concreta o no la hizo nadie.
+			-- Inventarle un vendedor a un contrato sería atribuirle a alguien una venta
+			-- que quizá no hizo.
+			$28, NULLIF($29,'')::uuid
 		)
 		ON CONFLICT (empresa_id, numero) DO UPDATE SET
 			-- UN CAMPO QUE EL ARCHIVO NO TRAE NO BORRA EL QUE YA HABÍA.
@@ -535,6 +737,11 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 				WHEN contrato_cxc.gestor_asignado_por IS NOT NULL THEN contrato_cxc.gestor_id
 				ELSE COALESCE(EXCLUDED.gestor_id, contrato_cxc.gestor_id)
 			END,
+			-- Igual que el resto: lo que el archivo no trae no borra lo que ya estaba. Acá no hay
+			-- excepción por asignación a mano como en gestor_id, porque todavía no existe
+			-- ninguna pantalla para reasignar un vendedor: el archivo es la única fuente.
+			vendedor_origen = COALESCE(NULLIF(EXCLUDED.vendedor_origen,''), contrato_cxc.vendedor_origen),
+			vendedor_id = COALESCE(EXCLUDED.vendedor_id, contrato_cxc.vendedor_id),
 			revision_pendiente = EXCLUDED.revision_pendiente,
 			revision_motivo = EXCLUDED.revision_motivo,
 			actualizado_en = now()
@@ -579,6 +786,7 @@ func (r *pgRepository) GuardarContratos(ctx context.Context, empresaID string, f
 			punteroInt(f.ScoreOrigen), f.EstadoOrigen, f.MorosidadOrigen, punteroInt(f.DiasVencidosOrigen),
 			punteroDecimal(f.SaldoOrigen), motivos != "", motivos, f.ProximoPago, f.GestorOrigen,
 			res.Gestores[f.GestorOrigen],
+			f.VendedorOrigen, res.Vendedores[f.VendedorOrigen],
 		).Scan(&insertado)
 		if err != nil {
 			return Aplicado{}, fmt.Errorf("cxc: guardar contrato %s: %w", f.Numero, err)

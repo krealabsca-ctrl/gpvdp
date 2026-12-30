@@ -650,9 +650,9 @@ func TestCadaBloqueoRechazaLaReversaSinEscribirNada(t *testing.T) {
 			sembrar: func(t *testing.T, repo *pgRepository, movID string) {
 				ejecutar(t, repo, `
 					INSERT INTO responsabilidad_periodo
-						(empresa_id, responsabilidad_id, periodo, vence_en, monto_esperado,
+						(empresa_id, responsabilidad_id, periodo, vence_en, vence_nominal, monto_esperado,
 						 estado, cumplida_con, movimiento_id)
-					VALUES ($1::uuid, gen_random_uuid(), '2026-09', '2026-09-30', 7042727.09,
+					VALUES ($1::uuid, gen_random_uuid(), '2026-09', '2026-09-30', '2026-09-30', 7042727.09,
 					        'CUMPLIDA', 'MOVIMIENTO', $2::uuid)`, empresaPrueba, movID)
 			},
 			enTexto: "calendario de CxP",

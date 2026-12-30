@@ -50,6 +50,12 @@ func (r *pgRepository) CrearDepartamento(ctx context.Context, empresaID string, 
 		RETURNING ` + departamentoCols
 	d, err := scanDepartamento(r.pool.QueryRow(ctx, q, empresaID, in.Nombre, in.Codigo, in.CentroCosto))
 	if esViolacionUnica(err) {
+		// EL NOMBRE ES ÚNICO POR EMPRESA SIN MIRAR EL ESTADO, así que el choque puede ser con
+		// uno que el usuario desactivó y da por quitado. Se mira cuál de los dos casos es para
+		// poder decirle qué hacer: reactivarlo, o que elija otro nombre.
+		if r.hayDepartamentoInactivoLlamado(ctx, empresaID, in.Nombre) {
+			return Departamento{}, ErrDepartamentoInactivoConEseNombre
+		}
 		return Departamento{}, ErrDepartamentoDuplicado
 	}
 	if err != nil {
@@ -121,6 +127,31 @@ func (r *pgRepository) EnsureDepartamentos(ctx context.Context) error {
 				return fmt.Errorf("cxp: sembrar departamento %q: %w", nombre, err)
 			}
 		}
+	}
+	return nil
+}
+
+// hayDepartamentoInactivoLlamado dice si el nombre está tomado por uno DESACTIVADO. Solo se
+// consulta cuando el INSERT ya rebotó por el único, para poder explicar el rebote.
+func (r *pgRepository) hayDepartamentoInactivoLlamado(ctx context.Context, empresaID, nombre string) bool {
+	var inactivo bool
+	err := r.pool.QueryRow(ctx, `
+		SELECT NOT activo FROM departamento
+		 WHERE empresa_id = $1::uuid AND nombre = $2`, empresaID, nombre).Scan(&inactivo)
+	return err == nil && inactivo
+}
+
+// ReactivarDepartamento vuelve a ofrecer un departamento que se había dado de baja. Es el camino
+// de vuelta de DesactivarDepartamento: sin él, desactivar era una puerta de una sola dirección y
+// el nombre quedaba ocupado para siempre.
+func (r *pgRepository) ReactivarDepartamento(ctx context.Context, empresaID, id string) error {
+	const q = `UPDATE departamento SET activo = true, actualizado_en = now() WHERE empresa_id = $1::uuid AND id = $2::uuid`
+	tag, err := r.pool.Exec(ctx, q, empresaID, id)
+	if err != nil {
+		return fmt.Errorf("cxp: reactivar departamento: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrDepartamentoNoEncontrado
 	}
 	return nil
 }

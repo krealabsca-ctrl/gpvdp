@@ -83,6 +83,9 @@ func (h *Handler) ActualizarTramo(c *gin.Context) {
 type formaPagoRequest struct {
 	Factor *string `json:"factor_recuperacion"`
 	Activa *bool   `json:"activa"`
+	// Descuento: lo que el canal se lleva antes de repartir, en porcentaje.
+	Descuento    *string `json:"descuento_pct"`
+	DiasArranque *int    `json:"dias_arranque_esperado"`
 }
 
 // ActualizarFormaPago PATCH /v1/cxc/formas-pago/:id — el factor de recuperación del canal.
@@ -96,7 +99,8 @@ func (h *Handler) ActualizarFormaPago(c *gin.Context) {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "cuerpo inválido")
 		return
 	}
-	if err := h.svc.ActualizarFormaPago(c.Request.Context(), empresaID, c.Param("id"), req.Factor, req.Activa, usuarioID); err != nil {
+	if err := h.svc.ActualizarFormaPago(c.Request.Context(), empresaID, c.Param("id"),
+		req.Factor, req.Activa, usuarioID, req.Descuento, req.DiasArranque); err != nil {
 		h.error(c, err, "actualizar-forma-pago")
 		return
 	}

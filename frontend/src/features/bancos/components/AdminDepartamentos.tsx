@@ -50,7 +50,8 @@ export function AdminDepartamentos() {
   const tienePermiso = useTienePermiso();
   const puedeEditar = tienePermiso("bancos.catalogo");
 
-  const deptos = useDepartamentosDeBancos();
+  // true: acá se administra, así que los inactivos tienen que verse para poder reactivarlos.
+  const deptos = useDepartamentosDeBancos(true);
   const sedes = useSedes();
   const crear = useCrearDepartamento();
 

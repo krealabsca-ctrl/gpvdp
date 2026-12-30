@@ -3,6 +3,7 @@ package cxp
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -444,5 +445,117 @@ func TestSuspenderExigeMotivo(t *testing.T) {
 	}
 	if err := s.CambiarEstadoResponsabilidad(context.Background(), "emp", "r1", "INVENTADO", "x", "u1"); err == nil {
 		t.Error("un estado inventado tenía que fallar")
+	}
+}
+
+// ── EL DÍA HÁBIL AL ABRIR EL MES (mig 0143) ────────────────────────────────────────────────────
+
+// feriadosDeNoviembre2026 deja el domingo 15 rodeado de días comunes: lo único que mueve la fecha
+// es el fin de semana, que es el caso que se repite todos los meses.
+func feriadosDeNoviembre2026() ([]Feriado, []int) {
+	return []Feriado{{Fecha: "2026-12-25", Nombre: "Navidad", Bancario: true}}, []int{2026}
+}
+
+func TestAbrirElMesCorreLaFechaYGuardaLaQueSeDeclaro(t *testing.T) {
+	feriados, anios := feriadosDeNoviembre2026()
+	repo := &fakeRepo{
+		abrirMesCreadas: -1,
+		feriados:        feriados,
+		aniosFeriados:   anios,
+		respActivas: []Responsabilidad{
+			// El 15-nov-2026 cae domingo. La CCSS se adelanta; el alquiler corre al lunes; el
+			// tercero pidió no moverse.
+			{ID: "ccss", Nombre: "CCSS", Periodicidad: "MENSUAL", DiaVencimiento: 15, MontoEsperado: "1000000", Moneda: "CRC", ConvencionDiaHabil: ConvencionAnterior},
+			{ID: "alq", Nombre: "Alquiler", Periodicidad: "MENSUAL", DiaVencimiento: 15, MontoEsperado: "500000", Moneda: "CRC", ConvencionDiaHabil: ConvencionSiguiente},
+			{ID: "otr", Nombre: "Internet", Periodicidad: "MENSUAL", DiaVencimiento: 15, MontoEsperado: "80000", Moneda: "CRC", ConvencionDiaHabil: ConvencionNinguna},
+		},
+	}
+	s := svcResp(repo, nil)
+
+	if _, err := s.AbrirMes(context.Background(), "emp", "2026-11", 3, "u1"); err != nil {
+		t.Fatalf("abrir el mes: %v", err)
+	}
+	porID := map[string]PeriodoNuevo{}
+	for _, f := range repo.capAbrirMes {
+		porID[f.ResponsabilidadID] = f
+	}
+	if len(porID) != 3 {
+		t.Fatalf("debía crear 3 filas, creó %d", len(porID))
+	}
+
+	// Lo que se escribe en la base es la fecha CORRIDA…
+	if porID["ccss"].VenceEn != "2026-11-13" {
+		t.Errorf("la CCSS debía adelantarse al viernes 13, quedó en %s", porID["ccss"].VenceEn)
+	}
+	if porID["alq"].VenceEn != "2026-11-16" {
+		t.Errorf("el alquiler debía correrse al lunes 16, quedó en %s", porID["alq"].VenceEn)
+	}
+	if porID["otr"].VenceEn != "2026-11-15" {
+		t.Errorf("el que no se mueve tenía que quedarse en el 15, quedó en %s", porID["otr"].VenceEn)
+	}
+	// …y al lado, SIEMPRE, el día que alguien declaró. Sin esto la pantalla no puede explicar por
+	// qué la fecha no es la que se escribió en el acuerdo.
+	for _, id := range []string{"ccss", "alq", "otr"} {
+		if porID[id].VenceNominal != "2026-11-15" {
+			t.Errorf("%s: la fecha declarada tenía que ser el 15, se guardó %s", id, porID[id].VenceNominal)
+		}
+	}
+}
+
+// La previsualización tiene que DECIRLO antes de escribir nada: después de abrir el mes la fecha
+// ya está puesta y nadie puede objetar.
+func TestLaPrevisualizacionAvisaQueLaFechaSeVaACorrer(t *testing.T) {
+	feriados, anios := feriadosDeNoviembre2026()
+	repo := &fakeRepo{
+		abrirMesCreadas: -1,
+		feriados:        feriados,
+		aniosFeriados:   anios,
+		respActivas: []Responsabilidad{
+			{ID: "ccss", Nombre: "CCSS", Periodicidad: "MENSUAL", DiaVencimiento: 15, MontoEsperado: "1000000", Moneda: "CRC", ConvencionDiaHabil: ConvencionAnterior},
+			{ID: "otr", Nombre: "Internet", Periodicidad: "MENSUAL", DiaVencimiento: 15, MontoEsperado: "80000", Moneda: "CRC", ConvencionDiaHabil: ConvencionNinguna},
+		},
+	}
+	plan, err := svcResp(repo, nil).PrevisualizarMes(context.Background(), "emp", "2026-11")
+	if err != nil {
+		t.Fatalf("previsualizar: %v", err)
+	}
+	if len(plan.Corridas) != 1 || plan.Corridas[0].Nombre != "CCSS" {
+		t.Fatalf("tenía que avisar que la CCSS se corre: %+v", plan.Corridas)
+	}
+	if !strings.Contains(plan.Corridas[0].Motivo, "domingo") {
+		t.Errorf("y decir por qué: %q", plan.Corridas[0].Motivo)
+	}
+	if !strings.Contains(plan.Corridas[0].Queda, "viernes") {
+		t.Errorf("y a qué día va a parar: %q", plan.Corridas[0].Queda)
+	}
+	// El que NO se mueve también se nombra: que el acuerdo pida no correrse no es razón para
+	// callar que ese día el banco está cerrado.
+	if len(plan.AvisosDeCalendario) != 1 || plan.AvisosDeCalendario[0].Nombre != "Internet" {
+		t.Fatalf("tenía que avisar del que no se mueve: %+v", plan.AvisosDeCalendario)
+	}
+}
+
+// El guardarraíl que hace confiable todo lo demás: sin feriados cargados de ese año, NINGUNA
+// fecha se mueve y el plan lo dice. Un sistema que corriera fechas de 2028 estaría afirmando que
+// 2028 no tiene feriados, y tiene doce.
+func TestSinFeriadosCargadosDelAnioNoSeCorreNadaYSeAvisa(t *testing.T) {
+	repo := &fakeRepo{
+		abrirMesCreadas: -1,
+		feriados:        []Feriado{{Fecha: "2026-12-25", Nombre: "Navidad", Bancario: true}},
+		aniosFeriados:   []int{2026},
+		respActivas: []Responsabilidad{
+			{ID: "ccss", Nombre: "CCSS", Periodicidad: "MENSUAL", DiaVencimiento: 15, MontoEsperado: "1000000", Moneda: "CRC", ConvencionDiaHabil: ConvencionAnterior},
+		},
+	}
+	// El 15-ago-2027 cae domingo, pero 2027 no está cargado.
+	plan, err := svcResp(repo, nil).PrevisualizarMes(context.Background(), "emp", "2027-08")
+	if err != nil {
+		t.Fatalf("previsualizar: %v", err)
+	}
+	if len(plan.Corridas) != 0 {
+		t.Fatalf("no se puede correr una fecha de un año sin cargar: %+v", plan.Corridas)
+	}
+	if len(plan.AvisosDeCalendario) != 1 || !strings.Contains(plan.AvisosDeCalendario[0].Motivo, "2027") {
+		t.Fatalf("y tiene que avisar de qué año faltan feriados: %+v", plan.AvisosDeCalendario)
 	}
 }

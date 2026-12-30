@@ -22,7 +22,7 @@ func (f *fakeRepo) ActualizarSede(context.Context, string, string, string, strin
 
 func (f *fakeRepo) CambiarActivoSede(context.Context, string, string, bool) error { return nil }
 
-func (f *fakeRepo) DepartamentosActivos(context.Context, string) ([]Departamento, error) {
+func (f *fakeRepo) DepartamentosActivos(context.Context, string, bool) ([]Departamento, error) {
 	return f.departamentos, nil
 }
 

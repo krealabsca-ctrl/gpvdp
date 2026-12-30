@@ -75,6 +75,10 @@ var columnasDeLaPlantilla = []columnaPlantilla{
 	{"Saldo pendiente", "saldo", "No", "Número", "Nada; informativo. El saldo del ERP sale de sus propios cargos"},
 	{"Gestor", "gestor", "No", "Nombre de la persona que cobra el contrato",
 		"Entra sin gestor y queda en la lista de los que hay que asignar"},
+	// Quién VENDIÓ, que no es quien cobra. La columna existe en el archivo del sistema de origen
+	// desde siempre; se agregó acá con la mig 0148 para que quien carga a mano pueda ponerla.
+	{"Vendedor", "vendedor", "No", "Nombre de la persona que vendió el contrato",
+		"Entra sin vendedor; el contrato se cobra igual"},
 }
 
 // filaEjemplo es una muestra de cada columna, en el mismo orden. Va en la hoja de AYUDA y no debajo
@@ -85,7 +89,7 @@ var filaEjemplo = []string{
 	"CO198456", "MARÍA RODRÍGUEZ SOLÍS", "1-0888-0777", "8888-7777, 2222-3333", "", "maria@ejemplo.com",
 	"Valle de Paz S.A. - Cartago", "15000.00", "Mensual", "15/1/2026", "", "15", "Débito Automático",
 	"1/1/2026", "Plan Familiar", "Prepago", "", "oct-28", "Activo", "Al día", "0", "750", "0.00",
-	"CARLOS JIMÉNEZ MORA",
+	"CARLOS JIMÉNEZ MORA", "ANA PATRICIA VARGAS LEÓN",
 }
 
 // PlantillaCartera arma el .xlsx del machote con los catálogos de la empresa.

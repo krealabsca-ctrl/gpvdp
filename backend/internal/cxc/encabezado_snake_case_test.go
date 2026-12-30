@@ -109,6 +109,10 @@ func TestElEncabezadoDelOrigenSeReconoceEntero(t *testing.T) {
 		"servicio":      21,
 		"cuota":         24,
 		"gestor":        26,
+		// EL VENDEDOR VENÍA EN LA COLUMNA 15 DESDE SIEMPRE y se leía y se tiraba, igual que le
+		// pasó al gestor hasta la mig 0131. Desde la 0148 entra. Si este número cambia, el
+		// vendedor deja de guardarse sin que nada falle: por eso está fijo acá.
+		"vendedor": 15,
 	}
 	for campo, i := range quiere {
 		if cols[campo] != i {

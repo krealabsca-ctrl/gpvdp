@@ -22,6 +22,7 @@ import {
   type PlanillaDetalle,
   type CambioTramo,
   type FiltrosCartera,
+  type FiltrosVendedores,
   type FiltrosCobros,
   type FiltrosCola,
   type NuevaGestion,
@@ -30,11 +31,19 @@ import {
 import { queryKeys } from "@/api/queryKeys";
 import { useEmpresaId } from "@/features/bancos/useEmpresaId";
 
-export function useCatalogosCxc() {
+/**
+ * Los catálogos de la cartera, con el conteo de cada opción.
+ *
+ * `filtros` acota esos conteos a lo que se está viendo. Sin ellos, el selector contaba TODA la
+ * empresa: con la cartera de una gestora a la vista ofrecía «Descuento por Asociación Solidarista
+ * (4 748)» cuando ella tenía 3 (23-dic-2026). Van EN LA CLAVE porque cada combinación de filtros
+ * es otra respuesta, no la misma con más datos.
+ */
+export function useCatalogosCxc(filtros?: FiltrosCartera) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: queryKeys.cxc.catalogos(empresaId),
-    queryFn: () => cxcApi.catalogos(),
+    queryKey: queryKeys.cxc.catalogos(empresaId, filtros),
+    queryFn: () => cxcApi.catalogos(filtros),
     // Los catálogos cambian poco y los usan todas las pantallas del módulo.
     staleTime: 5 * 60 * 1000,
   });
@@ -123,6 +132,21 @@ export function useGenerarCargos() {
 }
 
 // ───────────────────────── Cobros (fase 2) ─────────────────────────
+
+/**
+ * Por qué el dinero que entró no tiene dueño.
+ *
+ * Va aparte de la lista de cobros porque contesta otra pregunta: la lista dice QUÉ cobros
+ * quedaron sueltos; esto dice POR QUÉ, y sin el porqué la bandeja no se puede trabajar.
+ */
+export function useDiagnosticoSinIdentificar(activo: boolean) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.sinIdentificar(empresaId),
+    queryFn: () => cobrosApi.diagnosticoSinIdentificar(),
+    enabled: activo,
+  });
+}
 
 export function useCobros(filtros: FiltrosCobros) {
   const empresaId = useEmpresaId();
@@ -260,8 +284,14 @@ export function useActualizarTramo() {
 }
 
 export function useActualizarFormaPago() {
-  return useMutacionDeConfig(({ id, factor }: { id: string; factor: string }) =>
-    configCxcApi.actualizarFormaPago(id, factor),
+  return useMutacionDeConfig(
+    ({
+      id,
+      cambio,
+    }: {
+      id: string;
+      cambio: { factor_recuperacion?: string; descuento_pct?: string; dias_arranque_esperado?: number };
+    }) => configCxcApi.actualizarFormaPago(id, cambio),
   );
 }
 
@@ -471,6 +501,307 @@ export function usePreventivo(filtros: {
 // ---- El reparto de la cartera por persona (mig 0132) ----
 
 /** Quiénes cobran, con cuánta cartera tiene cada uno y cuántos contratos siguen sin dueño. */
+/**
+ * El reporte de vendedores. A diferencia de los gestores, NO se mide por el período activo del
+ * ERP: una venta se juzga por cómo paga con el tiempo, y un mes deja fuera casi todo lo que hay
+ * que mirar. El rango lo decide el servidor (el año corrido) salvo que la pantalla pida otro.
+ */
+export function useArrastre(vendedorID: string, periodo: string, activo = true) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.arrastre(empresaId, vendedorID, periodo),
+    queryFn: () => cxcApi.arrastre(vendedorID, periodo),
+    enabled: Boolean(empresaId) && Boolean(vendedorID) && activo,
+  });
+}
+
+/**
+ * Cambiar la regla cambia CUÁNTA PLATA se le reconoce a alguien, así que invalida el arrastre
+ * entero además del catálogo. Una invalidación que no invalida no falla: miente, y acá mentiría
+ * sobre dinero.
+ */
+export function useGuardarReglaCategoria() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return useMutation({
+    mutationFn: ({ id, regla }: {
+      id: string;
+      regla: { participacion_pct: string; cuotas_reconocidas: string };
+    }) => cxcApi.guardarReglaCategoria(id, regla),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.categoriasVendedor(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "arrastre"] });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "vendedores"] });
+    },
+  });
+}
+
+export function useGuardarExcepcionVendedor() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return useMutation({
+    mutationFn: ({ id, pct }: { id: string; pct: string }) =>
+      cxcApi.guardarExcepcionVendedor(id, pct),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "arrastre"] });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "vendedores"] });
+    },
+  });
+}
+
+export function useCategoriasVendedor() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.categoriasVendedor(empresaId),
+    queryFn: () => cxcApi.categoriasVendedor(),
+    enabled: Boolean(empresaId),
+  });
+}
+
+export function useIndicadoresVendedor() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.indicadoresVendedor(empresaId),
+    queryFn: () => cxcApi.indicadores(),
+    enabled: Boolean(empresaId),
+  });
+}
+
+/**
+ * TODO LO QUE TOCA UNA REGLA DE MEDICIÓN INVALIDA TRES COSAS: el catálogo de indicadores, el
+ * de categorías (que cuenta cuántas metas juzgan a cada equipo) y el reporte de Vendedores,
+ * que es donde se ve el efecto.
+ *
+ * Si solo se refrescara el catálogo, la pantalla de Vendedores seguiría pintando contra la
+ * meta vieja y nadie lo notaría. Una invalidación que no invalida no falla: miente.
+ */
+function usarInvalidarMedicion() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return () => {
+    void qc.invalidateQueries({ queryKey: queryKeys.cxc.indicadoresVendedor(empresaId) });
+    void qc.invalidateQueries({ queryKey: queryKeys.cxc.categoriasVendedor(empresaId) });
+    void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "vendedores"] });
+  };
+}
+
+export function useCrearIndicador() {
+  const invalidar = usarInvalidarMedicion();
+  return useMutation({
+    mutationFn: (i: {
+      nombre: string;
+      descripcion: string;
+      magnitud: string;
+      entre: string;
+      direccion: string;
+    }) => cxcApi.crearIndicador(i),
+    onSuccess: invalidar,
+  });
+}
+
+export function useActualizarIndicador() {
+  const invalidar = usarInvalidarMedicion();
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...i
+    }: {
+      id: string;
+      nombre: string;
+      descripcion: string;
+      magnitud: string;
+      entre: string;
+      direccion: string;
+      activo: boolean;
+    }) => cxcApi.actualizarIndicador(id, i),
+    onSuccess: invalidar,
+  });
+}
+
+export function useBorrarIndicador() {
+  const invalidar = usarInvalidarMedicion();
+  return useMutation({
+    mutationFn: (id: string) => cxcApi.borrarIndicador(id),
+    onSuccess: invalidar,
+  });
+}
+
+export function useGuardarMetaVendedor() {
+  const invalidar = usarInvalidarMedicion();
+  return useMutation({
+    mutationFn: (m: {
+      indicador_id: string;
+      categoria_id: string;
+      vendedor_id: string;
+      valor: string;
+    }) => cxcApi.guardarMetaVendedor(m),
+    onSuccess: invalidar,
+  });
+}
+
+/**
+ * La salida de un vendedor mueve PLATA: lo que entre después de su fecha deja de comisionarle.
+ * Por eso invalida también las comisiones y el arrastre, no solo el catálogo donde se marcó.
+ */
+export function useMarcarSalidaVendedor() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  const invalidar = usarInvalidarMedicion();
+  return useMutation({
+    mutationFn: ({ id, fechaSalida }: { id: string; fechaSalida: string }) =>
+      cxcApi.marcarSalidaVendedor(id, fechaSalida),
+    onSuccess: () => {
+      invalidar();
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.catalogoVendedores(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "arrastre"] });
+    },
+  });
+}
+
+export function useReactivarVendedor() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  const invalidar = usarInvalidarMedicion();
+  return useMutation({
+    mutationFn: (id: string) => cxcApi.reactivarVendedor(id),
+    onSuccess: () => {
+      invalidar();
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.catalogoVendedores(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "arrastre"] });
+    },
+  });
+}
+
+export function useCrearCategoriaVendedor() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return useMutation({
+    mutationFn: ({ nombre, orden }: { nombre: string; orden: number }) =>
+      cxcApi.crearCategoriaVendedor(nombre, orden),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.categoriasVendedor(empresaId) });
+    },
+  });
+}
+
+export function useAsignarCategoriaVendedor() {
+  const qc = useQueryClient();
+  const empresaId = useEmpresaId();
+  return useMutation({
+    mutationFn: ({ vendedorID, categoriaID }: { vendedorID: string; categoriaID: string }) =>
+      cxcApi.asignarCategoriaVendedor(vendedorID, categoriaID),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.categoriasVendedor(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "vendedores"] });
+    },
+  });
+}
+
+export function useVendedores(periodo = "anual", filtros: FiltrosVendedores = {}) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.vendedores(empresaId, periodo, filtros),
+    queryFn: () => cxcApi.vendedores(periodo, filtros),
+  });
+}
+
+/** El mes a mes de una persona. Solo se pide cuando alguien abre su fila. */
+/**
+ * Lo que habría que pagar del período.
+ *
+ * SOLO pide cuando el panel está abierto (`activo`): detrás van 65 cálculos de arrastre, uno
+ * por vendedor con movimiento, y nadie tiene la planilla a la vista todo el tiempo.
+ */
+/**
+ * Las ventas de un tramo del panel.
+ *
+ * SOLO pide cuando el tramo está abierto: son cinco tramos por vendedor y nadie los abre todos.
+ */
+export function useVentasDelTramo(nombre: string, periodo: string, cuotas: number, activo: boolean) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.ventasDelTramo(empresaId, nombre, periodo, cuotas),
+    queryFn: () => cxcApi.ventasDelTramo(nombre, periodo, cuotas),
+    enabled: activo,
+  });
+}
+
+/** Lo que cobra cada asociación por recaudar. */
+export function useComisionesAsociaciones() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.comisionesAsociaciones(empresaId),
+    queryFn: () => cxcApi.comisionesAsociaciones(),
+  });
+}
+
+/**
+ * Guarda lo que cobra una asociación.
+ *
+ * INVALIDA TAMBIÉN LAS COMISIONES Y EL REPORTE: este número entra al cálculo de lo que se le
+ * paga al vendedor, así que dejar la planilla con el valor viejo sería mostrar una cifra que
+ * ya no es cierta sin que nada lo avise.
+ */
+export function useGuardarComisionAsociacion() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, comision }: { id: string; comision: string }) =>
+      cxcApi.guardarComisionAsociacion(id, comision),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.comisionesAsociaciones(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "vendedores"] });
+    },
+  });
+}
+
+export function useCatalogoVendedores() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.catalogoVendedores(empresaId),
+    queryFn: () => cxcApi.catalogoVendedores(),
+  });
+}
+
+/**
+ * Reparte equipo a varias personas de una pasada.
+ *
+ * INVALIDA TAMBIÉN las categorías y el reporte: el conteo de «personas» por equipo y la regla
+ * con que se calcula la comisión cambian con esto, y una lista que no se entera miente sin
+ * fallar.
+ */
+export function useAsignarCategoriaEnLote() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { categoriaID: string; vendedores: string[] }) =>
+      cxcApi.asignarCategoriaEnLote(v.categoriaID, v.vendedores),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.catalogoVendedores(empresaId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.cxc.categoriasVendedor(empresaId) });
+      void qc.invalidateQueries({ queryKey: ["cxc", empresaId, "vendedores"] });
+    },
+  });
+}
+
+export function useComisionesVendedores(periodo: string, activo: boolean) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.comisionesVendedores(empresaId, periodo),
+    queryFn: () => cxcApi.comisionesVendedores(periodo),
+    enabled: activo,
+  });
+}
+
+export function useHistorialVendedor(nombre: string, periodo: string) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxc.vendedorHistorial(empresaId, nombre, periodo),
+    queryFn: () => cxcApi.historialVendedor(nombre, periodo),
+    enabled: nombre !== "",
+  });
+}
+
 export function useGestores() {
   const empresaId = useEmpresaId();
   const { periodo } = usePeriodoActivo();
@@ -499,9 +830,23 @@ export function useAsignarGestor() {
     }: {
       filtros: FiltrosCartera;
       gestor_id: string;
-      contratos?: string[];
-      por_filtro?: boolean;
+      contratos: string[];
     }) => cxcApi.asignarGestor(filtros, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
+  });
+}
+
+/**
+ * Repartir en lote lo que el filtro muestra. Separado de useAsignarGestor porque es otro
+ * permiso (`cxc.repartir_cartera`, mig 0146) y otra puerta del servidor: mover cientos de
+ * contratos de un clic no es lo mismo que cambiarle el gestor a uno.
+ */
+export function useRepartirCartera() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ filtros, gestor_id }: { filtros: FiltrosCartera; gestor_id: string }) =>
+      cxcApi.repartirCartera(filtros, gestor_id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
   });
 }
@@ -536,5 +881,14 @@ export function useGuardarEncargado() {
     mutationFn: ({ asociacionId, gestorId }: { asociacionId: string; gestorId: string }) =>
       cxcApi.guardarEncargado(asociacionId, gestorId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.cxc.raiz(empresaId) }),
+  });
+}
+
+/** Efectividad de cada gestor en un mes. El período manda: cambia, cambia la consulta. */
+export function useEfectividadGestores(periodo: string) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: [...queryKeys.cxc.raiz(empresaId), "efectividad-gestores", periodo],
+    queryFn: () => cxcApi.efectividadGestores(periodo),
   });
 }
