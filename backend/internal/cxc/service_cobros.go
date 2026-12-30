@@ -73,6 +73,7 @@ func (s *Service) ConfirmarCobros(ctx context.Context, empresaID, importacionID 
 	var out AplicadoCobros
 	aplicado, favor := decimal.Zero, decimal.Zero
 	fallas := []string{}
+	entradas := make([]CobroInput, 0, len(filas))
 	for _, f := range filas {
 		// Los anulados del origen no entran como cobros vivos, y los que no tienen monto
 		// legible tampoco: registrar un monto inventado es peor que no registrarlo.
@@ -110,28 +111,28 @@ func (s *Service) ConfirmarCobros(ctx context.Context, empresaID, importacionID 
 			// no duplica ni un cobro.
 			IdempotencyKey: llaveDeArchivo(f),
 		}
-		res, err := s.repo.RegistrarCobro(ctx, empresaID, in, usuarioID)
-		if err != nil {
-			fallas = append(fallas, fmt.Sprintf("línea %d (consecutivo %s): %v", f.Linea, f.Consecutivo, err))
-			continue
-		}
-		switch {
-		case res.Repetido:
-			out.Repetidos++
-		case res.Estado == CobroSinIdentificar:
-			out.SinIdentificar++
-			out.Registrados++
-		default:
-			out.Registrados++
-		}
-		for _, a := range res.Aplicaciones {
-			aplicado = aplicado.Add(a.Monto)
-		}
-		if v, err := decimal.NewFromString(res.SaldoAFavor); err == nil {
-			favor = favor.Add(v)
-		}
+		// Se juntan todas y se escriben de un golpe más abajo. Registrarlas de a una costaba
+		// unos diez viajes a la base por fila: 53.880 pagos de un año tardaban casi cuatro
+		// minutos, y el volumen de Valle de Paz es mucho mayor que ese.
+		entradas = append(entradas, in)
 	}
+
+	// EL ESCRITO, en lotes. Reparte con la misma función que el camino de a uno y deja la base
+	// idéntica — hay pruebas que cargan lo mismo por las dos puertas y comparan la plata, el
+	// reparto cargo por cargo y el estado de cada cargo.
+	res, err := s.repo.RegistrarCobrosEnLote(ctx, empresaID, entradas, usuarioID)
+	out.Registrados = res.Registrados
+	out.Repetidos = res.Repetidos
+	out.SinIdentificar = res.SinIdentificar
+	aplicado, favor = res.Aplicado, res.SaldoAFavor
+	fallas = append(fallas, res.Fallas...)
 	out.Aplicado, out.SaldoAFavor = aplicado.String(), favor.String()
+	if err != nil {
+		// Lo que alcanzó a entrar quedó escrito: se devuelve el conteo real junto al error,
+		// porque decir «falló» sobre una carga que entró a medias manda a repetir trabajo
+		// hecho.
+		return rep, out, append(fallas, err.Error()), err
+	}
 
 	if importacionID != "" {
 		if err := s.repo.ConfirmarImportacion(ctx, empresaID, importacionID); err != nil {
@@ -261,4 +262,13 @@ func (s *Service) ListarCobros(ctx context.Context, empresaID string, f FiltrosC
 // PanoramaAsociaciones es el estado del canal de asociaciones en un período.
 func (s *Service) PanoramaAsociaciones(ctx context.Context, empresaID, periodo string) (PanoramaAsociaciones, error) {
 	return s.repo.PanoramaAsociaciones(ctx, empresaID, periodo, s.toleranciaPlanilla(ctx, empresaID))
+}
+
+// DiagnosticarSinIdentificar explica POR QUÉ el dinero que entró no tiene dueño. Ver el
+// encabezado de repository_sin_identificar.go: la causa casi siempre es que el contrato salió
+// de la cartera y el archivo maestro, que es una foto del presente, ya no lo trae.
+func (s *Service) DiagnosticarSinIdentificar(
+	ctx context.Context, empresaID string,
+) (DiagnosticoSinIdentificar, error) {
+	return s.repo.DiagnosticarSinIdentificar(ctx, empresaID)
 }

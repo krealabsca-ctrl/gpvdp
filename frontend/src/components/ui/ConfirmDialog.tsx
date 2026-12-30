@@ -18,6 +18,11 @@ export interface ConfirmDialogProps {
   /** "peligro" pinta el botón de confirmar en tono negativo. */
   tono?: "accent" | "peligro";
   pendiente?: boolean;
+  /**
+   * Lo que se muestra MIENTRAS corre la operación. Una operación de varios minutos necesita
+   * decir que sigue trabajando: sin eso el usuario la da por colgada y la repite.
+   */
+  mientrasEspera?: ReactNode;
   /** Si true, muestra un textarea y pasa la nota a onConfirmar. */
   pedirNota?: boolean;
   notaPlaceholder?: string;
@@ -32,6 +37,7 @@ export function ConfirmDialog({
   textoConfirmar = "Confirmar",
   tono = "accent",
   pendiente = false,
+  mientrasEspera,
   pedirNota = false,
   notaPlaceholder,
   onConfirmar,
@@ -57,6 +63,11 @@ export function ConfirmDialog({
               </li>
             ))}
           </ul>
+        )}
+        {pendiente && mientrasEspera && (
+          <div className="mb-3 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-content">
+            {mientrasEspera}
+          </div>
         )}
         {pedirNota && (
           <textarea

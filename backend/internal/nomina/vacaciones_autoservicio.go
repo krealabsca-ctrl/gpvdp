@@ -14,7 +14,7 @@ var (
 	// NO es un fallo del sistema y por eso tiene su propio centinela: es alguien que entra al ERP
 	// y no está en planilla, o una ficha a la que todavía no le asignaron su usuario. La pantalla
 	// tiene que poder decirle qué pedirle a RRHH en vez de mostrar un error técnico.
-	ErrSinEmpleadoLigado = errors.New("nomina: su usuario no está ligado a ninguna ficha de empleado; pedíselo a Recursos Humanos")
+	ErrSinEmpleadoLigado = errors.New("nomina: su usuario no está ligado a ninguna ficha de empleado; pídaselo a Recursos Humanos")
 	// ErrSinDepartamentosACargo: tiene el permiso de aprobar, pero no es jefatura de ningún
 	// departamento. El permiso abre la puerta; la jefatura decide de quién.
 	ErrSinDepartamentosACargo = errors.New("nomina: no está asignado como jefatura de ningún departamento")

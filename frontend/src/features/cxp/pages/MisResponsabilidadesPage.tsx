@@ -29,6 +29,9 @@ import {
 import { etiquetaPeriodo, formatFecha, formatMoneda } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { useMisResponsabilidades } from "@/features/cxp/hooks";
+import { PanelDeBitacora } from "@/features/cxp/components/PanelDeBitacora";
+import { FechaCorridaAviso } from "@/features/cxp/components/FechaCorridaAviso";
+import type { PeriodoResponsabilidad } from "@/api/cxp";
 import { useTienePermiso } from "@/features/auth/permisos";
 import {
   ETIQUETA_RESPALDO,
@@ -55,6 +58,7 @@ const URGENCIA: Record<string, number> = {
 
 export function MisResponsabilidadesPage() {
   const [periodo, setPeriodo] = useState(periodoActualCR());
+  const [viendoBitacora, setViendoBitacora] = useState<PeriodoResponsabilidad | null>(null);
   const q = useMisResponsabilidades(periodo);
   const tiene = useTienePermiso();
   const puedeVerMas = tiene("cxp.responsabilidades.ver") || tiene("cxp.responsabilidades.ver_mias");
@@ -134,6 +138,7 @@ export function MisResponsabilidadesPage() {
                           hace {f.dias_de_atraso} {f.dias_de_atraso === 1 ? "día" : "días"}
                         </span>
                       )}
+                      <FechaCorridaAviso venceEn={f.vence_en} venceNominal={f.vence_nominal} />
                     </TD>
                     <TD className="text-right tabular-nums">
                       {formatMoneda(f.monto_esperado, f.moneda)}
@@ -150,6 +155,16 @@ export function MisResponsabilidadesPage() {
                       <Badge tone={sem.tono} title={sem.ayuda}>
                         {sem.etiqueta}
                       </Badge>
+                      {f.veces_reabierto > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setViendoBitacora(f)}
+                          className="mt-1 block text-left text-xs text-pendiente underline underline-offset-2 hover:text-content"
+                          title="Este mes se cerró y se volvió a abrir. Vea quién, cuándo y por qué."
+                        >
+                          {f.veces_reabierto === 1 ? "Reabierta una vez" : `Reabierta ${f.veces_reabierto} veces`}
+                        </button>
+                      )}
                     </TD>
                     <TD>
                       <Badge tone={tonoRespaldo(f.respaldo_tipo)}>
@@ -164,6 +179,10 @@ export function MisResponsabilidadesPage() {
         </TableContainer>
       )}
 
+      {viendoBitacora && (
+        <PanelDeBitacora fila={viendoBitacora} onCerrar={() => setViendoBitacora(null)} />
+      )}
+
       {/* Puerta a la pantalla completa para quien tenga alcance más allá de lo suyo. El menú
           admite UN permiso por página, así que el segundo camino entra por acá. */}
       {puedeVerMas && (
@@ -172,12 +191,15 @@ export function MisResponsabilidadesPage() {
         </Link>
       )}
 
-      {/* La verdad sobre los avisos, dicha donde alguien la va a leer. Prometer que el sistema
-          avisa cuando no lo hace garantiza que en dos meses alguien diga «pero si me tenía que
-          avisar». */}
+      {/* La verdad sobre los avisos, dicha donde alguien la va a leer. Esta línea decía que el
+          sistema NO avisaba; desde la migración 0144 sí lo hace, pero solo si alguien lo
+          encendió, y esa diferencia es justo la que hay que decir: prometer un aviso que no
+          sale garantiza que en dos meses alguien diga «pero si me tenía que avisar». */}
       <p className="text-xs text-content-muted">
-        ⓘ Por ahora esta pantalla hay que abrirla: el sistema todavía <b>no manda avisos por correo</b>. Eso llega en una
-        etapa aparte, cuando se configure el correo saliente.
+        ⓘ El sistema puede avisarle por correo —un resumen el primer día hábil de la semana, y un
+        aviso tres días antes de cada vencimiento y el día después—, pero <b>solo si está
+        encendido</b> para su empresa. Se enciende en Responsabilidades › Recordatorios. Mientras
+        esté apagado, esta pantalla hay que abrirla.
       </p>
     </div>
   );

@@ -54,22 +54,22 @@ export const queryKeys = {
     raiz: (empresaId: string) => ["bancos", empresaId] as const,
 
     cuentas: (empresaId: string, incluirInactivas = false) =>
-      ["bancos", "cuentas", empresaId, incluirInactivas] as const,
+      ["bancos", empresaId, "cuentas", incluirInactivas] as const,
     /** Formatos de banco configurables (mig 0108). */
-    formatos: (empresaId: string) => ["bancos", "formatos", empresaId] as const,
+    formatos: (empresaId: string) => ["bancos", empresaId, "formatos"] as const,
     conceptos: (empresaId: string, ambito?: string) =>
-      ["bancos", "conceptos", empresaId, ambito ?? "todos"] as const,
-    conceptosRaiz: (empresaId: string) => ["bancos", "conceptos", empresaId] as const,
+      ["bancos", empresaId, "conceptos", ambito ?? "todos"] as const,
+    conceptosRaiz: (empresaId: string) => ["bancos", empresaId, "conceptos"] as const,
     clasificaciones: (empresaId: string, ambito?: string) =>
-      ["bancos", "clasificaciones", empresaId, ambito ?? "todos"] as const,
+      ["bancos", empresaId, "clasificaciones", ambito ?? "todos"] as const,
     clasificacionesRaiz: (empresaId: string) =>
-      ["bancos", "clasificaciones", empresaId] as const,
-    reglas: (empresaId: string) => ["bancos", "reglas", empresaId] as const,
+      ["bancos", empresaId, "clasificaciones"] as const,
+    reglas: (empresaId: string) => ["bancos", empresaId, "reglas"] as const,
 
     // Consulta por segmento (mig 0077). El alcance cuelga del prefijo del catálogo a propósito:
     // marcar quién consulta una partida es editar el catálogo, y así una invalidación del catálogo
     // refresca las dos cosas sin tener que acordarse.
-    alcanceConsulta: (empresaId: string) => ["bancos", "catalogo-consulta", empresaId] as const,
+    alcanceConsulta: (empresaId: string) => ["bancos", empresaId, "catalogo-consulta"] as const,
     /**
      * La familia de «Mi partida» lleva la empresa SEGUNDA (`["bancos", empresaId, "mi-segmento", …]`,
      * la regla del proyecto): así `raiz` la invalida por prefijo, y `miSegmentoRaiz` sigue siendo
@@ -89,84 +89,84 @@ export const queryKeys = {
       ["bancos", empresaId, "mi-segmento", "mis-avisos", page, pageSize] as const,
     miSegmentoRaiz: (empresaId: string) => ["bancos", empresaId, "mi-segmento"] as const,
     reportesSegmentacion: (empresaId: string, soloPendientes: boolean) =>
-      ["bancos", "reportes-segmentacion", empresaId, soloPendientes] as const,
+      ["bancos", empresaId, "reportes-segmentacion", soloPendientes] as const,
     reportesSegmentacionRaiz: (empresaId: string) =>
-      ["bancos", "reportes-segmentacion", empresaId] as const,
+      ["bancos", empresaId, "reportes-segmentacion"] as const,
     bancosCatalogo: (empresaId: string, incluirInactivos = false) =>
-      ["bancos", "catalogo-bancos", empresaId, incluirInactivos] as const,
+      ["bancos", empresaId, "catalogo-bancos", incluirInactivos] as const,
 
     movimientos: (empresaId: string, filtros?: unknown) =>
-      ["bancos", "movimientos", empresaId, filtros ?? null] as const,
+      ["bancos", empresaId, "movimientos", filtros ?? null] as const,
     /**
      * Resumen de la selección: cuelga del MISMO prefijo que los movimientos a propósito,
      * para que cualquier invalidación de la hoja de trabajo (clasificar, reclasificar,
      * emparejar) refresque también el encabezado sin tener que acordarse de hacerlo.
      */
     resumenSeleccion: (empresaId: string, agrupar: string, filtros?: unknown) =>
-      ["bancos", "movimientos", empresaId, "resumen", agrupar, filtros ?? null] as const,
+      ["bancos", empresaId, "movimientos", "resumen", agrupar, filtros ?? null] as const,
     /** Prefijo para invalidar TODOS los listados de movimientos sin importar filtros. */
     movimientosRaiz: (empresaId: string) =>
-      ["bancos", "movimientos", empresaId] as const,
+      ["bancos", empresaId, "movimientos"] as const,
 
     cuadre: (empresaId: string, periodo: string) =>
-      ["bancos", "cuadre", empresaId, periodo] as const,
+      ["bancos", empresaId, "cuadre", periodo] as const,
     // Comparte el prefijo ["bancos","cuadre",empresaId] para que las invalidaciones
     // del cuadre lo refresquen sin cambios extra.
     cuadreArbol: (empresaId: string, periodo: string) =>
-      ["bancos", "cuadre", empresaId, "arbol", periodo] as const,
+      ["bancos", empresaId, "cuadre", "arbol", periodo] as const,
     dashboard: (empresaId: string, periodo: string) =>
-      ["bancos", "dashboard", empresaId, periodo] as const,
+      ["bancos", empresaId, "dashboard", periodo] as const,
 
     propuestas: (empresaId: string, periodo: string) =>
-      ["bancos", "propuestas", empresaId, periodo] as const,
+      ["bancos", empresaId, "propuestas", periodo] as const,
 
     resumenClasif: (empresaId: string, periodo?: string) =>
-      ["bancos", "resumen-clasif", empresaId, periodo ?? "todo"] as const,
+      ["bancos", empresaId, "resumen-clasif", periodo ?? "todo"] as const,
 
     // Patrones: comparten prefijo con el resumen de clasificación para invalidarse juntos
     // cuando se crea una regla (crear una regla cambia lo que queda sin clasificar).
     patrones: (empresaId: string, periodo?: string) =>
-      ["bancos", "resumen-clasif", empresaId, "patrones", periodo ?? "todo"] as const,
+      ["bancos", empresaId, "resumen-clasif", "patrones", periodo ?? "todo"] as const,
 
     // Tesorería (Tanda 1): saldo diario, checklist de carga y conciliación mensual.
     tesoreria: (empresaId: string, fecha: string) =>
-      ["bancos", "tesoreria", empresaId, fecha] as const,
+      ["bancos", empresaId, "tesoreria", fecha] as const,
     /** Prefijo para invalidar la tesorería de cualquier fecha tras capturar o congelar. */
-    tesoreriaRaiz: (empresaId: string) => ["bancos", "tesoreria", empresaId] as const,
+    tesoreriaRaiz: (empresaId: string) => ["bancos", empresaId, "tesoreria"] as const,
     carga: (empresaId: string, periodo: string) =>
-      ["bancos", "carga", empresaId, periodo] as const,
+      ["bancos", empresaId, "carga", periodo] as const,
     conciliacion: (empresaId: string, periodo: string) =>
-      ["bancos", "conciliacion", empresaId, periodo] as const,
-    conciliacionRaiz: (empresaId: string) => ["bancos", "conciliacion", empresaId] as const,
+      ["bancos", empresaId, "conciliacion", periodo] as const,
+    conciliacionRaiz: (empresaId: string) => ["bancos", empresaId, "conciliacion"] as const,
 
     // Proyecciones (Fase C).
     proyeccion: (empresaId: string, periodo: string, metodo: string, metaPct: string) =>
-      ["bancos", "proyeccion", empresaId, periodo, metodo, metaPct] as const,
+      ["bancos", empresaId, "proyeccion", periodo, metodo, metaPct] as const,
     escenarios: (empresaId: string, periodo?: string) =>
-      ["bancos", "escenarios", empresaId, periodo ?? "todos"] as const,
+      ["bancos", empresaId, "escenarios", periodo ?? "todos"] as const,
     /** El flujo esperado de los próximos meses, estimado por patrón histórico. */
     flujoProyectado: (empresaId: string, desde: string, hasta: string, meses: number) =>
-      ["bancos", "flujo-proyectado", empresaId, desde, hasta, meses] as const,
-    escenariosRaiz: (empresaId: string) => ["bancos", "escenarios", empresaId] as const,
+      ["bancos", empresaId, "flujo-proyectado", desde, hasta, meses] as const,
+    escenariosRaiz: (empresaId: string) => ["bancos", empresaId, "escenarios"] as const,
 
     // Análisis visual (Fase B) — comparten prefijo con dashboard para invalidación.
     serieMensual: (empresaId: string, hasta: string) =>
-      ["bancos", "dashboard", empresaId, "serie", hasta] as const,
+      ["bancos", empresaId, "dashboard", "serie", hasta] as const,
     calendario: (empresaId: string, periodo: string) =>
-      ["bancos", "dashboard", empresaId, "calendario", periodo] as const,
+      ["bancos", empresaId, "dashboard", "calendario", periodo] as const,
     /** Control presupuestario: comparte prefijo con dashboard para invalidarse junto. */
     control: (empresaId: string, desde: string, hasta: string, agruparPor: string) =>
-      ["bancos", "dashboard", empresaId, "control", desde, hasta, agruparPor] as const,
+      ["bancos", empresaId, "dashboard", "control", desde, hasta, agruparPor] as const,
     /** El catálogo de gerencias y los umbrales de la empresa (mig 0130). */
     gerencias: (empresaId: string, soloActivas: boolean) =>
-      ["bancos", "gerencias", empresaId, soloActivas] as const,
+      ["bancos", empresaId, "gerencias", soloActivas] as const,
     politicaPresupuesto: (empresaId: string) =>
-      ["bancos", "politica-presupuesto", empresaId] as const,
+      ["bancos", empresaId, "politica-presupuesto"] as const,
     partidasDimension: (empresaId: string, desde: string, hasta: string, agruparPor: string, id: string) =>
-      ["bancos", "dashboard", empresaId, "control-partidas", desde, hasta, agruparPor, id] as const,
+      ["bancos", empresaId, "dashboard", "control-partidas", desde, hasta, agruparPor, id] as const,
     presupuesto: (empresaId: string, desde: string, hasta: string) =>
-      ["bancos", "presupuesto", empresaId, desde, hasta] as const,
-    presupuestoRaiz: (empresaId: string) => ["bancos", "presupuesto", empresaId] as const,
+      ["bancos", empresaId, "presupuesto", desde, hasta] as const,
+    presupuestoRaiz: (empresaId: string) => ["bancos", empresaId, "presupuesto"] as const,
     /**
      * Quién tocó el presupuesto (15-dic-2026). Cuelga de `presupuestoRaiz` a propósito: guardar o
      * borrar un monto ya invalida esa raíz, así que el historial se refresca solo con el mismo
@@ -174,16 +174,16 @@ export const queryKeys = {
      * del cambio que la persona acaba de hacer.
      */
     auditoriaPresupuesto: (empresaId: string, departamentoId: string, limite: number) =>
-      ["bancos", "presupuesto", empresaId, "auditoria", departamentoId, limite] as const,
+      ["bancos", empresaId, "presupuesto", "auditoria", departamentoId, limite] as const,
     /**
      * Presupuesto de INGRESO (mig 0116). Cuelgan de «bancos» y no de «presupuesto» a propósito:
      * guardar una meta de ingreso invalida la raíz del módulo, y con ella el control de gasto y
      * el resultado presupuestado, que son las tres vistas del mismo cambio.
      */
     controlIngreso: (empresaId: string, desde: string, hasta: string) =>
-      ["bancos", "control-ingreso", empresaId, desde, hasta] as const,
+      ["bancos", empresaId, "control-ingreso", desde, hasta] as const,
     resultadoPresupuestado: (empresaId: string, desde: string, hasta: string) =>
-      ["bancos", "resultado-presupuestado", empresaId, desde, hasta] as const,
+      ["bancos", empresaId, "resultado-presupuestado", desde, hasta] as const,
     /**
      * Outlook del año: la tercera columna. Por año, no por rango.
      *
@@ -191,37 +191,39 @@ export const queryKeys = {
      * caché del total de la empresa, con el nombre del área encima.
      */
     outlook: (empresaId: string, anio: number, departamentoId = "", gerenciaId = "") =>
-      ["bancos", "outlook", empresaId, anio, departamentoId, gerenciaId] as const,
+      ["bancos", empresaId, "outlook", anio, departamentoId, gerenciaId] as const,
     sedes: (empresaId: string, incluirInactivas: boolean) =>
-      ["bancos", "catalogo", empresaId, "sedes", incluirInactivas] as const,
-    sedesRaiz: (empresaId: string) => ["bancos", "catalogo", empresaId, "sedes"] as const,
-    departamentosBancos: (empresaId: string) =>
-      ["bancos", "catalogo", empresaId, "departamentos"] as const,
+      ["bancos", empresaId, "catalogo", "sedes", incluirInactivas] as const,
+    sedesRaiz: (empresaId: string) => ["bancos", empresaId, "catalogo", "sedes"] as const,
+    departamentosBancos: (empresaId: string, incluirInactivos = false) =>
+      ["bancos", empresaId, "catalogo", "departamentos", incluirInactivos] as const,
+    departamentosBancosRaiz: (empresaId: string) =>
+      ["bancos", empresaId, "catalogo", "departamentos"] as const,
     /** Análisis de partidas en el tiempo: cambia con el rango. */
     // `comparar` va EN LA CLAVE: con la comparación anual la respuesta trae columnas que sin
     // ella no existen, así que son dos consultas distintas y no la misma con más datos.
     analisisPartidas: (empresaId: string, desde: string, hasta: string, comparar: boolean) =>
-      ["bancos", "dashboard", empresaId, "partidas", desde, hasta, comparar] as const,
+      ["bancos", empresaId, "dashboard", "partidas", desde, hasta, comparar] as const,
     /**
      * Día a día por partida. Las clasificaciones van EN LA CLAVE: cambiar la selección es otra
      * consulta, no la misma con otros datos, y sin esto la pantalla mostraría la serie anterior.
      */
     analisisPartidasDiario: (empresaId: string, desde: string, hasta: string, clasifs: string[]) =>
-      ["bancos", "analisis-partidas-diario", empresaId, desde, hasta, clasifs.join(",")] as const,
+      ["bancos", empresaId, "analisis-partidas-diario", desde, hasta, clasifs.join(",")] as const,
     cuentasResumen: (empresaId: string, periodo: string) =>
-      ["bancos", "dashboard", empresaId, "cuentas", periodo] as const,
+      ["bancos", empresaId, "dashboard", "cuentas", periodo] as const,
     /** Prefijo para invalidar el resumen sin importar el período. */
     resumenClasifRaiz: (empresaId: string) =>
-      ["bancos", "resumen-clasif", empresaId] as const,
+      ["bancos", empresaId, "resumen-clasif"] as const,
 
     tipoCambio: (empresaId: string, anio: number, mes: number) =>
-      ["bancos", "tipo-cambio", empresaId, anio, mes] as const,
+      ["bancos", empresaId, "tipo-cambio", anio, mes] as const,
 
     periodo: (empresaId: string, anio: number, mes: number) =>
-      ["bancos", "periodo", empresaId, anio, mes] as const,
+      ["bancos", empresaId, "periodo", anio, mes] as const,
 
     preview: (empresaId: string, importacionId: string) =>
-      ["bancos", "preview", empresaId, importacionId] as const,
+      ["bancos", empresaId, "preview", importacionId] as const,
 
     /**
      * «Cargas hechas» (mig 0085). La empresa va SEGUNDA, como en «Mi partida»: así
@@ -234,8 +236,8 @@ export const queryKeys = {
     importacionesRaiz: (empresaId: string) => ["bancos", empresaId, "importaciones"] as const,
 
     // Fase D
-    parametros: (empresaId: string) => ["bancos", "parametros", empresaId] as const,
-    ultimoSync: (empresaId: string) => ["bancos", "ultimo-sync", empresaId] as const,
+    parametros: (empresaId: string) => ["bancos", empresaId, "parametros"] as const,
+    ultimoSync: (empresaId: string) => ["bancos", empresaId, "ultimo-sync"] as const,
   },
 
   // Nivel empresa — módulo CxP (Fase 2). Todas namespaced por empresaId.
@@ -249,9 +251,29 @@ export const queryKeys = {
      */
     raiz: (empresaId: string) => ["cxc", empresaId] as const,
 
-    catalogos: (empresaId: string) => ["cxc", empresaId, "catalogos"] as const,
+    catalogos: (empresaId: string, filtros?: unknown) =>
+      ["cxc", empresaId, "catalogos", filtros ?? {}] as const,
+    catalogosRaiz: (empresaId: string) => ["cxc", empresaId, "catalogos"] as const,
     gestores: (empresaId: string, periodo: string) =>
       ["cxc", empresaId, "gestores", periodo] as const,
+    arrastre: (empresaId: string | undefined, vendedorID: string, periodo: string) =>
+      ["cxc", empresaId, "arrastre", vendedorID, periodo] as const,
+    categoriasVendedor: (empresaId: string | undefined) =>
+      ["cxc", empresaId, "categorias-vendedor"] as const,
+    indicadoresVendedor: (empresaId: string | undefined) =>
+      ["cxc", empresaId, "indicadores-vendedor"] as const,
+    vendedores: (empresaId: string, periodo: string, f: unknown) =>
+      ["cxc", empresaId, "vendedores", periodo, f] as const,
+    ventasDelTramo: (empresaId: string, nombre: string, periodo: string, cuotas: number) =>
+      ["cxc", empresaId, "vendedores", "tramo", nombre, periodo, cuotas] as const,
+    comisionesAsociaciones: (empresaId: string) =>
+      ["cxc", empresaId, "asociaciones", "comisiones"] as const,
+    catalogoVendedores: (empresaId: string) =>
+      ["cxc", empresaId, "vendedores", "catalogo"] as const,
+    comisionesVendedores: (empresaId: string, periodo: string) =>
+      ["cxc", empresaId, "vendedores", "comisiones", periodo] as const,
+    vendedorHistorial: (empresaId: string, nombre: string, periodo: string) =>
+      ["cxc", empresaId, "vendedor-historial", nombre, periodo] as const,
     contratos: (empresaId: string, filtros?: unknown) =>
       ["cxc", empresaId, "contratos", filtros ?? null] as const,
     contrato: (empresaId: string, numero: string, soloAbiertos: boolean) =>
@@ -260,6 +282,7 @@ export const queryKeys = {
       ["cxc", empresaId, "plan-cargos", desde, hasta] as const,
     cobros: (empresaId: string, filtros?: unknown) =>
       ["cxc", empresaId, "cobros", filtros ?? null] as const,
+    sinIdentificar: (empresaId: string) => ["cxc", empresaId, "sin-identificar"] as const,
     asociaciones: (empresaId: string, periodo: string) =>
       ["cxc", empresaId, "asociaciones", periodo] as const,
     cola: (empresaId: string, filtros?: unknown) =>
@@ -282,36 +305,44 @@ export const queryKeys = {
   },
 
   cxp: {
-    /** Raíz para invalidación amplia del módulo CxP de la empresa. */
+    /**
+     * La empresa va SEGUNDA en todas las claves de CxP, igual que en CxC. TanStack Query calza
+     * por PREFIJO: con el recurso en segundo lugar, `["cxp", empresaId]` no calzaba con
+     * `["cxp","lotes",empresaId]` y las 12 mutaciones que invalidaban esta raíz **no refrescaban
+     * nada**. Se veía al aprobar un corte: el lote seguía diciendo «esperando a la gerencia»
+     * hasta que alguien apretaba F5 (reportado el 18-dic-2026 desde el servidor de la oficina).
+     * El módulo arrastró dos convenciones un tiempo y se parcheó invalidando `["cxp"]` a secas
+     * —todas las empresas—; ya no hace falta. `queryKeys.test.ts` lo fija para los dos módulos.
+     */
     raiz: (empresaId: string) => ["cxp", empresaId] as const,
 
     proveedores: (empresaId: string, filtros?: unknown) =>
-      ["cxp", "proveedores", empresaId, filtros ?? null] as const,
+      ["cxp", empresaId, "proveedores", filtros ?? null] as const,
     /** Prefijo para invalidar TODOS los listados paginados de proveedores. */
-    proveedoresRaiz: (empresaId: string) => ["cxp", "proveedores", empresaId] as const,
+    proveedoresRaiz: (empresaId: string) => ["cxp", empresaId, "proveedores"] as const,
     /** Lista completa de proveedores (para selects). */
-    proveedoresTodos: (empresaId: string) => ["cxp", "proveedores-todos", empresaId] as const,
+    proveedoresTodos: (empresaId: string) => ["cxp", empresaId, "proveedores-todos"] as const,
     proveedor: (empresaId: string, id: string) =>
-      ["cxp", "proveedor", empresaId, id] as const,
+      ["cxp", empresaId, "proveedor", id] as const,
     /** Proveedores que declaran «contado» en sus comprobantes (marcado del convenio en lote). */
     candidatosConvenio: (empresaId: string, soloPendientes: boolean) =>
-      ["cxp", "candidatos-convenio", empresaId, soloPendientes] as const,
+      ["cxp", empresaId, "candidatos-convenio", soloPendientes] as const,
     candidatosConvenioRaiz: (empresaId: string) =>
-      ["cxp", "candidatos-convenio", empresaId] as const,
+      ["cxp", empresaId, "candidatos-convenio"] as const,
     departamentos: (empresaId: string, soloActivos: boolean) =>
-      ["cxp", "departamentos", empresaId, soloActivos] as const,
+      ["cxp", empresaId, "departamentos", soloActivos] as const,
 
     // El arqueo de excepción (hallazgo 3.1): lo declarado pagado que el banco no debitó.
-    arqueo: (empresaId: string) => ["cxp", "arqueo", empresaId] as const,
+    arqueo: (empresaId: string) => ["cxp", empresaId, "arqueo"] as const,
 
-    repetidos: (empresaId: string) => ["cxp", "repetidos", empresaId] as const,
+    repetidos: (empresaId: string) => ["cxp", empresaId, "repetidos"] as const,
 
     documentos: (empresaId: string, filtros?: unknown) =>
-      ["cxp", "documentos", empresaId, filtros ?? null] as const,
+      ["cxp", empresaId, "documentos", filtros ?? null] as const,
     /** Prefijo para invalidar TODOS los listados de documentos (cualquier filtro). */
-    documentosRaiz: (empresaId: string) => ["cxp", "documentos", empresaId] as const,
+    documentosRaiz: (empresaId: string) => ["cxp", empresaId, "documentos"] as const,
     documento: (empresaId: string, id: string) =>
-      ["cxp", "documento", empresaId, id] as const,
+      ["cxp", empresaId, "documento", id] as const,
     /**
      * Bitácora de envíos del comprobante (mig 0084). Cuelga del prefijo del DOCUMENTO a propósito:
      * adjuntar, reemplazar o enviar ya invalidan `documento`, y con esta clave debajo la bitácora
@@ -319,55 +350,66 @@ export const queryKeys = {
      * lista vieja —sin la fila del error, que es justo la que hay que leer—.
      */
     enviosComprobante: (empresaId: string, id: string) =>
-      ["cxp", "documento", empresaId, id, "comprobante-envios"] as const,
+      ["cxp", empresaId, "documento", id, "comprobante-envios"] as const,
     historial: (empresaId: string, id: string) =>
-      ["cxp", "historial", empresaId, id] as const,
+      ["cxp", empresaId, "historial", id] as const,
     /** El período va en la clave: cambiar el selector global refetchea el tablero. */
     dashboard: (empresaId: string, periodo: string) =>
-      ["cxp", "dashboard", empresaId, periodo] as const,
+      ["cxp", empresaId, "dashboard", periodo] as const,
     /** Prefijo para invalidar el tablero de CUALQUIER período tras una mutación. */
-    dashboardRaiz: (empresaId: string) => ["cxp", "dashboard", empresaId] as const,
-    bandeja: (empresaId: string) => ["cxp", "bandeja", empresaId] as const,
+    dashboardRaiz: (empresaId: string) => ["cxp", empresaId, "dashboard"] as const,
+    bandeja: (empresaId: string) => ["cxp", empresaId, "bandeja"] as const,
 
     /**
      * Recepción de facturas por buzón (mig 0081). El filtro va al final, así que
      * `recepcionesRaiz` invalida la bandeja con CUALQUIER filtro por coincidencia de prefijo.
      */
     recepciones: (empresaId: string, filtros?: unknown) =>
-      ["cxp", "recepciones", empresaId, filtros ?? null] as const,
-    recepcionesRaiz: (empresaId: string) => ["cxp", "recepciones", empresaId] as const,
-    fuentes: (empresaId: string) => ["cxp", "fuentes", empresaId] as const,
+      ["cxp", empresaId, "recepciones", filtros ?? null] as const,
+    recepcionesRaiz: (empresaId: string) => ["cxp", empresaId, "recepciones"] as const,
+    fuentes: (empresaId: string) => ["cxp", empresaId, "fuentes"] as const,
     /** El visor de un comprobante. El XML es inmutable, así que esto no caduca. */
     comprobanteRecepcion: (empresaId: string, id: string) =>
-      ["cxp", "recepcion-comprobante", empresaId, id] as const,
+      ["cxp", empresaId, "recepcion-comprobante", id] as const,
     subclasificaciones: (empresaId: string, clasificacionId: string) =>
-      ["cxp", "subclasificaciones", empresaId, clasificacionId] as const,
-    subclasificacionesRaiz: (empresaId: string) => ["cxp", "subclasificaciones", empresaId] as const,
-    lotes: (empresaId: string) => ["cxp", "lotes", empresaId] as const,
+      ["cxp", empresaId, "subclasificaciones", clasificacionId] as const,
+    subclasificacionesRaiz: (empresaId: string) => ["cxp", empresaId, "subclasificaciones"] as const,
+    lotes: (empresaId: string) => ["cxp", empresaId, "lotes"] as const,
     /** Cuadro de lo marcado como «de Contabilidad» (proveedores, conceptos, clasificaciones). */
-    marcasContabilidad: (empresaId: string) => ["cxp", "marcas-contabilidad", empresaId] as const,
+    marcasContabilidad: (empresaId: string) => ["cxp", empresaId, "marcas-contabilidad"] as const,
     /** Umbrales de la validación por riesgo (desde qué monto/desvío el área tiene que confirmar). */
     /** Proveedores sin cuenta IBAN: la lista de quién no se puede pagar todavía. */
-    sinIBAN: (empresaId: string) => ["cxp", "sin-iban", empresaId] as const,
-    parametrosValidacion: (empresaId: string) => ["cxp", "parametros-validacion", empresaId] as const,
+    sinIBAN: (empresaId: string) => ["cxp", empresaId, "sin-iban"] as const,
+    parametrosValidacion: (empresaId: string) => ["cxp", empresaId, "parametros-validacion"] as const,
     /**
      * Responsabilidades mensuales (mig 0082). Como en recepciones, el filtro/período va AL FINAL
      * para que la clave raíz invalide todas las variantes por coincidencia de prefijo: cerrar un
      * mes tiene que refrescar la lista del mes, el resumen y «las mías» de una sola vez.
      */
     responsabilidades: (empresaId: string, filtros?: unknown) =>
-      ["cxp", "responsabilidades", empresaId, filtros ?? null] as const,
-    responsabilidadesRaiz: (empresaId: string) => ["cxp", "responsabilidades", empresaId] as const,
-    responsabilidad: (empresaId: string, id: string) => ["cxp", "responsabilidad", empresaId, id] as const,
+      ["cxp", empresaId, "responsabilidades", filtros ?? null] as const,
+    responsabilidadesRaiz: (empresaId: string) => ["cxp", empresaId, "responsabilidades"] as const,
+    responsabilidad: (empresaId: string, id: string) => ["cxp", empresaId, "responsabilidad", id] as const,
     mesResponsabilidades: (empresaId: string, periodo: string) =>
-      ["cxp", "responsabilidades-mes", empresaId, periodo] as const,
-    mesResponsabilidadesRaiz: (empresaId: string) => ["cxp", "responsabilidades-mes", empresaId] as const,
+      ["cxp", empresaId, "responsabilidades-mes", periodo] as const,
+    mesResponsabilidadesRaiz: (empresaId: string) => ["cxp", empresaId, "responsabilidades-mes"] as const,
     misResponsabilidades: (empresaId: string, periodo: string) =>
-      ["cxp", "responsabilidades-mias", empresaId, periodo] as const,
-    misResponsabilidadesRaiz: (empresaId: string) => ["cxp", "responsabilidades-mias", empresaId] as const,
+      ["cxp", empresaId, "responsabilidades-mias", periodo] as const,
+    misResponsabilidadesRaiz: (empresaId: string) => ["cxp", empresaId, "responsabilidades-mias"] as const,
     planDelMes: (empresaId: string, periodo: string) =>
-      ["cxp", "responsabilidades-plan", empresaId, periodo] as const,
-    planDelMesRaiz: (empresaId: string) => ["cxp", "responsabilidades-plan", empresaId] as const,
+      ["cxp", empresaId, "responsabilidades-plan", periodo] as const,
+    planDelMesRaiz: (empresaId: string) => ["cxp", empresaId, "responsabilidades-plan"] as const,
+    bitacoraPeriodo: (empresaId: string, id: string) =>
+      ["cxp", empresaId, "responsabilidades-bitacora", id] as const,
+    bitacoraPeriodoRaiz: (empresaId: string) => ["cxp", empresaId, "responsabilidades-bitacora"] as const,
+    /**
+     * El calendario de días hábiles (mig 0143). Lleva empresa aunque los feriados del país no la
+     * tengan: la respuesta MEZCLA los nacionales con los propios de la empresa, así que cambiar
+     * de empresa cambia la lista.
+     */
+    feriados: (empresaId: string) => ["cxp", empresaId, "feriados"] as const,
+    recordatorios: (empresaId: string) => ["cxp", empresaId, "recordatorios"] as const,
+    aperturaAutomatica: (empresaId: string) => ["cxp", empresaId, "apertura-automatica"] as const,
   },
 
   /**
@@ -427,37 +469,37 @@ export const queryKeys = {
     raiz: (empresaId: string) => ["rrhh", empresaId] as const,
 
     dashboard: (empresaId: string, anio: number, mes: number) =>
-      ["rrhh", "dashboard", empresaId, anio, mes] as const,
+      ["rrhh", empresaId, "dashboard", anio, mes] as const,
     /** Estudio de costo de planilla: el rango va en la clave, no la empresa sola. */
     costoPlanilla: (empresaId: string, desde: string, hasta: string) =>
-      ["rrhh", "costo-planilla", empresaId, desde, hasta] as const,
+      ["rrhh", empresaId, "costo-planilla", desde, hasta] as const,
     empleados: (empresaId: string, filtros?: unknown) =>
-      ["rrhh", "empleados", empresaId, filtros ?? null] as const,
+      ["rrhh", empresaId, "empleados", filtros ?? null] as const,
     /** Prefijo para invalidar TODOS los listados de empleados (cualquier filtro). */
-    empleadosRaiz: (empresaId: string) => ["rrhh", "empleados", empresaId] as const,
-    empleado: (empresaId: string, id: string) => ["rrhh", "empleado", empresaId, id] as const,
+    empleadosRaiz: (empresaId: string) => ["rrhh", empresaId, "empleados"] as const,
+    empleado: (empresaId: string, id: string) => ["rrhh", empresaId, "empleado", id] as const,
     deducciones: (empresaId: string, empleadoId: string) =>
-      ["rrhh", "deducciones", empresaId, empleadoId] as const,
+      ["rrhh", empresaId, "deducciones", empleadoId] as const,
     parametros: (empresaId: string, anio: number) =>
-      ["rrhh", "parametros", empresaId, anio] as const,
-    conceptos: (empresaId: string) => ["rrhh", "conceptos", empresaId] as const,
-    corridas: (empresaId: string, anio: number) => ["rrhh", "corridas", empresaId, anio] as const,
+      ["rrhh", empresaId, "parametros", anio] as const,
+    conceptos: (empresaId: string) => ["rrhh", empresaId, "conceptos"] as const,
+    corridas: (empresaId: string, anio: number) => ["rrhh", empresaId, "corridas", anio] as const,
     /** Prefijo para invalidar los listados de corridas de todos los años. */
-    corridasRaiz: (empresaId: string) => ["rrhh", "corridas", empresaId] as const,
-    corrida: (empresaId: string, id: string) => ["rrhh", "corrida", empresaId, id] as const,
-    finiquitos: (empresaId: string) => ["rrhh", "finiquitos", empresaId] as const,
-    finiquito: (empresaId: string, id: string) => ["rrhh", "finiquito", empresaId, id] as const,
-    provisiones: (empresaId: string, anio: number) => ["rrhh", "provisiones", empresaId, anio] as const,
+    corridasRaiz: (empresaId: string) => ["rrhh", empresaId, "corridas"] as const,
+    corrida: (empresaId: string, id: string) => ["rrhh", empresaId, "corrida", id] as const,
+    finiquitos: (empresaId: string) => ["rrhh", empresaId, "finiquitos"] as const,
+    finiquito: (empresaId: string, id: string) => ["rrhh", empresaId, "finiquito", id] as const,
+    provisiones: (empresaId: string, anio: number) => ["rrhh", empresaId, "provisiones", anio] as const,
     incapacidades: (empresaId: string, anio: number, mes: number) =>
-      ["rrhh", "incapacidades", empresaId, anio, mes] as const,
+      ["rrhh", empresaId, "incapacidades", anio, mes] as const,
     /** Prefijo para invalidar los listados de incapacidades de cualquier período. */
-    incapacidadesRaiz: (empresaId: string) => ["rrhh", "incapacidades", empresaId] as const,
+    incapacidadesRaiz: (empresaId: string) => ["rrhh", empresaId, "incapacidades"] as const,
     saldosVacaciones: (empresaId: string, anio: number) =>
-      ["rrhh", "saldos-vacaciones", empresaId, anio] as const,
-    saldosVacacionesRaiz: (empresaId: string) => ["rrhh", "saldos-vacaciones", empresaId] as const,
+      ["rrhh", empresaId, "saldos-vacaciones", anio] as const,
+    saldosVacacionesRaiz: (empresaId: string) => ["rrhh", empresaId, "saldos-vacaciones"] as const,
     vacaciones: (empresaId: string, empleadoId?: string) =>
-      ["rrhh", "vacaciones", empresaId, empleadoId ?? "todas"] as const,
-    vacacionesRaiz: (empresaId: string) => ["rrhh", "vacaciones", empresaId] as const,
+      ["rrhh", empresaId, "vacaciones", empleadoId ?? "todas"] as const,
+    vacacionesRaiz: (empresaId: string) => ["rrhh", empresaId, "vacaciones"] as const,
   },
 
   /**

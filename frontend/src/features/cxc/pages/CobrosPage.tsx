@@ -37,8 +37,14 @@ import { cn } from "@/lib/cn";
 import { formatFecha, formatMoneda, toNumber } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
 import { useTienePermiso } from "@/features/auth/permisos";
-import { useCatalogosCxc, useCobros, useIdentificarCobro, useReversarCobro } from "@/features/cxc/hooks";
-import type { CobroFila } from "@/api/cxc";
+import {
+  useCatalogosCxc,
+  useCobros,
+  useDiagnosticoSinIdentificar,
+  useIdentificarCobro,
+  useReversarCobro,
+} from "@/features/cxc/hooks";
+import type { CobroFila, ContratoSinDueno } from "@/api/cxc";
 
 const PAGE_SIZE = 50;
 
@@ -237,6 +243,8 @@ export function CobrosPage() {
         <Input label="Hasta (bancaria)" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="w-40" />
       </div>
 
+      {tab === "sin_identificar" && <PorQueNoTienenDueno onVerContrato={setQInput} />}
+
       {cobrosQ.isPending ? (
         <LoadingState label="Cargando los cobros" />
       ) : cobrosQ.isError ? (
@@ -431,4 +439,177 @@ function Cifra({
       {nota && <p className="text-[10.5px] text-content-muted">{nota}</p>}
     </div>
   );
+}
+
+
+/**
+ * POR QUÉ EL DINERO QUE ENTRÓ NO TIENE DUEÑO.
+ *
+ * La bandeja ya decía, cobro por cobro, «no está en la cartera». Lo que faltaba era el
+ * conjunto: 660 líneas que en realidad son 273 casos, y ninguno se puede identificar porque
+ * el contrato al que habría que enlazarlo NO EXISTE. Sin esto, el operador abre la bandeja,
+ * intenta identificar uno por uno y fracasa 660 veces.
+ *
+ * La causa la planteó la Jefatura y los datos la confirman: el archivo maestro de cartera es
+ * una foto del presente, así que un contrato que se canceló ya no sale en ella, pero sus
+ * pagos sí vienen en el archivo de pagos.
+ */
+function PorQueNoTienenDueno({ onVerContrato }: { onVerContrato: (n: string) => void }) {
+  const q = useDiagnosticoSinIdentificar(true);
+  const [abierto, setAbierto] = useState(false);
+
+  if (q.isPending || q.isError || !q.data || q.data.contratos === 0) return null;
+  const d = q.data;
+
+  return (
+    <div className="rounded-xl border border-border bg-surface-raised p-4 shadow-card">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-content">Por qué no tienen dueño</h3>
+        <span className="text-xs text-content-muted">
+          {d.cobros.toLocaleString("es-CR")} cobros son{" "}
+          <strong className="text-content">{d.contratos.toLocaleString("es-CR")}</strong> casos
+        </span>
+      </div>
+
+      <ul className="mt-3 space-y-1.5">
+        {d.grupos.map((g) => (
+          <li key={g.causa} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="tabular-nums font-semibold text-content">{g.contratos}</span>
+            <span className="text-content">{g.etiqueta}</span>
+            <span className="ml-auto tabular-nums text-content-muted">
+              {g.cobros} {g.cobros === 1 ? "cobro" : "cobros"} · {formatMoneda(g.monto)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {/* LA EVIDENCIA, no la conjetura. Un número que cae entre dos contratos vivos es un
+          hueco en una numeración continua: ese contrato existió y se fue. */}
+      {d.con_vecinos_vivos > 0 && (
+        <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-content-muted">
+          De esos, <strong className="text-content">{d.con_vecinos_vivos}</strong> tienen vivos a
+          sus dos contratos vecinos: son huecos en una numeración continua, así que existieron y
+          salieron de la cartera.{" "}
+          {d.series.length > 0 && (
+            <>
+              La cartera va de{" "}
+              {d.series
+                .filter((s) => s.contratos > 1)
+                .map((s) => `${s.prefijo || "sin prefijo"} ${s.desde} a ${s.hasta}`)
+                .join(" y ")}
+              .
+            </>
+          )}
+        </p>
+      )}
+
+      <p className="mt-2 text-xs leading-relaxed text-content-muted">
+        Estos no se identifican desde acá: el contrato no está en el sistema. Hay que pedirle al
+        origen que incluya los contratos inactivos, o el número que falta.
+      </p>
+
+      <button
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        className="mt-3 text-xs font-medium text-accent hover:underline"
+      >
+        {abierto ? "Ocultar la lista" : `Ver los ${d.contratos} casos`}
+      </button>
+
+      {abierto && (
+        <div className="mt-3">
+          <div className="mb-2 flex justify-end">
+            <Button variant="secondary" onClick={() => descargarSinDueno(d.lista)}>
+              Descargar la lista
+            </Button>
+          </div>
+          <TableContainer>
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Contrato</TH>
+                  <TH className="text-right">Cobros</TH>
+                  <TH className="text-right">Monto</TH>
+                  <TH>Pagó entre</TH>
+                  <TH>Por dónde entró</TH>
+                  <TH>Qué pasó</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {d.lista.map((c) => (
+                  <TR key={c.numero || "(sin número)"}>
+                    <TD>
+                      {c.numero ? (
+                        <button
+                          type="button"
+                          onClick={() => onVerContrato(c.numero)}
+                          className="font-medium text-accent hover:underline"
+                        >
+                          {c.numero}
+                        </button>
+                      ) : (
+                        <span className="text-content-muted">(sin número)</span>
+                      )}
+                    </TD>
+                    <TD className="text-right tabular-nums">{c.cobros}</TD>
+                    <TD className="text-right tabular-nums">{formatMoneda(c.monto)}</TD>
+                    <TD className="text-xs text-content-muted">
+                      {formatFecha(c.desde)} a {formatFecha(c.hasta)}
+                    </TD>
+                    <TD className="text-xs text-content-muted">{c.asociacion || c.canal || "—"}</TD>
+                    <TD className="text-xs">
+                      {c.vecinos_vivos ? (
+                        <span title="Sus dos contratos vecinos están vivos: es un hueco en la numeración">
+                          Salió de la cartera ✓
+                        </span>
+                      ) : (
+                        <span className="text-content-muted">{etiquetaCorta(c.causa)}</span>
+                      )}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </TableContainer>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function etiquetaCorta(causa: string): string {
+  if (causa === "SALIO_DE_LA_CARTERA") return "Salió de la cartera";
+  if (causa === "SIN_NUMERO") return "El archivo no trajo el número";
+  return "No es de esta cartera";
+}
+
+/**
+ * La lista, para llevarla al origen. Es la única acción posible con estos: el contrato no
+ * está en el sistema, así que hay que pedirlo afuera.
+ *
+ * Va con BOM para que Excel en Windows abra los acentos bien, y con punto y coma, que es el
+ * separador que espera la configuración regional de Costa Rica.
+ */
+function descargarSinDueno(lista: ContratoSinDueno[]) {
+  const cab = ["Contrato", "Cobros", "Monto", "Primer pago", "Ultimo pago", "Canal", "Asociacion", "Que paso"];
+  const filas = lista.map((c) => [
+    c.numero || "(sin numero)",
+    String(c.cobros),
+    c.monto,
+    c.desde,
+    c.hasta,
+    c.canal,
+    c.asociacion,
+    etiquetaCorta(c.causa) + (c.vecinos_vivos ? " (hueco en la numeracion)" : ""),
+  ]);
+  const csv = [cab, ...filas]
+    .map((f) => f.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";"))
+    .join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cobros-sin-dueno-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }

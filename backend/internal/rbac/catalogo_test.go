@@ -145,8 +145,15 @@ func TestCatalogoSinDuplicados(t *testing.T) {
 	// permiso de la tolerancia de traslado, cuya etiqueta ni nombraba el presupuesto: quien
 	// repartía accesos no podía saber que estaba entregando el poder de reescribir y borrar el
 	// presupuesto del año de toda la empresa.
-	if len(Catalogo) != 115 {
-		t.Errorf("catálogo tiene %d permisos, se esperaban 115", len(Catalogo))
+	// → 116 con los feriados (17-dic-2026, mig 0143). VER el calendario no pide permiso —el 25 de
+	// diciembre no es información de nadie—, pero editarlo sí: agregar o quitar un feriado mueve
+	// la fecha real de vencimiento de las responsabilidades de toda la instalación.
+	// → 118 con el reparto de cartera en lote (23-dic-2026, mig 0146). Salió de
+	// `cxc.asignar_gestor`, que mezclaba cambiarle el gestor a UN contrato con pasarle a alguien
+	// de un clic todo lo que un filtro muestra. Lo segundo movió 9.655 contratos en dos clics el
+	// 22-dic, y el sistema no guarda el dueño anterior: no se devuelve solo.
+	if len(Catalogo) != 118 {
+		t.Errorf("catálogo tiene %d permisos, se esperaban 118", len(Catalogo))
 	}
 }
 

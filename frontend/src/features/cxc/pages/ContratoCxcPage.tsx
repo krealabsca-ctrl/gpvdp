@@ -32,16 +32,20 @@ import {
 import type { BadgeTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatFecha, formatMoneda, toNumber } from "@/lib/format";
+import { esQuincenal, montoPorCobro } from "@/features/cxc/cuotaQuincenal";
+import { GestorDelContrato } from "@/features/cxc/components/GestorDelContrato";
 import { mensajeError } from "@/lib/apiError";
 import { useTienePermiso } from "@/features/auth/permisos";
 import {
   useAnularArreglo,
   useAnularNota,
   useArreglos,
+  useAsignarGestor,
   useContrato,
   useEmitirNota,
   useEstadoSuspension,
   useGestiones,
+  useGestores,
   useNotasCredito,
   usePactarArreglo,
   useQuebrarArreglo,
@@ -62,6 +66,12 @@ export function ContratoCxcPage() {
   const { numero = "" } = useParams();
   const [soloAbiertos, setSoloAbiertos] = useState(false);
   const q = useContrato(numero, soloAbiertos);
+  // Van aquí arriba, antes de los returns de carga y error: un hook detrás de un return
+  // condicional cambia de número entre renders y React lo rechaza.
+  const gestoresQ = useGestores();
+  const asignarGestor = useAsignarGestor();
+  const tienePermiso = useTienePermiso();
+  const toast = useToast();
 
   if (q.isPending) return <LoadingState label="Cargando el contrato" />;
   if (q.isError) return <ErrorState message={mensajeError(q.error)} onRetry={() => q.refetch()} />;
@@ -86,6 +96,9 @@ export function ContratoCxcPage() {
           c.forma_pago,
           c.asociacion,
           c.dia_pago ? `día de pago ${c.dia_pago}` : null,
+          // Quién lo vendió. Entraba a la base desde la mig 0148 y no se veía en ninguna
+          // pantalla: el dato llegaba y se escondía, igual que le pasó al gestor.
+          c.vendedor_origen && `vendido por ${c.vendedor_origen}`,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -106,6 +119,32 @@ export function ContratoCxcPage() {
         </div>
       )}
 
+      {/* QUIÉN LO COBRA, y cómo cambiarlo desde aquí (22-dic-2026). Va antes de las cifras
+          porque cuando alguien abre un contrato para moverlo de manos, eso es lo que viene a
+          hacer; el saldo lo mira después. */}
+      <GestorDelContrato
+        gestorId={c.gestor_id}
+        gestor={c.gestor}
+        gestorOrigen={c.gestor_origen}
+        gestores={gestoresQ.data?.items ?? []}
+        puedeAsignar={tienePermiso("cxc.asignar_gestor")}
+        guardando={asignarGestor.isPending}
+        error={asignarGestor.isError ? mensajeError(asignarGestor.error) : ""}
+        onAsignar={(id) =>
+          asignarGestor.mutate(
+            // Sin filtros y con UN contrato: el servidor solo toca ese. Con el número y no el
+            // id interno, que es lo que esa ruta espera.
+            { filtros: {}, gestor_id: id, contratos: [c.numero] },
+            {
+              onSuccess: () =>
+                toast.success(
+                  id ? "El contrato cambió de gestor." : "El contrato quedó sin gestor.",
+                ),
+            },
+          )
+        }
+      />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Saldo" valor={formatMoneda(c.saldo)} tono={toNumber(c.saldo) > 0 ? "negativo" : "positivo"} detalle={`${c.cargos_abiertos} cargos abiertos`} />
         <Kpi
@@ -113,7 +152,19 @@ export function ContratoCxcPage() {
           valor={c.cargos_abiertos === 0 ? "—" : c.dias_mora_max <= 0 ? "al día" : `${c.dias_mora_max} días`}
           detalle={abiertos[0] ? `vence ${formatFecha(abiertos[0].vence_en)}` : undefined}
         />
-        <Kpi label="Cuota vigente" valor={formatMoneda(c.cuota_vigente)} detalle={c.modalidad} />
+        {/* LA CUOTA ES MENSUAL aunque el cobro sea quincenal (22-dic-2026): decir
+            «₡20.000 · Quincenal» a secas se lee como ₡20.000 cada quincena, que es el doble de
+            lo que se le cobra. El detalle dice cuánto lleva cada cargo, para que la lista de
+            cuotas de abajo cuadre con este número sin que nadie tenga que dividir. */}
+        <Kpi
+          label="Cuota vigente"
+          valor={formatMoneda(c.cuota_vigente)}
+          detalle={
+            esQuincenal(c.modalidad)
+              ? `${c.modalidad} · al mes · ${formatMoneda(montoPorCobro(c.cuota_vigente, c.modalidad))} por quincena`
+              : c.modalidad
+          }
+        />
         <Kpi
           label="Del sistema de origen"
           valor={c.saldo_origen ? formatMoneda(c.saldo_origen) : "—"}

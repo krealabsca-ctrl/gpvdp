@@ -48,8 +48,13 @@ import {
   useReabrirPeriodo,
   useResponsabilidades,
   useDepartamentos,
+  useUsuariosEmpresa,
 } from "@/features/cxp/hooks";
 import { useClasificaciones } from "@/features/bancos/hooks";
+import { PanelDeBitacora } from "@/features/cxp/components/PanelDeBitacora";
+import { FechaCorridaAviso } from "@/features/cxp/components/FechaCorridaAviso";
+import { TabDiasHabiles } from "@/features/cxp/components/TabDiasHabiles";
+import { TabRecordatorios } from "@/features/cxp/components/TabRecordatorios";
 import {
   ETIQUETA_PERIODICIDAD,
   ETIQUETA_RESPALDO,
@@ -58,6 +63,7 @@ import {
   tonoRespaldo,
 } from "@/features/cxp/dominioResponsabilidad";
 import type {
+  ConvencionDiaHabil,
   PeriodoResponsabilidad,
   Periodicidad,
   Responsabilidad,
@@ -120,7 +126,7 @@ function Panel(props: {
   );
 }
 
-type Pestana = "mes" | "acuerdos";
+type Pestana = "mes" | "acuerdos" | "dias" | "avisos";
 
 export function ResponsabilidadesPage() {
   const tiene = useTienePermiso();
@@ -142,6 +148,8 @@ export function ResponsabilidadesPage() {
         {([
           ["mes", "El mes"],
           ["acuerdos", "Los acuerdos"],
+          ["dias", "Días hábiles"],
+          ["avisos", "Automático"],
         ] as const).map(([k, label]) => (
           <button
             key={k}
@@ -158,16 +166,17 @@ export function ResponsabilidadesPage() {
         ))}
       </div>
 
-      {pestana === "mes" ? (
+      {pestana === "mes" && (
         <TabMes
           periodo={periodo}
           setPeriodo={setPeriodo}
           puedeAbrirMes={puedeAbrirMes}
           puedeCerrar={puedeCerrar}
         />
-      ) : (
-        <TabAcuerdos puedeDeclarar={puedeDeclarar} />
       )}
+      {pestana === "acuerdos" && <TabAcuerdos puedeDeclarar={puedeDeclarar} />}
+      {pestana === "dias" && <TabDiasHabiles puedeEditar={tiene("admin.feriados")} />}
+      {pestana === "avisos" && <TabRecordatorios puedeEditar={tiene("cxp.parametros")} />}
     </div>
   );
 }
@@ -190,6 +199,7 @@ function TabMes(props: {
   const [reabriendo, setReabriendo] = useState<PeriodoResponsabilidad | null>(null);
   const reabrir = useReabrirPeriodo();
   const [motivoReapertura, setMotivoReapertura] = useState("");
+  const [viendoBitacora, setViendoBitacora] = useState<PeriodoResponsabilidad | null>(null);
 
   const resumen = mesQ.data?.resumen;
   const filas = mesQ.data?.filas ?? [];
@@ -318,6 +328,7 @@ function TabMes(props: {
                       {f.estado === "PENDIENTE" && f.dias_de_atraso > 0 && (
                         <span className="ml-1 text-xs text-negativo">+{f.dias_de_atraso}d</span>
                       )}
+                      <FechaCorridaAviso venceEn={f.vence_en} venceNominal={f.vence_nominal} />
                     </TD>
                     <TD className="text-right tabular-nums">
                       {formatMoneda(f.monto_esperado, f.moneda)}
@@ -333,6 +344,16 @@ function TabMes(props: {
                       </Badge>
                       {f.estado === "NO_APLICA" && f.motivo && (
                         <p className="mt-1 max-w-48 text-xs text-content-muted">{f.motivo}</p>
+                      )}
+                      {f.veces_reabierto > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setViendoBitacora(f)}
+                          className="mt-1 block text-left text-xs text-pendiente underline underline-offset-2 hover:text-content"
+                          title="Este mes se cerró y se volvió a abrir. Vea quién, cuándo y por qué."
+                        >
+                          {f.veces_reabierto === 1 ? "Reabierta una vez" : `Reabierta ${f.veces_reabierto} veces`}
+                        </button>
                       )}
                     </TD>
                     <TD className="text-content-muted">
@@ -366,6 +387,9 @@ function TabMes(props: {
       )}
 
       {abriendo && <DialogoAbrirMes periodo={periodo} onCerrar={() => setAbriendo(false)} />}
+      {viendoBitacora && (
+        <PanelDeBitacora fila={viendoBitacora} onCerrar={() => setViendoBitacora(null)} />
+      )}
       {cerrando && <DialogoResolver fila={cerrando} onCerrar={() => setCerrando(null)} />}
       {reabriendo && (
         <Panel
@@ -456,6 +480,39 @@ function DialogoAbrirMes(props: { periodo: string; onCerrar: () => void }) {
                       <b className="text-content">{a.cuantas}</b> — {a.razon}:{" "}
                       {a.nombres.slice(0, 4).join(", ")}
                       {a.nombres.length > 4 && ` y ${a.nombres.length - 4} más`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {/* LAS FECHAS QUE NO QUEDAN DONDE DICE EL ACUERDO (mig 0143). Va acá y no después
+                porque este es el único momento en que alguien puede objetar: una vez abierto el
+                mes la fecha ya está escrita, y lo que se ve es el resultado. */}
+            {plan.corridas.length > 0 && (
+              <div className="rounded-lg border border-accent/40 bg-accent/5 px-3 py-2">
+                <p className="text-xs font-semibold text-content">
+                  {plan.corridas.length === 1
+                    ? "Una fecha no cae en día hábil y se va a mover:"
+                    : `${plan.corridas.length} fechas no caen en día hábil y se van a mover:`}
+                </p>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {plan.corridas.map((c) => (
+                    <li key={c.nombre} className="text-xs text-content-muted">
+                      <b className="text-content">{c.nombre}</b> — {c.declara}, {c.motivo}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {plan.avisos_de_calendario.length > 0 && (
+              <div className="rounded-lg border border-pendiente/40 bg-pendiente/10 px-3 py-2">
+                <p className="text-xs font-semibold text-content">
+                  Caen en día no hábil y se quedan igual:
+                </p>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {plan.avisos_de_calendario.map((c) => (
+                    <li key={c.nombre} className="text-xs text-content-muted">
+                      <b className="text-content">{c.nombre}</b> — {c.declara}, {c.motivo}
                     </li>
                   ))}
                 </ul>
@@ -582,6 +639,9 @@ const VACIO: ResponsabilidadInput = {
   respaldo_tipo: "NINGUNO",
   espera_factura: true,
   deducible: false,
+  // Se declara acá aunque el servidor tenga el mismo valor de fábrica: así lo que el formulario
+  // MUESTRA es lo que el formulario MANDA, sin depender de que las dos puntas coincidan.
+  convencion_dia_habil: "ANTERIOR",
 };
 
 function TabAcuerdos(props: { puedeDeclarar: boolean }) {
@@ -730,6 +790,7 @@ function TabAcuerdos(props: { puedeDeclarar: boolean }) {
                               notas: r.notas,
                               titular_id: r.titular_id,
                               suplente_id: r.suplente_id,
+                              convencion_dia_habil: r.convencion_dia_habil,
                             });
                           }}
                         >
@@ -855,6 +916,7 @@ function FormularioResponsabilidad(props: {
   const set = (parcial: Partial<ResponsabilidadInput>) => props.onCambiar({ ...v, ...parcial });
   const clasifQ = useClasificaciones();
   const deptoQ = useDepartamentos(true);
+  const usuariosQ = useUsuariosEmpresa();
 
   const sinComprobante = v.respaldo_tipo === "VERBAL" || v.respaldo_tipo === "NINGUNO";
   const necesitaArchivo = v.respaldo_tipo === "CONTRATO" || v.respaldo_tipo === "ACTA" || v.respaldo_tipo === "CORREO";
@@ -979,6 +1041,68 @@ function FormularioResponsabilidad(props: {
               ...(deptoQ.data ?? []).map((d) => ({ value: d.id, label: d.nombre })),
             ]}
           />
+
+          {/* QUIÉN LA LLEVA. La tabla ya tenía la columna «Titular» —y pintaba «sin dueño» en rojo—,
+              la base ya tenía titular y suplente y la API ya los guardaba: lo único que faltaba
+              era poder ponerlos. Sin esto, «Lo mío del mes» está vacío para todo el mundo. */}
+          <div className="sm:col-span-2 grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface-muted px-3 py-2 sm:grid-cols-2">
+            <Select
+              label="Quién la lleva (titular)"
+              value={v.titular_id ?? ""}
+              onChange={(e) => {
+                const id = e.target.value;
+                // El suplente cubre AL TITULAR: sin titular no hay a quién cubrir, y la misma
+                // persona no puede ser las dos cosas (la base lo frena con un UNIQUE). En vez de
+                // dejar armar el estado inválido y explicarlo después, acá se vuelve inalcanzable.
+                set({ titular_id: id, suplente_id: !id || v.suplente_id === id ? "" : v.suplente_id });
+              }}
+              options={[
+                { value: "", label: "Sin dueño" },
+                ...(usuariosQ.data ?? []).map((u) => ({ value: u.id, label: `${u.nombre} (${u.email})` })),
+              ]}
+            />
+            <Select
+              label="Quién la cubre (suplente)"
+              value={v.suplente_id ?? ""}
+              disabled={!v.titular_id}
+              onChange={(e) => set({ suplente_id: e.target.value })}
+              options={[
+                { value: "", label: v.titular_id ? "Sin suplente" : "Primero elija el titular" },
+                ...(usuariosQ.data ?? [])
+                  .filter((u) => u.id !== v.titular_id)
+                  .map((u) => ({ value: u.id, label: `${u.nombre} (${u.email})` })),
+              ]}
+            />
+            <p className="sm:col-span-2 text-xs text-content-muted">
+              El titular es quien responde por que esto se cumpla, y es lo que hace que aparezca en{" "}
+              <b>«Lo mío del mes»</b>: sin dueño no le aparece a nadie. El suplente la cubre cuando el titular no
+              está, que es justamente cuando las cosas se olvidan.
+            </p>
+          </div>
+
+          {/* SI CAE EN DÍA NO HÁBIL (mig 0143). No hay una sola respuesta correcta y por eso la
+              elige cada acuerdo: la CCSS se adelanta porque el plazo legal no se corre por el fin
+              de semana y llegar tarde cuesta multa, mientras que un alquiler se puede pagar el
+              lunes sin consecuencia. Lo declarado antes de la 0143 quedó en «Dejarla donde cae» y
+              no cambió de fecha solo. */}
+          <div className="sm:col-span-2 flex flex-col gap-2 rounded-lg border border-border bg-surface-muted px-3 py-2">
+            <Select
+              label="Si el vencimiento cae sábado, domingo o feriado"
+              value={v.convencion_dia_habil ?? "ANTERIOR"}
+              onChange={(e) => set({ convencion_dia_habil: e.target.value as ConvencionDiaHabil })}
+              options={[
+                { value: "ANTERIOR", label: "Adelantarla al día hábil anterior" },
+                { value: "SIGUIENTE", label: "Correrla al día hábil siguiente" },
+                { value: "NINGUNA", label: "Dejarla donde cae (solo avisar)" },
+              ]}
+            />
+            <p className="text-xs text-content-muted">
+              <b>Adelantar</b> es lo correcto para la CCSS, Hacienda y pólizas: el plazo legal no se
+              corre por el fin de semana y pagar tarde cuesta multa. <b>Correr</b> sirve cuando la
+              contraparte cobra el día hábil que sigue. La fecha se calcula al abrir el mes y queda
+              escrita: agregar un feriado después no mueve un mes que ya se abrió.
+            </p>
+          </div>
 
           <div className="sm:col-span-2 flex flex-col gap-2 rounded-lg border border-border bg-surface-muted px-3 py-2">
             <label className="flex items-center gap-2 text-sm text-content">

@@ -3,7 +3,9 @@ package cxc
 // El reparto de la cartera: catálogo de gestores, asignación y «mi cartera».
 
 import (
+	"encoding/csv"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -26,11 +28,20 @@ func filtrosDeQuery(c *gin.Context) FiltrosContratos {
 		ConSaldo:     c.Query("con_saldo") == "true",
 		SoloVencido:  c.Query("solo_vencido") == "true",
 		EnRevision:   c.Query("en_revision") == "true",
-		GestorID:     c.Query("gestor_id"),
-		SinGestor:    c.Query("sin_gestor") == "true",
-		Orden:        c.Query("orden"),
-		Page:         atoiDefault(c.Query("page"), 1),
-		PageSize:     atoiDefault(c.Query("page_size"), 50),
+
+		NoCuadraConOrigen: c.Query("no_cuadra_origen") == "true",
+		TipoServicio:      c.Query("tipo_servicio"),
+		TramoCodigo:       c.Query("tramo"),
+		// Un año o un mes que no es número queda en 0, que es «sin filtro». Mejor que devolver
+		// un error: un enlace viejo con basura en la URL enseña la cartera completa, no una
+		// pantalla rota.
+		ProximoPagoAnio: atoiDefault(c.Query("proximo_pago_anio"), 0),
+		ProximoPagoMes:  atoiDefault(c.Query("proximo_pago_mes"), 0),
+		GestorID:        c.Query("gestor_id"),
+		SinGestor:       c.Query("sin_gestor") == "true",
+		Orden:           c.Query("orden"),
+		Page:            atoiDefault(c.Query("page"), 1),
+		PageSize:        atoiDefault(c.Query("page_size"), 50),
 	}
 }
 
@@ -104,18 +115,16 @@ func (h *Handler) AsignarGestor(c *gin.Context) {
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "falta decir a quién y sobre qué contratos")
 		return
 	}
-	if len(in.Contratos) == 0 && !in.PorFiltro {
+	if len(in.Contratos) == 0 {
+		// EL LOTE SE FUE A SU PROPIA PUERTA (0146). Esta ruta mueve contratos NOMBRADOS; pasarle
+		// a alguien todo lo que un filtro muestra es otro permiso, `cxc.repartir_cartera`, y va
+		// por POST /cxc/contratos/repartir. Un cliente viejo que mande `por_filtro` acá recibe
+		// este mensaje en vez de repartir la cartera sin que nadie haya revisado el permiso.
 		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"elija contratos o pida explícitamente aplicar al filtro completo")
+			"elija los contratos: repartir todo lo filtrado se pide en «Repartir cartera en lote»")
 		return
 	}
-	if in.GestorID == "" && in.PorFiltro {
-		// Desasignar en masa borraría el trabajo del supervisor sin que nadie lo pidiera así.
-		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
-			"para quitarle el gestor a varios contratos, seleccionalos: por filtro hay que decir a quién pasan")
-		return
-	}
-	p := AsignacionPedida{GestorID: in.GestorID, Contratos: in.Contratos, Filtro: filtrosDeQuery(c)}
+	p := AsignacionPedida{GestorID: in.GestorID, Contratos: in.Contratos}
 	n, err := h.svc.AsignarGestor(c.Request.Context(), empresaID, rol, usuarioID, p)
 	if err != nil {
 		if errors.Is(err, ErrGestorNoEncontrado) {
@@ -196,4 +205,143 @@ func (h *Handler) GuardarEncargado(c *gin.Context) {
 	// `adoptados` se devuelve para que la pantalla pueda decir cuántos contratos se movieron:
 	// nombrar un encargado puede reasignar miles de una vez y eso no puede pasar en silencio.
 	c.JSON(http.StatusOK, gin.H{"gestor_id": in.GestorID, "adoptados": n})
+}
+
+// EfectividadGestores GET /v1/cxc/gestores/efectividad?periodo=YYYY-MM (cxc.ver).
+//
+// Sin período toma el mes en curso del día de operación de Costa Rica: abrir la pantalla tiene
+// que enseñar algo, no un formulario vacío.
+func (h *Handler) EfectividadGestores(c *gin.Context) {
+	empresaID, _, _, ok := h.claims(c)
+	if !ok {
+		return
+	}
+	// SIN PERÍODO, EL ÚLTIMO MES CON PAGOS, no el mes en curso.
+	//
+	// Abrir en el mes en curso parecía lo natural y mentía: el 22-dic-2026 la pantalla medía
+	// diciembre —que no tenía un solo pago cargado— y mostraba 0 % de efectividad, mientras el
+	// selector dibujaba «Noviembre 2026» porque ese era su único valor posible. Un gestor que
+	// cobró el 40,8 % del mes aparecía en cero.
+	periodo := c.Query("periodo")
+	if periodo == "" {
+		ultimo, err := h.svc.UltimoMesConPagos(c.Request.Context(), empresaID)
+		if err != nil {
+			h.error(c, err, "efectividad-gestores")
+			return
+		}
+		periodo = ultimo
+		if periodo == "" {
+			periodo = hoyCR().Format("2006-01")
+		}
+	}
+	rep, err := h.svc.EfectividadDeGestores(c.Request.Context(), empresaID, periodo)
+	if err != nil {
+		if errors.Is(err, ErrPeriodoInvalido) {
+			httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "el período va como AAAA-MM")
+			return
+		}
+		h.error(c, err, "efectividad-gestores")
+		return
+	}
+	c.JSON(http.StatusOK, rep)
+}
+
+// RepartirCartera POST /v1/cxc/contratos/repartir — pasarle a un gestor TODO lo que el filtro
+// muestra. Permiso propio (`cxc.repartir_cartera`, mig 0146): mueve cientos de contratos de un
+// clic, incluidos los que ya son de otra persona, y el sistema no guarda el dueño anterior.
+//
+// El filtro viaja en la query, idéntico al de la pantalla, para que lo que se reparte sea
+// exactamente lo que el usuario está viendo.
+func (h *Handler) RepartirCartera(c *gin.Context) {
+	empresaID, rol, usuarioID, ok := h.claims(c)
+	if !ok {
+		return
+	}
+	var in asignarRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "falta decir a quién pasan los contratos")
+		return
+	}
+	if in.GestorID == "" {
+		// Desasignar en masa borraría el trabajo del supervisor sin que nadie lo pidiera así.
+		httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion,
+			"para quitarle el gestor a varios contratos, selecciónelos: al repartir hay que decir a quién pasan")
+		return
+	}
+	p := AsignacionPedida{GestorID: in.GestorID, Filtro: filtrosDeQuery(c)}
+	n, err := h.svc.AsignarGestor(c.Request.Context(), empresaID, rol, usuarioID, p)
+	if err != nil {
+		if errors.Is(err, ErrGestorNoEncontrado) {
+			httpx.Abort(c, http.StatusNotFound, httpx.CodeValidacion, "ese gestor no existe en esta empresa")
+			return
+		}
+		h.error(c, err, "repartir-cartera")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"asignados": n})
+}
+
+// DescargarCarteraMedida baja a un archivo la cartera del mes, contrato por contrato.
+//
+// Pedido por la Jefatura el 23-dic-2026 cuadrando la efectividad contra su Excel: «debería
+// haber una parte para descargar la cartera, pero solo con permisos, para determinar y revisar
+// cualquier pormenor». El permiso es `cxc.exportar_cartera` (migración 0147) y NO lo tiene
+// nadie por omisión: el archivo sale del sistema con nombre y cédula de hasta 14.404 clientes.
+//
+// ── POR QUÉ PUNTO Y COMA Y BOM ──────────────────────────────────────────────────────────────
+// Este archivo no va a un banco: lo abre una persona con doble clic en Excel, en una máquina en
+// español. Sin el BOM, Excel lee los acentos como símbolos (García → GarcÃ­a); con coma como
+// separador, un Excel en español mete toda la fila en la primera columna. El separador va
+// declarado además en la primera línea (`sep=;`), que es lo que Excel lee para no adivinar.
+func (h *Handler) DescargarCarteraMedida(c *gin.Context) {
+	empresaID, _, _, ok := h.claims(c)
+	if !ok {
+		return
+	}
+	periodo := c.Query("periodo")
+	if periodo == "" {
+		ultimo, err := h.svc.UltimoMesConPagos(c.Request.Context(), empresaID)
+		if err != nil {
+			h.error(c, err, "descargar-cartera-medida")
+			return
+		}
+		periodo = ultimo
+		if periodo == "" {
+			periodo = hoyCR().Format("2006-01")
+		}
+	}
+	filas, err := h.svc.CarteraMedidaDelMes(c.Request.Context(), empresaID, periodo, c.Query("gestor_id"))
+	if err != nil {
+		if errors.Is(err, ErrPeriodoInvalido) {
+			httpx.Abort(c, http.StatusBadRequest, httpx.CodeValidacion, "el período va como AAAA-MM")
+			return
+		}
+		h.error(c, err, "descargar-cartera-medida")
+		return
+	}
+	c.Header("Content-Type", "text/csv; charset=utf-8")
+	c.Header("Content-Disposition", `attachment; filename="cartera-medida-`+periodo+`.csv"`)
+	_, _ = c.Writer.WriteString("\ufeff")
+	_, _ = c.Writer.WriteString("sep=;\n")
+	w := csv.NewWriter(c.Writer)
+	w.Comma = ';'
+	_ = w.Write([]string{
+		"Contrato", "Cliente", "Identificacion", "Gestor", "Asociacion", "Tipo de servicio",
+		"Cuota", "Entra en la medicion", "Por que no entra",
+		"Tramo al empezar el mes", "Dias de mora al empezar el mes",
+		"Pagado en el mes", "Cobros del mes", "Saldo hoy",
+	})
+	for _, f := range filas {
+		entra := "Si"
+		if !f.Cobrable {
+			entra = "No"
+		}
+		_ = w.Write([]string{
+			f.Numero, f.Cliente, f.Identificacion, f.Gestor, f.Asociacion, f.TipoServicio,
+			f.Cuota, entra, f.PorQueNo,
+			f.TramoInicio, fmt.Sprint(f.DiasMoraInicio),
+			f.PagadoEnElMes, fmt.Sprint(f.Cobros), f.SaldoHoy,
+		})
+	}
+	w.Flush()
 }

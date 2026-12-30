@@ -42,6 +42,16 @@ const (
 	// a un colaborador. Este le llega a quien puede aprobar el corte, así que puede nombrar montos
 	// y cantidades sin reparos — ya los va a ver en la pantalla.
 	ClaveCxPCorteAAprobar = "CXP_CORTE_APROBAR"
+
+	// Los tres recordatorios de las responsabilidades mensuales (migración 0144). También van
+	// hacia adentro, como el corte: los lee quien tiene la obligación a su cargo.
+	//
+	// ClaveCxPRespSemanal: el panorama del primer día hábil de la semana.
+	ClaveCxPRespSemanal = "CXP_RESP_SEMANAL"
+	// ClaveCxPRespPorVencer: faltan tres días.
+	ClaveCxPRespPorVencer = "CXP_RESP_POR_VENCER"
+	// ClaveCxPRespVencida: venció ayer y el mes sigue abierto.
+	ClaveCxPRespVencida = "CXP_RESP_VENCIDA"
 )
 
 // reVariable reconoce [NOMBRE_DE_VARIABLE] (mayúsculas, dígitos y guion bajo).
@@ -204,6 +214,78 @@ Entre a Cuentas por pagar › Bandeja › Por pagar y abra el corte para ver el 
 puede aprobarlo, devolverlo con un motivo, o sacar alguna factura que no deba pagarse todavía.
 
 El archivo del banco no se puede generar hasta que usted lo apruebe.
+
+[NOMBRE_EMPRESA]`,
+	},
+	{
+		Clave:       ClaveCxPRespSemanal,
+		Nombre:      "Responsabilidades de la semana (resumen)",
+		Descripcion: "Sale el primer día hábil de cada semana a quien tiene responsabilidades abiertas. Es el panorama: todo lo que le toca, venza cuando venza.",
+		Modulo:      "Cuentas por pagar",
+		Variables: append([]Variable{
+			{"NOMBRE_PERSONA", "A quién se le escribe", "Fernando Rodríguez"},
+			{"CUANTAS", "Cuántas obligaciones trae el correo", "3"},
+			{"LISTA", "Las obligaciones, una por línea, con su fecha y su monto", "  · Alquiler Oficina Central — vence el 13/11/2026 — ₡850 000,00"},
+		}, variablesEmpresa...),
+		AsuntoDefault: "Sus responsabilidades pendientes ([CUANTAS])",
+		// Dice LO QUE HAY, no lo que se teme: estas filas están abiertas en el sistema, que es un
+		// hecho verificable. Afirmar «no se ha pagado» sería mentir cuando el pago salió por débito
+		// y el banco todavía no está importado —y un correo que acusa en falso se deja de leer—.
+		CuerpoDefault: `Buenos días [NOMBRE_PERSONA],
+
+Estas son las obligaciones a su cargo que siguen abiertas en el sistema:
+
+[LISTA]
+
+Si alguna ya se pagó, márquela en Cuentas por pagar › Responsabilidades con la factura, el movimiento del banco o el comprobante. Mientras no se marque, el mes queda abierto.
+
+[NOMBRE_EMPRESA]`,
+	},
+	{
+		Clave:       ClaveCxPRespPorVencer,
+		Nombre:      "Responsabilidad por vencer (3 días antes)",
+		Descripcion: "Sale tres días antes de la fecha, solo al titular. Tres días es lo que toma gestionar una transferencia sin correr.",
+		Modulo:      "Cuentas por pagar",
+		Variables: append([]Variable{
+			{"NOMBRE_PERSONA", "A quién se le escribe", "Fernando Rodríguez"},
+			{"CUANTAS", "Cuántas obligaciones trae el correo", "3"},
+			{"LISTA", "Las obligaciones, una por línea, con su fecha y su monto", "  · Alquiler Oficina Central — vence el 13/11/2026 — ₡850 000,00"},
+		}, variablesEmpresa...),
+		AsuntoDefault: "Vence en 3 días: [CUANTAS] obligación(es) a su cargo",
+		CuerpoDefault: `Buenos días [NOMBRE_PERSONA],
+
+Le recordamos que vence(n) dentro de tres días:
+
+[LISTA]
+
+Si ya está pagado, márquelo en Cuentas por pagar › Responsabilidades para que no le vuelva a aparecer.
+
+[NOMBRE_EMPRESA]`,
+	},
+	{
+		Clave:       ClaveCxPRespVencida,
+		Nombre:      "Responsabilidad vencida (el día después)",
+		Descripcion: "Sale el día después de la fecha si el mes sigue abierto. Le llega al titular y también al suplente, que existe para cubrirlo.",
+		Modulo:      "Cuentas por pagar",
+		Variables: append([]Variable{
+			{"NOMBRE_PERSONA", "A quién se le escribe", "Fernando Rodríguez"},
+			{"CUANTAS", "Cuántas obligaciones trae el correo", "1"},
+			{"LISTA", "Las obligaciones, una por línea, con su fecha y su monto", "  · Alquiler Oficina Central — venció el 13/11/2026 — ₡850 000,00"},
+			{"NOTA_SUPLENTE", "Aparece solo cuando el correo le llega al suplente; dice de quién es la obligación. Vacío para el titular", "Usted figura como suplente de Fernando Rodríguez en estas obligaciones."},
+		}, variablesEmpresa...),
+		AsuntoDefault: "Venció ayer y sigue abierta: [CUANTAS] obligación(es)",
+		// [NOTA_SUPLENTE] viene vacía para el titular y el párrafo desaparece solo, igual que
+		// [DETALLE_FACTURAS] en el comprobante al proveedor. Sin eso habría que mantener dos
+		// plantillas casi idénticas y la empresa tendría que editar el mismo texto dos veces.
+		CuerpoDefault: `Buenos días [NOMBRE_PERSONA],
+
+Venció ayer y sigue sin resolverse en el sistema:
+
+[LISTA]
+
+[NOTA_SUPLENTE]
+
+Si ya se pagó, márquelo en Cuentas por pagar › Responsabilidades con su respaldo. Si no se pagó, esto ya está atrasado.
 
 [NOMBRE_EMPRESA]`,
 	},

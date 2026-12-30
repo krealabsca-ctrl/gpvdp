@@ -425,8 +425,8 @@ func (s *Service) Contrato360(ctx context.Context, empresaID, numero string, sol
 	return Contrato360{Contrato: c, Cargos: cargos}, nil
 }
 
-func (s *Service) Catalogos(ctx context.Context, empresaID string) (Catalogos, error) {
-	return s.repo.Catalogos(ctx, empresaID)
+func (s *Service) Catalogos(ctx context.Context, empresaID string, f FiltrosContratos) (Catalogos, error) {
+	return s.repo.Catalogos(ctx, empresaID, f)
 }
 
 func (s *Service) auditar(ctx context.Context, empresaID, accion, usuarioID string, detalle map[string]any) {
@@ -440,3 +440,38 @@ func (s *Service) auditar(ctx context.Context, empresaID, accion, usuarioID stri
 }
 
 var _ = sort.Strings
+
+// PlanDeReaplicacion mide cuánta plata a favor podría aplicarse, sin escribir nada.
+func (s *Service) PlanDeReaplicacion(ctx context.Context, empresaID string) (PlanReaplicacion, error) {
+	return s.repo.PlanDeReaplicacion(ctx, empresaID)
+}
+
+// ReaplicarSaldoAFavor reparte contra los cargos pendientes la plata que quedó sin aplicar.
+//
+// EXIGE CONFIRMAR EL NÚMERO DE CONTRATOS, igual que la generación de cargos: esto mueve dinero
+// ya cobrado y cambia la mora de la cartera entera. Pedir que quien lo dispara escriba el
+// mismo número que vio en el plan evita el clic distraído sobre una cifra que no se leyó.
+func (s *Service) ReaplicarSaldoAFavor(ctx context.Context, empresaID, usuarioID string, confirmarContratos int) (ReaplicacionHecha, PlanReaplicacion, error) {
+	plan, err := s.repo.PlanDeReaplicacion(ctx, empresaID)
+	if err != nil {
+		return ReaplicacionHecha{}, PlanReaplicacion{}, err
+	}
+	if confirmarContratos != plan.Contratos {
+		return ReaplicacionHecha{}, plan, fmt.Errorf("%w: el plan son %d contratos y se confirmaron %d",
+			ErrConfirmacionNoCoincide, plan.Contratos, confirmarContratos)
+	}
+
+	hecho, err := s.repo.ReaplicarSaldoAFavor(ctx, empresaID)
+	// SE AUDITA AUNQUE FALLE A MEDIO CAMINO: la reaplicación va contrato por contrato, así que
+	// un error deja aplicados los anteriores. Sin este registro, nadie podría explicar por qué
+	// la mora bajó un día cualquiera.
+	s.auditar(ctx, empresaID, "REAPLICAR_SALDO_A_FAVOR_CXC", usuarioID, map[string]any{
+		"contratos": hecho.Contratos, "cobros": hecho.Cobros, "cargos": hecho.Cargos,
+		"aplicado": hecho.Aplicado.String(), "plan_contratos": plan.Contratos,
+		"error": err != nil,
+	})
+	if err != nil {
+		return hecho, plan, err
+	}
+	return hecho, plan, nil
+}

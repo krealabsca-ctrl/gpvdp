@@ -176,7 +176,11 @@ var Catalogo = []PermisoDef{
 	{"cxc.preventivo", "Cuentas por cobrar", "Contacto preventivo", "Ver y gestionar la lista de contratos al día cuya cuota está por vencer (recordatorio antes del vencimiento)", false},
 	{"cxc.importar", "Cuentas por cobrar", "Importar cartera y cobros", "Cargar los archivos del sistema de origen y confirmarlos", true},
 	{"cxc.suspender", "Cuentas por cobrar", "Suspender el servicio por mora", "Cortar el servicio a un contrato que llegó al tope de cuotas vencidas, y reactivarlo", true},
-	{"cxc.asignar_gestor", "Cuentas por cobrar", "Repartir la cartera entre gestores", "Asignar y reasignar contratos a un gestor de cobro, uno por uno o por filtro. Solo el supervisor: con este permiso se mueve la cartera de otros", true},
+	{"cxc.asignar_gestor", "Cuentas por cobrar", "Cambiarle el gestor a un contrato", "Asignar, reasignar o quitarle el gestor de cobro a contratos nombrados uno por uno, y mantener el catálogo de gestores. NO incluye repartir en lote", true},
+	// Separado del anterior en la 0146: repartir lo filtrado mueve cientos de contratos de un
+	// clic y el sistema no guarda el dueño anterior, así que no se puede devolver solo.
+	{"cxc.repartir_cartera", "Cuentas por cobrar", "Repartir cartera en lote", "Pasarle a un gestor TODOS los contratos que un filtro está mostrando, de un solo clic, incluidos los que ya son de otra persona", true},
+	{"cxc.exportar_cartera", "Cuentas por cobrar", "Descargar la cartera en un archivo", "Bajar a un archivo la cartera medida de un mes: una fila por contrato, con cliente, gestor, cuota, si era cobrable, el tramo en que arrancó el mes, lo que pagó y su saldo. El archivo sale del sistema y contiene datos personales de clientes: quien lo tenga puede llevarse la lista completa.", true},
 	{"cxc.parametros", "Cuentas por cobrar", "Configurar parámetros de cobro", "Tramos, probabilidades, factores por forma de pago y sedes", true},
 	// RRHH / Nómina — dato sensible (salarios): por defecto solo el DF; el resto se
 	// concede rol por rol desde la matriz.
@@ -267,6 +271,7 @@ var Catalogo = []PermisoDef{
 	// reparte permisos nuevos a una empresa que ya tiene su matriz configurada.
 	{"admin.marca", "Administración", "Marca de la empresa", "Cambiar el color y el logotipo con que se ve el sistema para esta empresa", false},
 	{"admin.plantillas", "Administración", "Plantillas de notificaciones", "Editar el texto de los correos que el sistema envía (comprobante al proveedor, boleta de pago, vacaciones)", false},
+	{"admin.feriados", "Administración", "Editar los feriados", "Agregar, quitar y corregir los días feriados del calendario. Mueve la fecha real de vencimiento de las responsabilidades que piden correrse al día hábil. Verlos no pide permiso.", false},
 	// El SERVIDOR desde el que sale cada correo, al lado de quien decide el TEXTO de esos correos:
 	// es la misma responsabilidad —la voz de la empresa hacia afuera— y hoy la tiene el Director
 	// Financiero. `critico`: guarda la contraseña del buzón corporativo, no es tarea de operación,
@@ -357,7 +362,7 @@ var MatrizDefault = map[string][]string{
 		// lo valide (honorarios contables, timbres, comisiones bancarias, Hacienda).
 		"cxp.marcar_contabilidad", "cxp.aprobar_contabilidad", "cxp.catalogo",
 		"cxp.caja_ver", "cxp.caja_vale", "cxp.caja_reponer",
-		"cxc.ver", "cxc.ver_todas_sedes", "cxc.gestionar", "cxc.cobros", "cxc.aplicar", "cxc.arreglos", "cxc.preventivo", "cxc.suspender", "cxc.importar", "cxc.asignar_gestor",
+		"cxc.ver", "cxc.ver_todas_sedes", "cxc.gestionar", "cxc.cobros", "cxc.aplicar", "cxc.arreglos", "cxc.preventivo", "cxc.suspender", "cxc.importar", "cxc.asignar_gestor", "cxc.repartir_cartera",
 		// Inventario: opera todo menos el ajuste, que mueve activo sin que haya habido una venta.
 		"inventario.ver", "inventario.catalogo", "inventario.entrada", "inventario.servicio", "inventario.traslado", "inventario.conteo",
 		// Facturar la consignación sí: es el mismo trabajo que ya hace con las facturas de

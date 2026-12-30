@@ -37,6 +37,7 @@ import {
   TR,
   useToast,
 } from "@/components/ui";
+import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { formatMoneda } from "@/lib/format";
 import { mensajeError } from "@/lib/apiError";
@@ -51,17 +52,24 @@ import {
   useGuardarParametrosCxc,
 } from "@/features/cxc/hooks";
 import type { ParametroCxc, SedeConfig, TramoConfig, UsuarioSedes } from "@/api/cxc";
+import { MedicionDelGestor } from "@/features/cxc/components/MedicionDelGestor";
 
-type Tab = "tramos" | "parametros" | "sedes";
+type Tab = "tramos" | "medicion" | "parametros" | "sedes";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "tramos", label: "Tramos y factores" },
+  // La medición va ANTES de la parrilla técnica: quien viene a poner una meta no debería tener
+  // que pasar por treinta claves en letra de máquina para encontrarla (23-dic-2026).
+  { id: "medicion", label: "Medición del gestor" },
   { id: "parametros", label: "Parámetros" },
   { id: "sedes", label: "Sedes y accesos" },
 ];
 
 export function ParametrosCxcPage() {
-  const [tab, setTab] = useState<Tab>("tramos");
+  const [params, setParams] = useSearchParams();
+  const pedida = params.get("tab");
+  const tab: Tab = TABS.some((x) => x.id === pedida) ? (pedida as Tab) : "tramos";
+  const setTab = (id: Tab) => setParams(id === "tramos" ? {} : { tab: id }, { replace: true });
   const q = useConfigCxc();
   const tiene = useTienePermiso();
   const puedeEditar = tiene("cxc.parametros");
@@ -106,6 +114,9 @@ export function ParametrosCxcPage() {
       ) : (
         <>
           {tab === "tramos" && <SeccionTramos config={q.data} puedeEditar={puedeEditar} />}
+          {tab === "medicion" && (
+            <MedicionDelGestor parametros={q.data.parametros} puedeEditar={puedeEditar} />
+          )}
           {tab === "parametros" && <SeccionParametros parametros={q.data.parametros} puedeEditar={puedeEditar} />}
           {tab === "sedes" && <SeccionSedes config={q.data} puedeEditar={puedeEditar} />}
         </>
@@ -320,7 +331,7 @@ function SeccionTramos({
                               loading={actualizarForma.isPending}
                               onClick={() =>
                                 actualizarForma.mutate(
-                                  { id: f.id, factor },
+                                  { id: f.id, cambio: { factor_recuperacion: factor } },
                                   {
                                     onSuccess: () => {
                                       toast.success(`Factor de «${f.nombre}» actualizado.`);

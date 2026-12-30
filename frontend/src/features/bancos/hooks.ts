@@ -151,9 +151,9 @@ export function useCambiarNaturaleza() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.conceptosRaiz(empresaId) });
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.clasificacionesRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
-      void qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-      void qc.invalidateQueries({ queryKey: ["bancos", "proyeccion", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "proyeccion"] });
     },
   });
 }
@@ -210,8 +210,8 @@ function invalidarCatalogo(qc: QueryClient, empresaId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.clasificacionesRaiz(empresaId) });
   // Los nombres aparecen en movimientos, cuadre y dashboard.
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-  void qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-  void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
 }
 
 export function useRenombrarConcepto() {
@@ -533,8 +533,8 @@ export function useConfirmarImportacion() {
     onSuccess: () => {
       // Insertar movimientos afecta listados, cuadre y dashboard de la empresa.
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
       // Y «Cargas hechas», que está en la misma pantalla: la carga recién confirmada tiene que
       // aparecer ahí, que es donde se revierte si resultó ser la cuenta equivocada.
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.importacionesRaiz(empresaId) });
@@ -565,8 +565,8 @@ export function useImportaciones(filtros: FiltrosImportaciones) {
 function invalidarTrasReversa(qc: QueryClient, empresaId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.importacionesRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-  void qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-  void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.tesoreriaRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.conciliacionRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.resumenClasifRaiz(empresaId) });
@@ -695,11 +695,17 @@ export function useSedes(incluirInactivas = false) {
  * Los departamentos de la empresa. Es el MISMO catálogo que administra CxP (una sola tabla): lo que
  * se crea o renombra acá se ve allá.
  */
-export function useDepartamentosDeBancos() {
+/**
+ * El catálogo de departamentos. Por defecto SOLO LOS ACTIVOS, que es lo que debe ofrecer un
+ * selector; la pantalla que administra el catálogo pide también los inactivos, porque si no, su
+ * botón «Reactivar» no se dibuja nunca y desactivar queda sin vuelta (pasó en producción el
+ * 23-dic-2026).
+ */
+export function useDepartamentosDeBancos(incluirInactivos = false) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: queryKeys.bancos.departamentosBancos(empresaId),
-    queryFn: () => bancosApi.departamentosDeBancos(),
+    queryKey: queryKeys.bancos.departamentosBancos(empresaId, incluirInactivos),
+    queryFn: () => bancosApi.departamentosDeBancos(incluirInactivos),
     staleTime: 5 * 60_000,
   });
 }
@@ -711,7 +717,7 @@ export function useDepartamentosDeBancos() {
 export function useUsoDeDepartamento(id: string, habilitado: boolean) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: [...queryKeys.bancos.departamentosBancos(empresaId), "uso", id],
+    queryKey: [...queryKeys.bancos.departamentosBancosRaiz(empresaId), "uso", id],
     queryFn: () => bancosApi.usoDeDepartamento(id),
     enabled: habilitado && id !== "",
   });
@@ -727,8 +733,8 @@ function useInvalidarDepartamentos() {
   const qc = useQueryClient();
   const empresaId = useEmpresaId();
   return () => {
-    void qc.invalidateQueries({ queryKey: queryKeys.bancos.departamentosBancos(empresaId) });
-    void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+    void qc.invalidateQueries({ queryKey: queryKeys.bancos.departamentosBancosRaiz(empresaId) });
+    void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     void qc.invalidateQueries({ queryKey: queryKeys.bancos.presupuestoRaiz(empresaId) });
     // El catálogo es compartido con CxP: sus pantallas también quedan viejas.
     void qc.invalidateQueries({ queryKey: ["cxp", empresaId] });
@@ -790,7 +796,7 @@ export function useRenombrarSede() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.sedesRaiz(empresaId) });
       // El nombre de la sede se muestra en el control: dejarlo con el viejo haría dudar del cambio.
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     },
   });
 }
@@ -823,7 +829,7 @@ export function useAsignarDimensionesPartida() {
         sede_id: v.sede_id,
       }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.clasificacionesRaiz(empresaId) });
     },
   });
@@ -840,7 +846,7 @@ export function useAsignarDimensionesMovimiento() {
         sede_id: v.sede_id,
       }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
     },
   });
@@ -1166,7 +1172,7 @@ export function useGuardarPresupuesto() {
     }) => bancosApi.guardarPresupuesto(v),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.presupuestoRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     },
   });
 }
@@ -1186,7 +1192,7 @@ export function useGuardarPresupuestoEnRango() {
     }) => bancosApi.guardarPresupuestoEnRango(v),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.presupuestoRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     },
   });
 }
@@ -1199,7 +1205,7 @@ export function useBorrarPresupuesto() {
       bancosApi.borrarPresupuesto(v.departamento_id, v.periodo, v.clasificacion_id ?? ""),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.presupuestoRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     },
   });
 }
@@ -1224,8 +1230,8 @@ export function useClasificarDesdeExcel() {
     onSuccess: (plan) => {
       if (!plan.aplicado || plan.clasificados === 0) return;
       qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-      qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-      qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+      qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
       qc.invalidateQueries({ queryKey: queryKeys.bancos.resumenClasifRaiz(empresaId) });
     },
   });
@@ -1354,7 +1360,7 @@ export function useCerrarPeriodo() {
     onSuccess: (_data, periodo) => {
       const { anio, mes } = partesPeriodo(periodo);
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.periodo(empresaId, anio, mes) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     },
   });
 }
@@ -1433,7 +1439,7 @@ export function useActualizarTolerancia() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.parametros(empresaId) });
       // La tolerancia cambia qué pares de traslado se proponen.
-      void qc.invalidateQueries({ queryKey: ["bancos", "propuestas", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "propuestas"] });
     },
   });
 }
@@ -1471,8 +1477,8 @@ export function useCongelarTipoCambio(periodo: string) {
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.tipoCambio(empresaId, anio, mes) });
       // Congelar TC recalcula montos en CRC -> refrescar listados/cuadre/dashboard.
       void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-      void qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     },
   });
 }
@@ -1484,8 +1490,8 @@ export function useCongelarTipoCambio(periodo: string) {
 /** Clasificar (individual, masivo o por regla) afecta listados, cuadre, dashboard y KPI. */
 function invalidarClasificacion(qc: QueryClient, empresaId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-  void qc.invalidateQueries({ queryKey: ["bancos", "cuadre", empresaId] });
-  void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuadre"] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.resumenClasifRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.reglas(empresaId) }); // aciertos
   // Los avisos muestran la partida que el movimiento tiene HOY. Sin esta línea, clasificar desde
@@ -1498,17 +1504,17 @@ function invalidarClasificacion(qc: QueryClient, empresaId: string): void {
 
 /** Emparejar/desemparejar afecta propuestas, movimientos y dashboard (EBITDA). */
 function invalidarTraslados(qc: QueryClient, empresaId: string): void {
-  void qc.invalidateQueries({ queryKey: ["bancos", "propuestas", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "propuestas"] });
   void qc.invalidateQueries({ queryKey: queryKeys.bancos.movimientosRaiz(empresaId) });
-  void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
 }
 
 // ─────────── Corregir lo que se creó mal: bancos, cuentas y fusión del catálogo ───────────
 
 /** Invalida las dos listas del catálogo de cuentas (con y sin inactivas). */
 function invalidarCuentas(qc: QueryClient, empresaId: string): void {
-  void qc.invalidateQueries({ queryKey: ["bancos", "cuentas", empresaId] });
-  void qc.invalidateQueries({ queryKey: ["bancos", "catalogo-bancos", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "cuentas"] });
+  void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "catalogo-bancos"] });
 }
 
 export function useEliminarBanco() {
@@ -1562,7 +1568,7 @@ export function useActualizarCuenta() {
 export function useUsoDeCuenta(cuentaId: string) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["bancos", "cuenta-uso", empresaId, cuentaId],
+    queryKey: ["bancos", empresaId, "cuenta-uso", cuentaId],
     queryFn: () => bancosApi.usoDeCuenta(cuentaId),
     enabled: cuentaId !== "",
   });
@@ -1663,11 +1669,11 @@ function useInvalidarGerencias() {
   const qc = useQueryClient();
   const empresaId = useEmpresaId();
   return () => {
-    void qc.invalidateQueries({ queryKey: ["bancos", "gerencias", empresaId] });
-    void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+    void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "gerencias"] });
+    void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
     // Por prefijo: la clave de departamentos lleva además `soloActivos`, y hay que alcanzar
     // las dos variantes.
-    void qc.invalidateQueries({ queryKey: ["bancos", "departamentos", empresaId] });
+    void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "departamentos"] });
   };
 }
 
@@ -1735,7 +1741,7 @@ export function useGuardarPoliticaPresupuesto() {
       qc.setQueryData(queryKeys.bancos.politicaPresupuesto(empresaId), res);
       // Cambiar los umbrales repinta TODOS los semáforos: el control, «Mi presupuesto» y el mes
       // a mes. Sin esto, la pantalla seguiría mostrando los colores del criterio anterior.
-      void qc.invalidateQueries({ queryKey: ["bancos", "dashboard", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["bancos", empresaId, "dashboard"] });
       void qc.invalidateQueries({ queryKey: [...queryKeys.bancos.raiz(empresaId)] });
     },
   });

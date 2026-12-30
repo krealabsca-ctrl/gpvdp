@@ -76,7 +76,10 @@ func (h *Handler) Departamentos(c *gin.Context) {
 	if !ok {
 		return
 	}
-	list, err := h.svc.DepartamentosDeLaEmpresa(c.Request.Context(), claims.EmpresaID)
+	// Solo la pantalla que ADMINISTRA el catálogo pide los inactivos; los selectores no, porque
+	// ofrecer lo que la empresa dio de baja es el defecto contrario.
+	list, err := h.svc.DepartamentosDeLaEmpresa(c.Request.Context(), claims.EmpresaID,
+		c.Query("incluir_inactivos") == "true")
 	if err != nil {
 		h.responderError(c, err, "departamentos")
 		return

@@ -92,3 +92,20 @@ func (h *Handler) DesactivarDepartamento(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
+
+// ReactivarDepartamento POST /v1/cxp/departamentos/:id/reactivar — el camino de vuelta.
+//
+// Sin esta puerta, desactivar era de una sola dirección: el nombre quedaba ocupado (es único por
+// empresa) y la pantalla no ofrecía nada para traerlo de vuelta. En producción dejó a la empresa
+// sin poder reordenar sus departamentos (23-dic-2026).
+func (h *Handler) ReactivarDepartamento(c *gin.Context) {
+	empresaID, usuarioID, ok := ctxEmpresa(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.ReactivarDepartamento(c.Request.Context(), empresaID, c.Param("id"), usuarioID); err != nil {
+		h.responderError(c, err, "reactivar-departamento")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}

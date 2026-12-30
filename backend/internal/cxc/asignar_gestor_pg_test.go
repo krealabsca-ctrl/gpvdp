@@ -242,3 +242,104 @@ func TestAsignarPorFiltroRespetaSoloVencido(t *testing.T) {
 		t.Error("el contrato al día quedó asignado: no estaba en el filtro que el supervisor vio")
 	}
 }
+
+// EL LOTE RESPETA TAMBIÉN EL FILTRO «NO CUADRAN CON EL ORIGEN» (22-dic-2026).
+//
+// El filtro nuevo vive en `condicionesDeSaldo`, igual que «solo vencido», así que el lote lo
+// hereda. Esta prueba es la que avisa si alguien lo saca de ahí: sin ella, repartir «los 8.793
+// que no cuadran» le cambiaría el dueño a los 14.404 de la empresa y el supervisor se enteraría
+// cuando la cartera entera apareciera a nombre de una sola persona.
+func TestAsignarPorFiltroRespetaLosQueNoCuadranConElOrigen(t *testing.T) {
+	repo, empresaID := baseDeGestores(t)
+	ctx := context.Background()
+	gestor := gestorDePrueba(t, repo, empresaID, "Tatiana Yescas")
+	supervisor := "11111111-1111-1111-1111-111111111111"
+
+	dec := func(s string) *decimal.Decimal { d := decimal.RequireFromString(s); return &d }
+	filas := []FilaContrato{
+		// Al primero el origen le pone otro saldo; al segundo, el mismo que va a calcular el ERP.
+		{Numero: "CO800010", Cliente: "NO CUADRA", Cuota: decimal.RequireFromString("5000"), SaldoOrigen: dec("96000")},
+		{Numero: "CO800011", Cliente: "CUADRA", Cuota: decimal.RequireFromString("5000"), SaldoOrigen: dec("5000")},
+		{Numero: "CO800012", Cliente: "SIN SALDO DEL ORIGEN", Cuota: decimal.RequireFromString("5000")},
+	}
+	if _, err := repo.GuardarContratos(ctx, empresaID, filas, resolucionVacia()); err != nil {
+		t.Fatalf("cargar: %v", err)
+	}
+	// Un cargo de ₡5.000 a cada uno: el saldo calculado es ₡5.000 para los tres.
+	if _, err := repo.pool.Exec(ctx, `
+		INSERT INTO cargo_cxc (empresa_id, contrato_id, periodo, vence_en, monto, monto_aplicado, estado)
+		SELECT $1::uuid, id, '2025-08', DATE '2025-08-30', 5000, 0, 'ABIERTO'
+		  FROM contrato_cxc WHERE empresa_id = $1::uuid`, empresaID); err != nil {
+		t.Fatalf("sembrar cargos: %v", err)
+	}
+
+	n, err := repo.AsignarGestorPorFiltro(ctx, empresaID, FiltrosContratos{NoCuadraConOrigen: true}, gestor, supervisor)
+	if err != nil {
+		t.Fatalf("asignar por filtro: %v", err)
+	}
+	if n != 1 {
+		t.Errorf("asignó %d contratos y el filtro mostraba 1: el filtro de la pantalla se ignoró", n)
+	}
+	if id, _ := gestorDelContrato(t, repo, empresaID, "CO800011"); id != "" {
+		t.Error("el que cuadra quedó asignado: no estaba en el filtro que el supervisor vio")
+	}
+	if id, _ := gestorDelContrato(t, repo, empresaID, "CO800012"); id != "" {
+		t.Error("el que no trae saldo del origen quedó asignado: sin el otro número no hay nada que comparar")
+	}
+}
+
+// EL CASO QUE REPORTÓ LA JEFATURA (23-dic-2026): «ya asigné un gestor, pero necesito reasignar
+// parte de esa cartera».
+//
+// Lo que faltaba era el camino en la pantalla, no la capacidad: el UPDATE sí pisa al dueño
+// anterior. Esta prueba lo fija, porque si alguna vez alguien le agrega un `gestor_id IS NULL`
+// al filtro «para no pisar», la cartera quedaría congelada en su primer reparto y el síntoma
+// sería justo el que se reportó: no deja reasignar.
+func TestReasignarParteDeLaCarteraDeOtroGestor(t *testing.T) {
+	repo, empresaID := baseDeGestores(t)
+	ctx := context.Background()
+	tatiana := gestorDePrueba(t, repo, empresaID, "Tatiana Yescas")
+	morosidad := gestorDePrueba(t, repo, empresaID, "Morosidad")
+	supervisor := "11111111-1111-1111-1111-111111111111"
+
+	filas := []FilaContrato{
+		{Numero: "CO800010", Cliente: "UNO", TipoServicio: "ESCAPADITAS", Cuota: decimal.RequireFromString("5000")},
+		{Numero: "CO800011", Cliente: "DOS", TipoServicio: "ESCAPADITAS", Cuota: decimal.RequireFromString("5000")},
+		{Numero: "CO800012", Cliente: "TRES", TipoServicio: "PLANES", Cuota: decimal.RequireFromString("5000")},
+	}
+	if _, err := repo.GuardarContratos(ctx, empresaID, filas, resolucionVacia()); err != nil {
+		t.Fatalf("cargar: %v", err)
+	}
+
+	// Primer reparto: los tres son de Tatiana.
+	n, err := repo.AsignarGestorPorFiltro(ctx, empresaID, FiltrosContratos{}, tatiana, supervisor)
+	if err != nil {
+		t.Fatalf("primer reparto: %v", err)
+	}
+	if n != 3 {
+		t.Fatalf("el primer reparto movió %d contratos, se esperaban 3", n)
+	}
+
+	// Ahora la parte: de la cartera DE TATIANA, los ESCAPADITAS pasan a Morosidad.
+	n, err = repo.AsignarGestorPorFiltro(ctx, empresaID,
+		FiltrosContratos{GestorID: tatiana, TipoServicio: "ESCAPADITAS"}, morosidad, supervisor)
+	if err != nil {
+		t.Fatalf("reasignar: %v", err)
+	}
+	if n != 2 {
+		t.Fatalf("la reasignación movió %d contratos, se esperaban 2", n)
+	}
+
+	// Y el que no entraba en el filtro sigue siendo de Tatiana: reasignar «parte» es parte.
+	var deTatiana, deMorosidad int
+	if err := repo.pool.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE gestor_id = $2::uuid),
+		       count(*) FILTER (WHERE gestor_id = $3::uuid)
+		  FROM contrato_cxc WHERE empresa_id = $1::uuid`,
+		empresaID, tatiana, morosidad).Scan(&deTatiana, &deMorosidad); err != nil {
+		t.Fatalf("contar: %v", err)
+	}
+	if deTatiana != 1 || deMorosidad != 2 {
+		t.Fatalf("quedaron %d con Tatiana y %d con Morosidad; se esperaba 1 y 2", deTatiana, deMorosidad)
+	}
+}

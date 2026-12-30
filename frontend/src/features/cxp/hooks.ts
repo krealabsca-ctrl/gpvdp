@@ -30,6 +30,7 @@ import {
   type EstadoResponsabilidad,
   type FiltrosResponsabilidades,
   type ResponsabilidadInput,
+  type FeriadoInput,
 } from "@/api/cxp";
 import { useEmpresaId } from "@/features/bancos/useEmpresaId";
 
@@ -159,19 +160,19 @@ export function useBloqueadasDeProveedores() {
 /**
  * Levanta el candado de todo lo bloqueado de esos proveedores.
  *
- * Invalida la raíz de CxP entera, sin acotar por empresa: las facturas liberadas cambian de cara
- * en la Bandeja, en el tablero y en el panel de la ficha, y este módulo arrastra dos formas de
- * clave (`["cxp", recurso, empresaId]` y `["cxp", empresaId, recurso]`), así que el único prefijo
- * que alcanza a las dos es el del módulo. Invalidar de más solo cuesta un refetch; dejar una de
- * esas tres pantallas con la cifra vieja es peor que no haber liberado.
+ * Invalida la raíz de CxP de la empresa: las facturas liberadas cambian de cara en la Bandeja, en
+ * el tablero y en el panel de la ficha. Antes invalidaba `["cxp"]` a secas —las tres empresas—
+ * porque el módulo arrastraba dos formas de clave y ese era el único prefijo que alcanzaba a las
+ * dos; desde que la empresa va segunda en todas, la raíz basta.
  */
 export function useLiberarDeProveedores() {
   const qc = useQueryClient();
+  const empresaId = useEmpresaId();
   return useMutation({
     mutationFn: (vars: { ids: string[]; motivo: string }) =>
       cxpApi.liberarDeProveedores(vars.ids, vars.motivo),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["cxp"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) });
     },
   });
 }
@@ -224,6 +225,15 @@ export function useDesactivarDepartamento() {
   });
 }
 
+export function useReactivarDepartamento() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => cxpApi.reactivarDepartamento(id),
+    onSuccess: () => invalidarDepartamentos(qc, empresaId),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Documentos
 // ---------------------------------------------------------------------------
@@ -256,8 +266,8 @@ export function useCrearDocumento() {
       void qc.invalidateQueries({ queryKey: queryKeys.cxp.dashboardRaiz(empresaId) });
       void qc.invalidateQueries({ queryKey: queryKeys.cxp.bandeja(empresaId) });
       // Un anticipo/abono recién creado debe aparecer en la billetera («en trámite»).
-      void qc.invalidateQueries({ queryKey: ["cxp", "anticipos-empresa", empresaId] });
-      void qc.invalidateQueries({ queryKey: ["cxp", "anticipos-disponibles", empresaId] });
+      void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "anticipos-empresa"] });
+      void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "anticipos-disponibles"] });
     },
   });
 }
@@ -503,7 +513,7 @@ function invalidarMarcas(qc: QueryClient, empresaId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.proveedoresRaiz(empresaId) });
   // Los detalles abiertos: la clave `documento` no cuelga de `documentos`, así que no la alcanza
   // la invalidación de arriba.
-  void qc.invalidateQueries({ queryKey: ["cxp", "documento", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "documento"] });
 }
 
 export function useMarcarProveedorContabilidad() {
@@ -543,7 +553,7 @@ export function useMarcarClasificacionContabilidad() {
 export function useAnticiposDisponibles(proveedorId: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "anticipos-disponibles", empresaId, proveedorId ?? ""],
+    queryKey: ["cxp", empresaId, "anticipos-disponibles", proveedorId ?? ""],
     queryFn: () => cxpApi.anticiposDisponibles(proveedorId!),
     enabled: !!proveedorId,
   });
@@ -552,7 +562,7 @@ export function useAnticiposDisponibles(proveedorId: string | undefined) {
 export function useAnticiposEmpresa() {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "anticipos-empresa", empresaId],
+    queryKey: ["cxp", empresaId, "anticipos-empresa"],
     queryFn: () => cxpApi.anticiposEmpresa(),
     staleTime: 30_000,
   });
@@ -561,7 +571,7 @@ export function useAnticiposEmpresa() {
 export function useAplicacionesDocumento(id: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "aplicaciones", empresaId, id ?? ""],
+    queryKey: ["cxp", empresaId, "aplicaciones", id ?? ""],
     queryFn: () => cxpApi.aplicacionesDocumento(id!),
     enabled: !!id,
   });
@@ -570,9 +580,9 @@ export function useAplicacionesDocumento(id: string | undefined) {
 function invalidarAnticipos(qc: QueryClient, empresaId: string, facturaId: string) {
   invalidarDocs(qc, empresaId);
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.documento(empresaId, facturaId) });
-  void qc.invalidateQueries({ queryKey: ["cxp", "aplicaciones", empresaId, facturaId] });
-  void qc.invalidateQueries({ queryKey: ["cxp", "anticipos-disponibles", empresaId] });
-  void qc.invalidateQueries({ queryKey: ["cxp", "anticipos-empresa", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "aplicaciones", facturaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "anticipos-disponibles"] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "anticipos-empresa"] });
 }
 
 export function useAplicarAnticipo() {
@@ -609,19 +619,19 @@ export function useReversarAnticipo() {
 // ---------------------------------------------------------------------------
 
 function invalidarCajas(qc: QueryClient, empresaId: string) {
-  void qc.invalidateQueries({ queryKey: ["cxp", "cajas", empresaId] });
-  void qc.invalidateQueries({ queryKey: ["cxp", "vales", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "cajas"] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "vales"] });
 }
 
 export function useFondosCaja() {
   const empresaId = useEmpresaId();
-  return useQuery({ queryKey: ["cxp", "cajas", empresaId], queryFn: () => cxpApi.fondosCaja() });
+  return useQuery({ queryKey: ["cxp", empresaId, "cajas"], queryFn: () => cxpApi.fondosCaja() });
 }
 
 export function useValesCaja(fondoId: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "vales", empresaId, fondoId ?? ""],
+    queryKey: ["cxp", empresaId, "vales", fondoId ?? ""],
     queryFn: () => cxpApi.valesCaja(fondoId!),
     enabled: !!fondoId,
   });
@@ -689,8 +699,11 @@ export function useGenerarReposicion() {
 // ---------------------------------------------------------------------------
 
 export function useValidadores(departamentoId: string | undefined) {
+  // La empresa va en la clave aunque el departamento ya sea único: sin ella, cambiar de empresa
+  // dejaba en pantalla los validadores de la anterior hasta que la caché caducara.
+  const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "validadores", departamentoId ?? ""],
+    queryKey: ["cxp", empresaId, "validadores", departamentoId ?? ""],
     queryFn: () => cxpApi.validadores(departamentoId!),
     enabled: !!departamentoId,
   });
@@ -699,7 +712,7 @@ export function useValidadores(departamentoId: string | undefined) {
 export function useUsuariosEmpresa(enabled = true) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "usuarios", empresaId],
+    queryKey: ["cxp", empresaId, "usuarios"],
     queryFn: () => cxpApi.usuariosEmpresa(),
     enabled,
     staleTime: 60_000,
@@ -708,21 +721,27 @@ export function useUsuariosEmpresa(enabled = true) {
 
 export function useAsignarValidador() {
   const qc = useQueryClient();
+  const empresaId = useEmpresaId();
   return useMutation({
     mutationFn: (vars: { departamentoId: string; usuarioId: string; rol: "TITULAR" | "SUPLENTE" }) =>
       cxpApi.asignarValidador(vars.departamentoId, vars.usuarioId, vars.rol),
     onSuccess: (_d, vars) =>
-      void qc.invalidateQueries({ queryKey: ["cxp", "validadores", vars.departamentoId] }),
+      void qc.invalidateQueries({
+        queryKey: ["cxp", empresaId, "validadores", vars.departamentoId],
+      }),
   });
 }
 
 export function useQuitarValidador() {
   const qc = useQueryClient();
+  const empresaId = useEmpresaId();
   return useMutation({
     mutationFn: (vars: { departamentoId: string; usuarioId: string }) =>
       cxpApi.quitarValidador(vars.departamentoId, vars.usuarioId),
     onSuccess: (_d, vars) =>
-      void qc.invalidateQueries({ queryKey: ["cxp", "validadores", vars.departamentoId] }),
+      void qc.invalidateQueries({
+        queryKey: ["cxp", empresaId, "validadores", vars.departamentoId],
+      }),
   });
 }
 
@@ -1253,7 +1272,7 @@ export function useEliminarPrioridad() {
 export function useGastosProveedor(proveedorId: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "gastos-proveedor", empresaId, proveedorId ?? ""] as const,
+    queryKey: ["cxp", empresaId, "gastos-proveedor", proveedorId ?? ""] as const,
     queryFn: () => cxpApi.gastosProveedor(proveedorId!),
     enabled: !!proveedorId,
     staleTime: 30_000,
@@ -1429,6 +1448,9 @@ function invalidarResponsabilidades(qc: QueryClient, empresaId: string) {
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.mesResponsabilidadesRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.misResponsabilidadesRaiz(empresaId) });
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.planDelMesRaiz(empresaId) });
+  // La cuarta vista del mismo hecho: cerrar o reabrir ESCRIBE una línea de bitácora, así que un
+  // panel abierto con la historia vieja mostraría una corrección que ya no es la última.
+  void qc.invalidateQueries({ queryKey: queryKeys.cxp.bitacoraPeriodoRaiz(empresaId) });
 }
 
 /** Los acuerdos declarados. El servidor recorta según lo que la persona pueda ver. */
@@ -1539,6 +1561,60 @@ export function useCerrarPeriodo() {
   });
 }
 
+/**
+ * La historia de un mes: cada cierre y cada reapertura, con su motivo, quién y cuándo.
+ *
+ * `enabled` por el id: solo se pide cuando el panel está abierto. Pedirla con cada fila del mes
+ * sería una consulta por fila para algo que casi nunca se mira.
+ */
+export function useBitacoraDelPeriodo(id: string | null) {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxp.bitacoraPeriodo(empresaId, id ?? ""),
+    queryFn: () => cxpApi.bitacoraDelPeriodo(id!),
+    enabled: !!id,
+  });
+}
+
+// ── El calendario de días hábiles (mig 0143) ──────────────────────────────────────────────────
+
+/** Los feriados y hasta qué año llega el calendario. Verlos no pide permiso. */
+export function useFeriados() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxp.feriados(empresaId),
+    queryFn: () => cxpApi.feriados(),
+  });
+}
+
+/**
+ * Agregar o quitar un feriado invalida TAMBIÉN el plan del mes: la previsualización calcula las
+ * fechas corridas con el calendario, así que un feriado nuevo cambia lo que ese plan promete. Lo
+ * que no cambia es ningún mes ya abierto —su fecha quedó escrita— y eso es a propósito.
+ */
+function invalidarCalendario(qc: QueryClient, empresaId: string) {
+  void qc.invalidateQueries({ queryKey: queryKeys.cxp.feriados(empresaId) });
+  void qc.invalidateQueries({ queryKey: queryKeys.cxp.planDelMesRaiz(empresaId) });
+}
+
+export function useCrearFeriado() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: FeriadoInput) => cxpApi.crearFeriado(input),
+    onSuccess: () => invalidarCalendario(qc, empresaId),
+  });
+}
+
+export function useEliminarFeriado() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => cxpApi.eliminarFeriado(id),
+    onSuccess: () => invalidarCalendario(qc, empresaId),
+  });
+}
+
 export function useReabrirPeriodo() {
   const empresaId = useEmpresaId();
   const qc = useQueryClient();
@@ -1576,16 +1652,16 @@ export function useComprobanteRecepcion(id: string | null) {
 function invalidarNeto(qc: QueryClient, empresaId: string, facturaId: string) {
   invalidarDocs(qc, empresaId);
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.documento(empresaId, facturaId) });
-  void qc.invalidateQueries({ queryKey: ["cxp", "saldo", empresaId, facturaId] });
-  void qc.invalidateQueries({ queryKey: ["cxp", "notas-factura", empresaId, facturaId] });
-  void qc.invalidateQueries({ queryKey: ["cxp", "notas-disponibles", empresaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "saldo", facturaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "notas-factura", facturaId] });
+  void qc.invalidateQueries({ queryKey: ["cxp", empresaId, "notas-disponibles"] });
   void qc.invalidateQueries({ queryKey: queryKeys.cxp.arqueo(empresaId) });
 }
 
 export function useSaldoDeFactura(facturaId: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "saldo", empresaId, facturaId ?? ""],
+    queryKey: ["cxp", empresaId, "saldo", facturaId ?? ""],
     queryFn: () => cxpApi.saldoDeFactura(facturaId!),
     enabled: !!facturaId,
   });
@@ -1594,7 +1670,7 @@ export function useSaldoDeFactura(facturaId: string | undefined) {
 export function useNotasDeCreditoDisponibles(proveedorId: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "notas-disponibles", empresaId, proveedorId ?? ""],
+    queryKey: ["cxp", empresaId, "notas-disponibles", proveedorId ?? ""],
     queryFn: () => cxpApi.notasDeCredito(proveedorId!),
     enabled: !!proveedorId,
   });
@@ -1603,7 +1679,7 @@ export function useNotasDeCreditoDisponibles(proveedorId: string | undefined) {
 export function useNotasDeFactura(facturaId: string | undefined) {
   const empresaId = useEmpresaId();
   return useQuery({
-    queryKey: ["cxp", "notas-factura", empresaId, facturaId ?? ""],
+    queryKey: ["cxp", empresaId, "notas-factura", facturaId ?? ""],
     queryFn: () => cxpApi.notasDeFactura(facturaId!),
     enabled: !!facturaId,
   });
@@ -1644,5 +1720,79 @@ export function useCobrarSaldo() {
   return useMutation({
     mutationFn: (v: { id: string; motivo: string }) => cxpApi.cobrarSaldo(v.id, v.motivo),
     onSuccess: (_d, v) => invalidarNeto(qc, empresaId, v.id),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Los recordatorios por correo (mig 0144)
+// ---------------------------------------------------------------------------
+
+export function useRecordatorios() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxp.recordatorios(empresaId),
+    queryFn: () => cxpApi.recordatorios(),
+  });
+}
+
+export function useEncenderRecordatorios() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (encendido: boolean) => cxpApi.encenderRecordatorios(encendido),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.cxp.recordatorios(empresaId) }),
+  });
+}
+
+/**
+ * Correr los avisos a mano invalida el historial: lo que acaba de salir tiene que aparecer en la
+ * tabla, que es la única prueba de que el correo se mandó de verdad.
+ */
+export function useCorrerRecordatorios() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => cxpApi.correrRecordatorios(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.cxp.recordatorios(empresaId) }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// La apertura automática del mes (mig 0145)
+// ---------------------------------------------------------------------------
+
+export function useAperturaAutomatica() {
+  const empresaId = useEmpresaId();
+  return useQuery({
+    queryKey: queryKeys.cxp.aperturaAutomatica(empresaId),
+    queryFn: () => cxpApi.aperturaAutomatica(),
+  });
+}
+
+export function useEncenderApertura() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (encendido: boolean) => cxpApi.encenderApertura(encendido),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: queryKeys.cxp.aperturaAutomatica(empresaId) }),
+  });
+}
+
+/**
+ * Abrir el mes a mano invalida TAMBIÉN la vista del mes y el plan: las filas que acaban de
+ * nacer tienen que aparecer sin que nadie recargue, o parecería que no pasó nada.
+ */
+export function useCorrerApertura() {
+  const empresaId = useEmpresaId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => cxpApi.correrApertura(),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cxp.aperturaAutomatica(empresaId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.cxp.mesResponsabilidadesRaiz(empresaId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.cxp.misResponsabilidadesRaiz(empresaId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.cxp.planDelMesRaiz(empresaId) });
+    },
   });
 }

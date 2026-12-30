@@ -60,6 +60,8 @@ type ResponsabilidadInput struct {
 	Notas           string
 	TitularID       string
 	SuplenteID      string
+	// ConvencionDiaHabil: NINGUNA, ANTERIOR o SIGUIENTE.
+	ConvencionDiaHabil string
 }
 
 // PeriodoNuevo es una fila del mes ya calculada por el service (fecha y monto resueltos).
@@ -67,6 +69,7 @@ type PeriodoNuevo struct {
 	ResponsabilidadID string
 	Periodo           string
 	VenceEn           string
+	VenceNominal      string
 	MontoEsperado     string
 	Moneda            string
 }
@@ -89,7 +92,7 @@ const responsabilidadCols = `
 	r.respaldo_tipo, r.respaldo_archivo, r.espera_factura, r.deducible,
 	COALESCE(r.clasificacion_id::text, ''), COALESCE(cl.nombre, ''),
 	COALESCE(r.departamento_id::text, ''), COALESCE(dp.nombre, ''),
-	r.estado, r.motivo_estado, r.notas,
+	r.estado, r.motivo_estado, r.notas, r.convencion_dia_habil,
 	COALESCE(tit.usuario_id::text, ''), COALESCE(ut.nombre, ''),
 	COALESCE(sup.usuario_id::text, ''), COALESCE(us.nombre, ''),
 	to_char(r.creado_en, 'YYYY-MM-DD')`
@@ -115,7 +118,7 @@ func escanearResponsabilidad(rows pgx.Rows) (Responsabilidad, error) {
 		&r.RespaldoTipo, &r.RespaldoArchivo, &r.EsperaFactura, &r.Deducible,
 		&r.ClasificacionID, &r.ClasificacionNombre,
 		&r.DepartamentoID, &r.DepartamentoNombre,
-		&r.Estado, &r.MotivoEstado, &r.Notas,
+		&r.Estado, &r.MotivoEstado, &r.Notas, &r.ConvencionDiaHabil,
 		&r.TitularID, &r.TitularNombre,
 		&r.SuplenteID, &r.SuplenteNombre,
 		&r.CreadoEn)
@@ -240,16 +243,17 @@ func (r *pgRepository) CrearResponsabilidad(ctx context.Context, empresaID strin
 			empresa_id, nombre, contraparte, proveedor_id, tipo, periodicidad,
 			dia_vencimiento, mes_ancla, moneda, monto_esperado, monto_tipo,
 			respaldo_tipo, respaldo_archivo, espera_factura, deducible,
-			clasificacion_id, departamento_id, notas, creado_por)
+			clasificacion_id, departamento_id, notas, convencion_dia_habil, creado_por)
 		VALUES ($1::uuid, $2, $3, NULLIF($4,'')::uuid, $5, $6,
 		        $7, NULLIF($8,0), $9, $10::numeric, $11,
 		        $12, $13, $14, $15,
-		        NULLIF($16,'')::uuid, NULLIF($17,'')::uuid, $18, NULLIF($19,'')::uuid)
+		        NULLIF($16,'')::uuid, NULLIF($17,'')::uuid, $18,
+		        COALESCE(NULLIF($19,''), 'ANTERIOR'), NULLIF($20,'')::uuid)
 		RETURNING id::text`,
 		empresaID, in.Nombre, in.Contraparte, in.ProveedorID, in.Tipo, in.Periodicidad,
 		in.DiaVencimiento, in.MesAncla, in.Moneda, in.MontoEsperado, in.MontoTipo,
 		in.RespaldoTipo, in.RespaldoArchivo, in.EsperaFactura, in.Deducible,
-		in.ClasificacionID, in.DepartamentoID, in.Notas, usuarioID).Scan(&id)
+		in.ClasificacionID, in.DepartamentoID, in.Notas, in.ConvencionDiaHabil, usuarioID).Scan(&id)
 	if err != nil {
 		return Responsabilidad{}, traducirErrorResponsabilidad(err)
 	}
@@ -275,12 +279,13 @@ func (r *pgRepository) ActualizarResponsabilidad(ctx context.Context, empresaID,
 			dia_vencimiento=$8, mes_ancla=NULLIF($9,0), moneda=$10, monto_esperado=$11::numeric,
 			monto_tipo=$12, respaldo_tipo=$13, respaldo_archivo=$14, espera_factura=$15,
 			deducible=$16, clasificacion_id=NULLIF($17,'')::uuid,
-			departamento_id=NULLIF($18,'')::uuid, notas=$19, actualizado_en=now()
+			departamento_id=NULLIF($18,'')::uuid, notas=$19,
+			convencion_dia_habil=COALESCE(NULLIF($20,''), convencion_dia_habil), actualizado_en=now()
 		WHERE empresa_id=$1::uuid AND id=$2::uuid`,
 		empresaID, id, in.Nombre, in.Contraparte, in.ProveedorID, in.Tipo, in.Periodicidad,
 		in.DiaVencimiento, in.MesAncla, in.Moneda, in.MontoEsperado, in.MontoTipo,
 		in.RespaldoTipo, in.RespaldoArchivo, in.EsperaFactura, in.Deducible,
-		in.ClasificacionID, in.DepartamentoID, in.Notas)
+		in.ClasificacionID, in.DepartamentoID, in.Notas, in.ConvencionDiaHabil)
 	if err != nil {
 		return Responsabilidad{}, traducirErrorResponsabilidad(err)
 	}
@@ -361,10 +366,10 @@ func (r *pgRepository) AbrirMes(ctx context.Context, empresaID string, filas []P
 	for _, f := range filas {
 		ct, err := tx.Exec(ctx, `
 			INSERT INTO responsabilidad_periodo
-			   (empresa_id, responsabilidad_id, periodo, vence_en, monto_esperado, moneda)
-			VALUES ($1::uuid, $2::uuid, $3, $4::date, $5::numeric, $6)
+			   (empresa_id, responsabilidad_id, periodo, vence_en, vence_nominal, monto_esperado, moneda)
+			VALUES ($1::uuid, $2::uuid, $3, $4::date, $5::date, $6::numeric, $7)
 			ON CONFLICT (responsabilidad_id, periodo) DO NOTHING`,
-			empresaID, f.ResponsabilidadID, f.Periodo, f.VenceEn, f.MontoEsperado, f.Moneda)
+			empresaID, f.ResponsabilidadID, f.Periodo, f.VenceEn, f.VenceNominal, f.MontoEsperado, f.Moneda)
 		if err != nil {
 			return 0, fmt.Errorf("cxp: abrir mes: %w", err)
 		}
@@ -378,12 +383,14 @@ func (r *pgRepository) AbrirMes(ctx context.Context, empresaID string, filas []P
 
 const periodoCols = `
 	pe.id::text, pe.responsabilidad_id::text, r.nombre, r.contraparte,
-	pe.periodo, to_char(pe.vence_en,'YYYY-MM-DD'), pe.monto_esperado::text, pe.moneda, r.monto_tipo,
+	pe.periodo, to_char(pe.vence_en,'YYYY-MM-DD'), to_char(pe.vence_nominal,'YYYY-MM-DD'),
+	pe.monto_esperado::text, pe.moneda, r.monto_tipo,
 	pe.estado, COALESCE(pe.cumplida_con,''),
 	COALESCE(pe.documento_id::text,''), COALESCE(pe.movimiento_id::text,''),
 	pe.acuse_archivo, pe.motivo, r.respaldo_tipo, r.deducible,
 	COALESCE(ut.nombre,''), COALESCE(us.nombre,''),
-	COALESCE(uc.nombre,''), COALESCE(to_char(pe.cerrado_en,'YYYY-MM-DD'),'')`
+	COALESCE(uc.nombre,''), COALESCE(to_char(pe.cerrado_en,'YYYY-MM-DD'),''),
+	COALESCE(rb.veces,0)::int`
 
 const periodoFrom = `
 	FROM responsabilidad_periodo pe
@@ -394,7 +401,13 @@ const periodoFrom = `
 	LEFT JOIN responsabilidad_responsable sup
 	       ON sup.responsabilidad_id = r.id AND sup.papel = 'SUPLENTE'
 	LEFT JOIN usuario us ON us.id = sup.usuario_id
-	LEFT JOIN usuario uc ON uc.id = pe.cerrado_por`
+	LEFT JOIN usuario uc ON uc.id = pe.cerrado_por
+	LEFT JOIN (
+		SELECT periodo_id, count(*) AS veces
+		  FROM responsabilidad_periodo_bitacora
+		 WHERE accion = 'REABIERTA'
+		 GROUP BY periodo_id
+	) rb ON rb.periodo_id = pe.id`
 
 func (r *pgRepository) ListarPeriodos(ctx context.Context, empresaID string, f FiltrosPeriodo) ([]PeriodoResponsabilidad, error) {
 	args := []any{empresaID}
@@ -430,11 +443,11 @@ func (r *pgRepository) ListarPeriodos(ctx context.Context, empresaID string, f F
 	for rows.Next() {
 		var p PeriodoResponsabilidad
 		if err := rows.Scan(&p.ID, &p.ResponsabilidadID, &p.Nombre, &p.Contraparte,
-			&p.Periodo, &p.VenceEn, &p.MontoEsperado, &p.Moneda, &p.MontoTipo,
+			&p.Periodo, &p.VenceEn, &p.VenceNominal, &p.MontoEsperado, &p.Moneda, &p.MontoTipo,
 			&p.Estado, &p.CumplidaCon, &p.DocumentoID, &p.MovimientoID,
 			&p.AcuseArchivo, &p.Motivo, &p.RespaldoTipo, &p.Deducible,
 			&p.TitularNombre, &p.SuplenteNombre,
-			&p.CerradoPorNombre, &p.CerradoEn); err != nil {
+			&p.CerradoPorNombre, &p.CerradoEn, &p.VecesReabierto); err != nil {
 			return nil, fmt.Errorf("cxp: scan período: %w", err)
 		}
 		out = append(out, p)
@@ -445,7 +458,16 @@ func (r *pgRepository) ListarPeriodos(ctx context.Context, empresaID string, f F
 // CerrarPeriodo resuelve un mes. Solo toca los que siguen PENDIENTE: cerrar dos veces el mismo mes
 // sobreescribiría en silencio quién lo cerró y con qué, y esa es la traza que después se audita.
 func (r *pgRepository) CerrarPeriodo(ctx context.Context, empresaID, id string, c CierrePeriodo, usuarioID string) error {
-	ct, err := r.pool.Exec(ctx, `
+	// En transacción desde la 0142: el cierre y su línea de bitácora entran juntos o no entra
+	// ninguno. Un cierre sin línea dejaría un mes resuelto cuya explicación no existe en ninguna
+	// parte, que es el agujero que esta migración vino a tapar.
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("cxp: abrir transacción: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	ct, err := tx.Exec(ctx, `
 		UPDATE responsabilidad_periodo SET
 			estado=$3, cumplida_con=NULLIF($4,''), documento_id=NULLIF($5,'')::uuid,
 			movimiento_id=NULLIF($6,'')::uuid, acuse_archivo=$7, motivo=$8,
@@ -460,7 +482,7 @@ func (r *pgRepository) CerrarPeriodo(ctx context.Context, empresaID, id string, 
 		// O no existe en esta empresa, o ya estaba resuelto. Se distingue con una lectura, para
 		// que el mensaje al usuario no diga «no existe» cuando en realidad ya estaba cerrado.
 		var estado string
-		err := r.pool.QueryRow(ctx,
+		err := tx.QueryRow(ctx,
 			"SELECT estado FROM responsabilidad_periodo WHERE empresa_id=$1::uuid AND id=$2::uuid",
 			empresaID, id).Scan(&estado)
 		if err != nil {
@@ -468,25 +490,102 @@ func (r *pgRepository) CerrarPeriodo(ctx context.Context, empresaID, id string, 
 		}
 		return ErrPeriodoYaCerrado
 	}
+	if err := anotarEnBitacora(ctx, tx, empresaID, id, c.Estado, c.CumplidaCon, c.Motivo, usuarioID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("cxp: confirmar el cierre del mes: %w", err)
+	}
 	return nil
 }
 
-// ReabrirPeriodo devuelve un mes a PENDIENTE, borrando la prueba y dejando el motivo de la
-// reapertura. Es lo que corrige un cierre equivocado sin borrar la fila.
-func (r *pgRepository) ReabrirPeriodo(ctx context.Context, empresaID, id, motivo string) error {
-	ct, err := r.pool.Exec(ctx, `
+// anotarEnBitacora deja la línea de lo que acaba de pasar con este mes (migración 0142). Va
+// SIEMPRE dentro de la transacción de quien la llama: la huella y el hecho son lo mismo.
+func anotarEnBitacora(ctx context.Context, tx pgx.Tx, empresaID, periodoID, accion, cumplidaCon, motivo, usuarioID string) error {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO responsabilidad_periodo_bitacora
+		   (empresa_id, periodo_id, accion, cumplida_con, motivo, usuario_id)
+		VALUES ($1::uuid, $2::uuid, $3, NULLIF($4,''), $5, NULLIF($6,'')::uuid)`,
+		empresaID, periodoID, accion, cumplidaCon, motivo, usuarioID); err != nil {
+		return fmt.Errorf("cxp: anotar en la bitácora del mes: %w", err)
+	}
+	return nil
+}
+
+// ReabrirPeriodo devuelve un mes a PENDIENTE borrando la prueba, y deja el porqué en la bitácora.
+// Es lo que corrige un cierre equivocado sin borrar la fila.
+//
+// CAMBIO DE LA 0142: antes esto hacía `motivo=$3`, o sea que el motivo de la reapertura PISABA el
+// del «no aplica» anterior y, al reabrir dos veces, solo sobrevivía el último texto. Además la
+// pantalla nunca lo mostraba, porque solo muestra `motivo` cuando el estado es NO_APLICA y un mes
+// reabierto queda PENDIENTE. Ahora `motivo` se LIMPIA —vuelve a significar una sola cosa, «por qué
+// no aplica»— y el porqué de la reapertura vive en la bitácora, donde sí se lee y no se pisa.
+func (r *pgRepository) ReabrirPeriodo(ctx context.Context, empresaID, id, motivo, usuarioID string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("cxp: abrir transacción: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	ct, err := tx.Exec(ctx, `
 		UPDATE responsabilidad_periodo SET
 			estado='PENDIENTE', cumplida_con=NULL, documento_id=NULL, movimiento_id=NULL,
-			acuse_archivo='', motivo=$3, cerrado_por=NULL, cerrado_en=NULL
+			acuse_archivo='', motivo='', cerrado_por=NULL, cerrado_en=NULL
 		WHERE empresa_id=$1::uuid AND id=$2::uuid AND estado <> 'PENDIENTE'`,
-		empresaID, id, motivo)
+		empresaID, id)
 	if err != nil {
 		return traducirErrorResponsabilidad(err)
 	}
 	if ct.RowsAffected() == 0 {
 		return ErrPeriodoNoEncontrado
 	}
+	if err := anotarEnBitacora(ctx, tx, empresaID, id, BitReabierta, "", motivo, usuarioID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("cxp: confirmar la reapertura del mes: %w", err)
+	}
 	return nil
+}
+
+// BitacoraDelPeriodo lee la historia de un mes, de lo más nuevo a lo más viejo.
+//
+// El alcance se comprueba ACÁ, no solo en el listado: sin esto bastaría con adivinar un id para
+// leer la historia —y los motivos escritos— de una responsabilidad que no le toca. La lista vacía
+// y el período inexistente se ven igual a propósito.
+func (r *pgRepository) BitacoraDelPeriodo(ctx context.Context, empresaID, periodoID string, a Alcance) ([]LineaDeBitacora, error) {
+	args := []any{empresaID, periodoID}
+	conds := []string{"b.empresa_id = $1::uuid", "b.periodo_id = $2::uuid"}
+	alcance, args := condicionDeAlcance(a, args, "r")
+	if alcance != "" {
+		conds = append(conds, alcance)
+	}
+	// La hora va en el reloj de Costa Rica con un desfase FIJO, no con el nombre de la zona: el
+	// país no mueve la hora en todo el año y así no se depende de la base de husos del contenedor.
+	// Sin la hora, dos reaperturas del mismo día no se distinguen.
+	rows, err := r.pool.Query(ctx, `
+		SELECT b.id::text, b.accion, COALESCE(b.cumplida_con,''), b.motivo,
+		       COALESCE(u.nombre,''),
+		       to_char(b.ts AT TIME ZONE INTERVAL '-06:00', 'YYYY-MM-DD HH24:MI')
+		  FROM responsabilidad_periodo_bitacora b
+		  JOIN responsabilidad_periodo pe ON pe.id = b.periodo_id
+		  JOIN responsabilidad_cxp r      ON r.id  = pe.responsabilidad_id
+		  LEFT JOIN usuario u             ON u.id  = b.usuario_id
+		 WHERE `+strings.Join(conds, " AND ")+`
+		 ORDER BY b.ts DESC`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("cxp: leer la bitácora del mes: %w", err)
+	}
+	defer rows.Close()
+	out := []LineaDeBitacora{}
+	for rows.Next() {
+		var l LineaDeBitacora
+		if err := rows.Scan(&l.ID, &l.Accion, &l.CumplidaCon, &l.Motivo, &l.UsuarioNombre, &l.Cuando); err != nil {
+			return nil, fmt.Errorf("cxp: scan de la bitácora: %w", err)
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
 }
 
 // IDsConFilaEnElMes devuelve qué responsabilidades YA tienen su fila del mes. El service resta
@@ -587,6 +686,8 @@ func traducirErrorResponsabilidad(err error) error {
 	case strings.Contains(msg, "responsabilidad_ancla_si_no_es_mensual"),
 		strings.Contains(msg, "responsabilidad_cxp_periodicidad_check"):
 		return ErrPeriodicidadInvalida
+	case strings.Contains(msg, "responsabilidad_responsable_responsabilidad_id_usuario_id_key"):
+		return ErrMismoTitularYSuplente
 	case strings.Contains(msg, "uq_responsabilidad_nombre"):
 		return errors.New("cxp: ya existe una responsabilidad con ese nombre")
 	case esIDInvalido(err):

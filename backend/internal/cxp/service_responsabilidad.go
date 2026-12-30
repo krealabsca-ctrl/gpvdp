@@ -203,6 +203,21 @@ type PlanDelMes struct {
 	MontoEsperado string `json:"monto_esperado"`
 	// Afuera explica, por razón, qué responsabilidades activas NO entran en este mes.
 	Afuera []MotivoAfuera `json:"afuera"`
+	// Corridas son las fechas que NO quedaron donde decía el acuerdo, con su porqué. Van en la
+	// previsualización porque es el único momento en que alguien puede objetar: después de abrir
+	// el mes, la fecha ya está escrita y lo que se ve es el resultado.
+	Corridas []FechaCorrida `json:"corridas"`
+	// AvisosDeCalendario son las fechas que caen en día no hábil y NO se movieron: o porque el
+	// acuerdo pidió no moverlas, o —el caso que importa— porque faltan feriados de ese año.
+	AvisosDeCalendario []FechaCorrida `json:"avisos_de_calendario"`
+}
+
+// FechaCorrida cuenta qué pasó con el vencimiento de una responsabilidad en este mes.
+type FechaCorrida struct {
+	Nombre  string `json:"nombre"`
+	Declara string `json:"declara"`
+	Queda   string `json:"queda"`
+	Motivo  string `json:"motivo"`
 }
 
 // MotivoAfuera agrupa lo que queda fuera del mes con su razón y sus nombres.
@@ -234,7 +249,14 @@ func (s *Service) planDelMes(ctx context.Context, empresaID, periodo string) ([]
 		return nil, PlanDelMes{}, err
 	}
 
+	cal, err := s.CalendarioHabil(ctx, empresaID)
+	if err != nil {
+		return nil, PlanDelMes{}, err
+	}
+
 	plan := PlanDelMes{Periodo: periodo}
+	plan.Corridas = []FechaCorrida{}
+	plan.AvisosDeCalendario = []FechaCorrida{}
 	porRazon := map[string][]string{}
 	var filas []PeriodoNuevo
 	total := decimal.Zero
@@ -259,6 +281,25 @@ func (s *Service) planDelMes(ctx context.Context, empresaID, periodo string) ([]
 			porRazon["Sin día de vencimiento usable"] = append(porRazon["Sin día de vencimiento usable"], r.Nombre)
 			continue
 		}
+		// El día hábil se resuelve ACÁ, una sola vez, y queda escrito en la fila del mes. No se
+		// recalcula al leer a propósito: si mañana alguien agrega un feriado, un mes ya abierto
+		// no puede cambiar de fecha por debajo de quien ya lo vio y lo anotó en su agenda.
+		corrida := cal.Correr(vence, r.ConvencionDiaHabil)
+		if corrida.Movida {
+			plan.Corridas = append(plan.Corridas, FechaCorrida{
+				Nombre:  r.Nombre,
+				Declara: enPalabras(corrida.Nominal),
+				Queda:   enPalabras(corrida.Efectiva),
+				Motivo:  corrida.Motivo,
+			})
+		} else if corrida.Motivo != "" {
+			plan.AvisosDeCalendario = append(plan.AvisosDeCalendario, FechaCorrida{
+				Nombre:  r.Nombre,
+				Declara: enPalabras(corrida.Nominal),
+				Queda:   enPalabras(corrida.Efectiva),
+				Motivo:  corrida.Motivo,
+			})
+		}
 		monto, err := decimal.NewFromString(r.MontoEsperado)
 		if err != nil {
 			monto = decimal.Zero
@@ -267,7 +308,8 @@ func (s *Service) planDelMes(ctx context.Context, empresaID, periodo string) ([]
 		filas = append(filas, PeriodoNuevo{
 			ResponsabilidadID: r.ID,
 			Periodo:           periodo,
-			VenceEn:           vence.Format("2006-01-02"),
+			VenceEn:           corrida.Efectiva.Format("2006-01-02"),
+			VenceNominal:      corrida.Nominal.Format("2006-01-02"),
 			MontoEsperado:     monto.StringFixed(2),
 			Moneda:            r.Moneda,
 		})
@@ -444,11 +486,24 @@ func (s *Service) ReabrirPeriodo(ctx context.Context, empresaID, id, motivo, usu
 	if motivo == "" {
 		return errors.New("cxp: reabrir un mes exige escribir por qué")
 	}
-	if err := s.repo.ReabrirPeriodo(ctx, empresaID, id, motivo); err != nil {
+	if err := s.repo.ReabrirPeriodo(ctx, empresaID, id, motivo, usuarioID); err != nil {
 		return err
 	}
+	// La auditoría general sigue registrando la ACCIÓN; el TEXTO del motivo vive en la bitácora
+	// del período, porque `Registrar` manda entidad/id/acción/usuario y nunca el porqué.
 	s.auditarEntidad(ctx, empresaID, "responsabilidad_periodo", id, "REABRIR_PERIODO", usuarioID)
 	return nil
+}
+
+// BitacoraDelPeriodo devuelve la historia de un mes: cada cierre y cada reapertura, con su motivo,
+// quién y cuándo. Es lo que vuelve LEGIBLE el porqué de una corrección, que hasta la 0142 se
+// guardaba y no se mostraba en ninguna pantalla.
+func (s *Service) BitacoraDelPeriodo(ctx context.Context, empresaID, rol, usuarioID, periodoID string) ([]LineaDeBitacora, error) {
+	alcance, err := s.resolverAlcance(ctx, empresaID, rol, usuarioID)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.BitacoraDelPeriodo(ctx, empresaID, periodoID, alcance)
 }
 
 // MisResponsabilidades es la pantalla corta: solo las que la persona lleva, de este mes.

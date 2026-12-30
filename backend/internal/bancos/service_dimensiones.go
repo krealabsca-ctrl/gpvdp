@@ -324,8 +324,8 @@ func (s *Service) Sedes(ctx context.Context, empresaID string, incluirInactivas 
 }
 
 // DepartamentosDeLaEmpresa devuelve el catálogo de departamentos (administrado en CxP).
-func (s *Service) DepartamentosDeLaEmpresa(ctx context.Context, empresaID string) ([]Departamento, error) {
-	return s.repo.DepartamentosActivos(ctx, empresaID)
+func (s *Service) DepartamentosDeLaEmpresa(ctx context.Context, empresaID string, incluirInactivos bool) ([]Departamento, error) {
+	return s.repo.DepartamentosActivos(ctx, empresaID, incluirInactivos)
 }
 
 // CrearSede agrega una sede al catálogo.

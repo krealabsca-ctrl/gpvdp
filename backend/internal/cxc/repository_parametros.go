@@ -61,6 +61,12 @@ type FormaPagoConfig struct {
 	EsDomiciliado bool   `json:"es_domiciliado"`
 	Activa        bool   `json:"activa"`
 	Contratos     int    `json:"contratos"`
+	// Descuento: lo que este canal se lleva antes de repartirle al vendedor (comisión
+	// bancaria, la que cobra la asociación). La columna existía desde el día uno y el arrastre
+	// la respeta; lo que faltaba era poder verla y escribirla.
+	Descuento string `json:"descuento_pct"`
+	// DiasArranque: cuántos días se le conceden a este canal antes de juzgar una venta.
+	DiasArranque int `json:"dias_arranque_esperado"`
 }
 
 // SedeConfig es una sede operativa con lo que cuelga de ella.
@@ -182,14 +188,17 @@ func (r *pgRepository) ConfigCxC(ctx context.Context, empresaID string) (ConfigC
 
 	rows, err = r.pool.Query(ctx, `
 		SELECT f.id::text, f.nombre, f.factor_recuperacion::text, f.es_asociacion, f.es_domiciliado,
-		       f.activa, (SELECT count(*) FROM contrato_cxc c WHERE c.forma_pago_id = f.id)::int
+		       f.activa, (SELECT count(*) FROM contrato_cxc c WHERE c.forma_pago_id = f.id)::int,
+		       COALESCE(f.descuento_pct, 0)::text,
+		       COALESCE(f.dias_arranque_esperado, 1)::int
 		FROM cxc_forma_pago f WHERE f.empresa_id = $1::uuid ORDER BY f.nombre`, empresaID)
 	if err != nil {
 		return ConfigCxC{}, fmt.Errorf("cxc: formas de pago: %w", err)
 	}
 	for rows.Next() {
 		var f FormaPagoConfig
-		if err := rows.Scan(&f.ID, &f.Nombre, &f.Factor, &f.EsAsociacion, &f.EsDomiciliado, &f.Activa, &f.Contratos); err != nil {
+		if err := rows.Scan(&f.ID, &f.Nombre, &f.Factor, &f.EsAsociacion, &f.EsDomiciliado,
+			&f.Activa, &f.Contratos, &f.Descuento, &f.DiasArranque); err != nil {
 			rows.Close()
 			return ConfigCxC{}, err
 		}
@@ -330,7 +339,8 @@ func (r *pgRepository) ActualizarTramo(ctx context.Context, empresaID, codigo st
 	return nil
 }
 
-func (r *pgRepository) ActualizarFormaPago(ctx context.Context, empresaID, id string, factor *string, activa *bool) error {
+func (r *pgRepository) ActualizarFormaPago(ctx context.Context, empresaID, id string,
+	factor *string, activa *bool, descuento *string, diasArranque *int) error {
 	sets := []string{}
 	args := []any{empresaID, id}
 	add := func(expr string, v any) {
@@ -342,6 +352,15 @@ func (r *pgRepository) ActualizarFormaPago(ctx context.Context, empresaID, id st
 	}
 	if activa != nil {
 		add("activa = $%d", *activa)
+	}
+	// DESCUENTO DEL CANAL: lo que ese medio de cobro se lleva antes de repartir (comisión
+	// bancaria, la que cobra la asociación). Sale de lo reconocible ANTES de aplicar el
+	// porcentaje del vendedor, así que mueve dinero de gente real.
+	if descuento != nil {
+		add("descuento_pct = $%d::numeric", *descuento)
+	}
+	if diasArranque != nil {
+		add("dias_arranque_esperado = $%d::int", *diasArranque)
 	}
 	if len(sets) == 0 {
 		return nil

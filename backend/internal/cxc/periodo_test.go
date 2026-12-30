@@ -95,6 +95,10 @@ func TestPlanDeCargosTrimestralNoSeDesalineaConDesde(t *testing.T) {
 func TestPlanDeCargosQuincenal(t *testing.T) {
 	t.Parallel()
 	// Los pagos reales traen «1Q/JULIO» y «2Q/JULIO»: dos cargos por mes.
+	//
+	// Y LA CUOTA DEL ARCHIVO ES MENSUAL: los ₡2.500 son del MES, así que cada quincena lleva
+	// ₡1.250. Esta prueba pedía ₡2.500 en cada una —el comportamiento viejo— y con eso la deuda
+	// de los quincenales salía al doble (Jefatura de Cobros, 22-dic-2026).
 	c := ContratoParaGenerar{Numero: "CO109490", FechaPrimerCobro: f("2026-07-01"), DiaPago: 1, Cuota: d("2500")}
 
 	got, err := PlanDeCargos(c, quincenalMd, f("2026-07-01"), f("2026-07-31"))
@@ -102,10 +106,32 @@ func TestPlanDeCargosQuincenal(t *testing.T) {
 		t.Fatalf("error inesperado: %v", err)
 	}
 	quiero := []CargoPlan{
-		{Periodo: "2026-07-1Q", VenceEn: "2026-07-01", Monto: d("2500")},
-		{Periodo: "2026-07-2Q", VenceEn: "2026-07-16", Monto: d("2500")},
+		{Periodo: "2026-07-1Q", VenceEn: "2026-07-01", Monto: d("1250")},
+		{Periodo: "2026-07-2Q", VenceEn: "2026-07-16", Monto: d("1250")},
 	}
 	comparar(t, got, quiero)
+}
+
+// Las dos quincenas tienen que sumar EL MES, también cuando la cuota no se parte en dos limpio.
+//
+// Redondear las dos mitades por separado es lo que parece natural y es lo que pierde plata: a 24
+// cargos por año, un céntimo por mes es una diferencia que después nadie sabe de dónde salió.
+func TestLasDosQuincenasSumanLaCuotaDelMes(t *testing.T) {
+	t.Parallel()
+	for _, cuota := range []string{"2500", "5901", "0.01", "7777.77", "20000"} {
+		c := ContratoParaGenerar{Numero: "CO-IMPAR", FechaPrimerCobro: f("2026-07-01"), DiaPago: 1, Cuota: d(cuota)}
+		got, err := PlanDeCargos(c, quincenalMd, f("2026-07-01"), f("2026-07-31"))
+		if err != nil {
+			t.Fatalf("cuota %s: error inesperado: %v", cuota, err)
+		}
+		if len(got) != 2 {
+			t.Fatalf("cuota %s: salieron %d cargos, quería 2", cuota, len(got))
+		}
+		suma := got[0].Monto.Add(got[1].Monto)
+		if !suma.Equal(d(cuota)) {
+			t.Errorf("cuota %s: las dos quincenas suman %s, quería %s", cuota, suma, cuota)
+		}
+	}
 }
 
 func TestPlanDeCargosDiaTopadoAlFinDeMes(t *testing.T) {

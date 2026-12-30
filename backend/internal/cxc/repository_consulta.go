@@ -54,6 +54,19 @@ func condicionesContratos(empresaID string, f FiltrosContratos) (string, []any) 
 	if f.EnRevision {
 		conds = append(conds, "c.revision_pendiente = true")
 	}
+	if f.TipoServicio != "" {
+		conds = append(conds, fmt.Sprintf("c.tipo_servicio = $%d", add(f.TipoServicio)))
+	}
+	// HASTA CUÁNDO ESTÁ PAGADO. Año y mes van sueltos a propósito: «los que no pagan desde
+	// 2024» se contesta con el año solo, y para repartir carteras eso es lo que se pide.
+	if f.ProximoPagoAnio > 0 {
+		conds = append(conds, fmt.Sprintf(
+			"EXTRACT(year FROM c.fecha_proximo_pago) = $%d", add(f.ProximoPagoAnio)))
+	}
+	if f.ProximoPagoMes > 0 {
+		conds = append(conds, fmt.Sprintf(
+			"EXTRACT(month FROM c.fecha_proximo_pago) = $%d", add(f.ProximoPagoMes)))
+	}
 	if f.Q != "" {
 		// Busca por número, cédula o nombre. El nombre va con ILIKE %…% porque la gente
 		// busca «vargas mora», no el prefijo (el índice trigram sostiene eso).
@@ -67,6 +80,11 @@ func condicionesContratos(empresaID string, f FiltrosContratos) (string, []any) 
 // saldoPorContrato es la subconsulta que DERIVA el estado de cobro de cada contrato a
 // partir de sus cargos abiertos. No se guarda nada: el saldo de un contrato es siempre la
 // suma de lo que le falta a sus cargos, y los días de mora los del más viejo sin pagar.
+// exprHoyCR es el día de operación de Costa Rica, en SQL. Vive aquí porque lo usan el saldo,
+// los días de mora y el filtro de tramo, y los tres TIENEN que medir contra el mismo día.
+// (Se llama así y no `hoyCR` porque ese nombre ya es la función de Go que da la misma fecha.)
+const exprHoyCR = "(now() AT TIME ZONE 'America/Costa_Rica')::date"
+
 const saldoPorContrato = `
 	LEFT JOIN (
 		SELECT g.contrato_id,
@@ -86,7 +104,7 @@ const saldoPorContrato = `
 // Están en una función y no sueltos dentro del listado porque los usan el listado Y la
 // asignación en lote. Sueltos, asignar «los vencidos sin gestor» habría tomado la cartera
 // ENTERA sin avisar: el filtro que el supervisor ve en pantalla se habría ignorado en silencio.
-func condicionesDeSaldo(where string, f FiltrosContratos) string {
+func condicionesDeSaldo(where string, f FiltrosContratos, args []any) (string, []any) {
 	if f.ConSaldo {
 		where += " AND COALESCE(s.saldo,0) > 0"
 	}
@@ -103,7 +121,27 @@ func condicionesDeSaldo(where string, f FiltrosContratos) string {
 	if f.SoloVencido {
 		where += " AND COALESCE(s.vencido,0) > 0"
 	}
-	return where
+	// Un colón de diferencia es redondeo, no desacuerdo: el mismo umbral que usa la pantalla
+	// para decidir si pinta la línea del origen apagada o señalada.
+	if f.NoCuadraConOrigen {
+		where += " AND c.saldo_origen IS NOT NULL AND abs(COALESCE(s.saldo,0) - c.saldo_origen) >= 1"
+	}
+	// EL TRAMO DE MORA, con los rangos del catálogo de la empresa y no con números escritos
+	// aquí: si mañana mueven «Crítico» de 91-180 a 61-150, el filtro se mueve con él.
+	//
+	// Exige cargos abiertos porque un contrato sin ellos no tiene tramo: en la pantalla sale
+	// como «sin saldo», y sin esta línea los 4.661 que todavía no generan cuotas aparecerían
+	// dentro de «Al día», que es exactamente lo contrario de lo que significan.
+	if f.TramoCodigo != "" {
+		args = append(args, f.TramoCodigo)
+		n := len(args)
+		dias := "CASE WHEN s.mas_viejo IS NULL THEN 0 ELSE (" + exprHoyCR + " - s.mas_viejo) END"
+		where += fmt.Sprintf(` AND COALESCE(s.cargos,0) > 0 AND (%s) BETWEEN
+			(SELECT t.dias_min FROM cxc_tramo t WHERE t.empresa_id = c.empresa_id AND t.codigo = $%d)
+			AND (SELECT t.dias_max FROM cxc_tramo t WHERE t.empresa_id = c.empresa_id AND t.codigo = $%d)`,
+			dias, n, n)
+	}
+	return where, args
 }
 
 func (r *pgRepository) ListarContratos(ctx context.Context, empresaID string, f FiltrosContratos) (ListaContratos, error) {
@@ -113,22 +151,31 @@ func (r *pgRepository) ListarContratos(ctx context.Context, empresaID string, f 
 	hoy := "(now() AT TIME ZONE 'America/Costa_Rica')::date"
 	join := strings.ReplaceAll(saldoPorContrato, "$HOY", hoy)
 
-	// ── Resumen del filtro (sobre TODO el conjunto, no la página)
+	// Los filtros que miran el saldo DERIVADO se aplican ANTES del resumen, no después.
+	//
+	// EL DEFECTO (22-dic-2026): el encabezado promete «en el filtro» y «% de la selección», pero
+	// se calculaba sin «Solo con saldo», «Solo en mora» ni «No cuadran con el origen». Marcando
+	// el filtro nuevo, arriba decía 14.404 contratos y ₡403,7 M mientras la lista traía 8.793:
+	// dos números que se contradicen en la misma pantalla, con la etiqueta jurando que el de
+	// arriba era el del filtro.
+	where, args = condicionesDeSaldo(where, f, args)
+
+	// ── Resumen del filtro (sobre TODO el conjunto filtrado, no la página)
 	var res ResumenCartera
 	var saldo, vencido, porVencer decimal.Decimal
 	err := r.pool.QueryRow(ctx, `
 		SELECT count(*)::int,
 		       count(*) FILTER (WHERE COALESCE(s.saldo,0) > 0)::int,
 		       COALESCE(sum(s.saldo),0), COALESCE(sum(s.vencido),0), COALESCE(sum(s.por_vencer),0),
-		       COALESCE(sum(s.cargos),0)::int
+		       COALESCE(sum(s.cargos),0)::int,
+		       count(*) FILTER (WHERE c.gestor_id IS NOT NULL)::int
 		FROM contrato_cxc c`+join+` WHERE `+where, args...).
-		Scan(&res.Contratos, &res.ConSaldo, &saldo, &vencido, &porVencer, &res.Cargos)
+		Scan(&res.Contratos, &res.ConSaldo, &saldo, &vencido, &porVencer, &res.Cargos, &res.ConGestor)
 	if err != nil {
 		return ListaContratos{}, fmt.Errorf("cxc: resumen de cartera: %w", err)
 	}
 	res.Saldo, res.Vencido, res.PorVencer = saldo.String(), vencido.String(), porVencer.String()
 
-	where = condicionesDeSaldo(where, f)
 	pageSize := f.PageSize
 	if pageSize <= 0 || pageSize > 500 {
 		pageSize = 50
@@ -147,12 +194,13 @@ func (r *pgRepository) ListarContratos(ctx context.Context, empresaID string, f 
 		SELECT c.id::text, c.numero, COALESCE(c.sede_id::text,''), COALESCE(sd.nombre,''),
 		       c.cliente_nombre, c.documento, c.telefonos, c.correos,
 		       c.servicio, c.tipo_servicio, COALESCE(m.nombre,''), COALESCE(fp.nombre,''), COALESCE(a.nombre,''),
-		       c.dia_pago, c.cuota_vigente, c.fecha_inicial, c.fecha_primer_cobro, c.tarjeta_vence, c.estado,
+		       c.dia_pago, c.cuota_vigente, c.fecha_inicial, c.fecha_primer_cobro, c.fecha_proximo_pago, c.tarjeta_vence, c.estado,
 		       COALESCE(s.cargos,0), COALESCE(s.saldo,0),
 		       CASE WHEN s.mas_viejo IS NULL THEN 0 ELSE (` + hoy + ` - s.mas_viejo) END,
 		       c.revision_pendiente, c.revision_motivo,
 		       c.score_origen, c.morosidad_origen, c.dias_vencidos_origen, c.saldo_origen,
-		       c.gestor_origen, COALESCE(c.gestor_id::text,''), COALESCE(gst.nombre,'')
+		       c.gestor_origen, COALESCE(c.gestor_id::text,''), COALESCE(gst.nombre,''),
+		       c.vendedor_origen
 		FROM contrato_cxc c` + join + `
 		LEFT JOIN cxc_sede sd ON sd.id = c.sede_id
 		LEFT JOIN cxc_modalidad m ON m.id = c.modalidad_id
@@ -201,21 +249,22 @@ func ordenContratos(orden string) string {
 
 func scanContrato(rows pgx.Rows) (Contrato, error) {
 	var (
-		c                Contrato
-		diaPago          *int16
-		cuota            decimal.Decimal
-		fIni, fPri, fTar *time.Time
-		saldo            decimal.Decimal
-		saldoOrigen      *decimal.Decimal
+		c                       Contrato
+		diaPago                 *int16
+		cuota                   decimal.Decimal
+		fIni, fPri, fProx, fTar *time.Time
+		saldo                   decimal.Decimal
+		saldoOrigen             *decimal.Decimal
 	)
 	if err := rows.Scan(&c.ID, &c.Numero, &c.SedeID, &c.Sede,
 		&c.Cliente, &c.Documento, &c.Telefonos, &c.Correos,
 		&c.Servicio, &c.TipoServicio, &c.Modalidad, &c.FormaPago, &c.Asociacion,
-		&diaPago, &cuota, &fIni, &fPri, &fTar, &c.Estado,
+		&diaPago, &cuota, &fIni, &fPri, &fProx, &fTar, &c.Estado,
 		&c.Cargos, &saldo, &c.DiasMoraMax,
 		&c.RevisionPendiente, &c.RevisionMotivo,
 		&c.ScoreOrigen, &c.MorosidadOrigen, &c.DiasVencidosOrigen, &saldoOrigen,
-		&c.GestorOrigen, &c.GestorID, &c.Gestor); err != nil {
+		&c.GestorOrigen, &c.GestorID, &c.Gestor,
+		&c.VendedorOrigen); err != nil {
 		return Contrato{}, fmt.Errorf("cxc: scan contrato: %w", err)
 	}
 	if diaPago != nil {
@@ -225,6 +274,7 @@ func scanContrato(rows pgx.Rows) (Contrato, error) {
 	c.Cuota = cuota.String()
 	c.Saldo = saldo.String()
 	c.FechaInicial, c.PrimerCobro, c.TarjetaVence = fechaOVacio(fIni), fechaOVacio(fPri), fechaOVacio(fTar)
+	c.ProximoPago = fechaOVacio(fProx)
 	if saldoOrigen != nil {
 		s := saldoOrigen.String()
 		c.SaldoOrigen = &s

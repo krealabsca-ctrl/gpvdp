@@ -143,15 +143,37 @@ type fakeRepo struct {
 	// Visor del comprobante: el XML que el repo dice tener guardado.
 	xmlRecepcion []byte
 	// Responsabilidades mensuales: lo que devuelve el repo y lo que el service le pasó.
-	respLista            []Responsabilidad
-	respActivas          []Responsabilidad
-	periodos             []PeriodoResponsabilidad
-	conFilaEnElMes       map[string]bool
-	bancoHasta           string
-	partidasDelRol       []string
-	respCreada           *ResponsabilidadInput
-	respEstado           string
-	respMotivo           string
+	respLista         []Responsabilidad
+	respActivas       []Responsabilidad
+	periodos          []PeriodoResponsabilidad
+	conFilaEnElMes    map[string]bool
+	bancoHasta        string
+	partidasDelRol    []string
+	respCreada        *ResponsabilidadInput
+	respEstado        string
+	respMotivo        string
+	respReabiertoPor  string
+	bitacora          []LineaDeBitacora
+	feriados          []Feriado
+	aniosFeriados     []int
+	capFeriado        *FeriadoInput
+	capFeriadoBorrado string
+	errCrearFeriado   error
+	errBorrarFeriado  error
+	// Los recordatorios (migración 0144). `reservados` recuerda qué turnos ya se apartaron, que es
+	// lo que hace que el fake pueda demostrar la idempotencia sin base de datos.
+	pendientesRecordar    []PendienteParaAvisar
+	reservados            map[string]bool
+	fallosAnotados        map[string]string
+	recordatoriosHist     []RecordatorioEnviado
+	empresasRecordatorios []string
+	errReservar           error
+	// La apertura automática (migración 0145).
+	aperturas            []AperturaDelMes
+	capAperturaPeriodo   string
+	capAperturaCuantas   int
+	empresasApertura     []string
+	capAlcanceBitacora   *Alcance
 	capFiltrosResp       FiltrosResponsabilidad
 	capFiltrosRespSet    bool
 	capFiltrosPeriodo    FiltrosPeriodo
@@ -302,6 +324,7 @@ func (f *fakeRepo) ActualizarDepartamento(context.Context, string, string, Depar
 	return Departamento{}, nil
 }
 func (f *fakeRepo) DesactivarDepartamento(context.Context, string, string) error { return nil }
+func (f *fakeRepo) ReactivarDepartamento(context.Context, string, string) error  { return nil }
 func (f *fakeRepo) EnsureDepartamentos(context.Context) error                    { return nil }
 func (f *fakeRepo) AsignarDepartamentoDoc(context.Context, string, string, string) (int64, error) {
 	return 1, nil
@@ -859,9 +882,89 @@ func (f *fakeRepo) CerrarPeriodo(_ context.Context, _, _ string, c CierrePeriodo
 	return nil
 }
 
-func (f *fakeRepo) ReabrirPeriodo(_ context.Context, _, _, motivo string) error {
+func (f *fakeRepo) ReabrirPeriodo(_ context.Context, _, _, motivo, usuarioID string) error {
 	f.respMotivo = motivo
+	f.respReabiertoPor = usuarioID
 	return nil
+}
+
+func (f *fakeRepo) BitacoraDelPeriodo(_ context.Context, _, _ string, a Alcance) ([]LineaDeBitacora, error) {
+	f.capAlcanceBitacora = &a
+	return f.bitacora, nil
+}
+
+// El calendario de días hábiles. El fake nace SIN feriados y sin años cargados, que es el peor
+// caso a propósito: así ninguna prueba vieja empieza a correr fechas sin haberlo pedido.
+func (f *fakeRepo) ListarFeriados(_ context.Context, _, _, _ string) ([]Feriado, error) {
+	return f.feriados, nil
+}
+
+func (f *fakeRepo) AniosConFeriados(_ context.Context, _ string) ([]int, error) {
+	return f.aniosFeriados, nil
+}
+
+func (f *fakeRepo) CrearFeriado(_ context.Context, _ string, in FeriadoInput, _ string) (string, error) {
+	f.capFeriado = &in
+	if f.errCrearFeriado != nil {
+		return "", f.errCrearFeriado
+	}
+	return "feriado-1", nil
+}
+
+func (f *fakeRepo) EliminarFeriado(_ context.Context, _, id string) error {
+	f.capFeriadoBorrado = id
+	return f.errBorrarFeriado
+}
+
+// La apertura automática del mes (migración 0145).
+func (f *fakeRepo) AnotarAperturaDelMes(_ context.Context, _, periodo string, cuantas int) error {
+	f.capAperturaPeriodo = periodo
+	f.capAperturaCuantas = cuantas
+	return nil
+}
+
+func (f *fakeRepo) AperturasAutomaticas(_ context.Context, _ string, _ int) ([]AperturaDelMes, error) {
+	return f.aperturas, nil
+}
+
+func (f *fakeRepo) EmpresasConApertura(_ context.Context) ([]string, error) {
+	return f.empresasApertura, nil
+}
+
+// Los recordatorios (migración 0144).
+func (f *fakeRepo) PendientesParaRecordar(_ context.Context, _ string, _, _ time.Time) ([]PendienteParaAvisar, error) {
+	return f.pendientesRecordar, nil
+}
+
+func (f *fakeRepo) ReservarRecordatorio(_ context.Context, _, clase, usuarioID string, dia time.Time, _ int) (string, error) {
+	if f.errReservar != nil {
+		return "", f.errReservar
+	}
+	if f.reservados == nil {
+		f.reservados = map[string]bool{}
+	}
+	k := clase + "|" + usuarioID + "|" + dia.Format("2006-01-02")
+	if f.reservados[k] {
+		return "", ErrRecordatorioYaEnviado
+	}
+	f.reservados[k] = true
+	return "rec-" + k, nil
+}
+
+func (f *fakeRepo) AnotarFalloRecordatorio(_ context.Context, id, motivo string) error {
+	if f.fallosAnotados == nil {
+		f.fallosAnotados = map[string]string{}
+	}
+	f.fallosAnotados[id] = motivo
+	return nil
+}
+
+func (f *fakeRepo) RecordatoriosEnviados(_ context.Context, _ string, _ int) ([]RecordatorioEnviado, error) {
+	return f.recordatoriosHist, nil
+}
+
+func (f *fakeRepo) EmpresasConRecordatorios(_ context.Context) ([]string, error) {
+	return f.empresasRecordatorios, nil
 }
 
 func (f *fakeRepo) IDsConFilaEnElMes(_ context.Context, _, _ string) (map[string]bool, error) {

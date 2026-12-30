@@ -67,7 +67,11 @@ import { ResponsabilidadesPage } from "@/features/cxp/pages/ResponsabilidadesPag
 import { MisResponsabilidadesPage } from "@/features/cxp/pages/MisResponsabilidadesPage";
 // Módulo CxC (fase 1) — cartera sobre partidas abiertas.
 import { CarteraPage } from "@/features/cxc/pages/CarteraPage";
+import { EfectividadGestoresPage } from "@/features/cxc/pages/EfectividadGestoresPage";
 import { GestoresPage } from "@/features/cxc/pages/GestoresPage";
+import { MetasVendedorPage } from "@/features/cxc/pages/MetasVendedorPage";
+import { ComisionesCxcPage } from "@/features/cxc/pages/ComisionesCxcPage";
+import { VendedoresPage } from "@/features/cxc/pages/VendedoresPage";
 import { ColaPage } from "@/features/cxc/pages/ColaPage";
 import { ParametrosCxcPage } from "@/features/cxc/pages/ParametrosCxcPage";
 import { ContratoCxcPage } from "@/features/cxc/pages/ContratoCxcPage";
@@ -216,6 +220,10 @@ export const router = createBrowserRouter([
           { path: "cxc/arreglos", element: <ArreglosPage /> },
           { path: "cxc/cartera", element: <CarteraPage /> },
           { path: "cxc/gestores", element: <GestoresPage /> },
+          { path: "cxc/vendedores", element: <VendedoresPage /> },
+          { path: "cxc/metas-vendedor", element: <MetasVendedorPage /> },
+          { path: "cxc/comisiones", element: <ComisionesCxcPage /> },
+          { path: "cxc/efectividad", element: <EfectividadGestoresPage /> },
           { path: "cxc/cobros", element: <CobrosPage /> },
           { path: "cxc/asociaciones", element: <AsociacionesPage /> },
           { path: "cxc/importar", element: <ImportarCxcPage /> },

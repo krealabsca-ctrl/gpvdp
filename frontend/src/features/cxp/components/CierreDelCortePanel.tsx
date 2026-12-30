@@ -29,6 +29,8 @@ import { cxpApi } from "@/api/cxp";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { mensajeError } from "@/lib/apiError";
 import { formatFecha } from "@/lib/format";
+import { queryKeys } from "@/api/queryKeys";
+import { useEmpresaId } from "@/features/bancos/useEmpresaId";
 
 /** Hoy como «YYYY-MM-DD», que es lo que espera un <input type="date">. */
 function hoyISO(): string {
@@ -39,6 +41,7 @@ function hoyISO(): string {
 export function CierreDelCortePanel({ lote }: { lote: LotePago }) {
   const toast = useToast();
   const qc = useQueryClient();
+  const empresaId = useEmpresaId();
   const [fecha, setFecha] = useState(hoyISO());
   const [respaldo, setRespaldo] = useState<RespaldoDelLote | null>(null);
 
@@ -47,7 +50,7 @@ export function CierreDelCortePanel({ lote }: { lote: LotePago }) {
     onSuccess: (res) => {
       setRespaldo(res.respaldo);
       toast.success("Corte cerrado.");
-      void qc.invalidateQueries({ queryKey: ["cxp"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.cxp.raiz(empresaId) });
     },
     onError: (e) => toast.error(mensajeError(e)),
   });

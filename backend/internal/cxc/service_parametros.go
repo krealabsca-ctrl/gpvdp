@@ -291,7 +291,8 @@ func (s *Service) ActualizarTramo(ctx context.Context, empresaID, codigo string,
 }
 
 // ActualizarFormaPago cambia el factor de recuperación, que también reordena la cola.
-func (s *Service) ActualizarFormaPago(ctx context.Context, empresaID, id string, factor *string, activa *bool, usuarioID string) error {
+func (s *Service) ActualizarFormaPago(ctx context.Context, empresaID, id string, factor *string,
+	activa *bool, usuarioID string, descuento *string, diasArranque *int) error {
 	if factor != nil {
 		f, err := decimal.NewFromString(strings.TrimSpace(*factor))
 		// El mismo rango que el CHECK de la tabla, para que el error sea explicativo y no
@@ -300,11 +301,28 @@ func (s *Service) ActualizarFormaPago(ctx context.Context, empresaID, id string,
 			return &ErrParametroInvalido{Clave: "factor_recuperacion", Motivo: "tiene que estar entre 0,10 y 2,00"}
 		}
 	}
-	if err := s.repo.ActualizarFormaPago(ctx, empresaID, id, factor, activa); err != nil {
+	// El descuento es un PORCENTAJE y se valida como tal: un 150 % dejaría lo reconocible en
+	// negativo y le restaría comisión a las otras ventas del vendedor. Un 100 % es legítimo
+	// —ese canal se lo lleva todo— y por eso el tope es 100 y no 99.
+	if descuento != nil {
+		d, err := decimal.NewFromString(strings.TrimSpace(*descuento))
+		if err != nil || d.IsNegative() || d.GreaterThan(decimal.NewFromInt(100)) {
+			return &ErrParametroInvalido{
+				Clave: "comisión del canal", Motivo: "tiene que ser un porcentaje entre 0 y 100",
+			}
+		}
+	}
+	if diasArranque != nil && (*diasArranque < 1 || *diasArranque > 365) {
+		return &ErrParametroInvalido{
+			Clave: "días de arranque", Motivo: "tiene que estar entre 1 y 365",
+		}
+	}
+	if err := s.repo.ActualizarFormaPago(ctx, empresaID, id, factor, activa, descuento, diasArranque); err != nil {
 		return err
 	}
 	s.auditar(ctx, empresaID, "ACTUALIZAR_FORMA_PAGO_CXC", usuarioID, map[string]any{
 		"forma_pago": id, "factor": valorOVacio(factor),
+		"descuento": valorOVacio(descuento),
 	})
 	return nil
 }

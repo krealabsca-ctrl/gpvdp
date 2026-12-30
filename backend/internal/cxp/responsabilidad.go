@@ -100,6 +100,9 @@ var (
 	// ErrSinComprobanteNoDeducible indica que se marcó deducible un gasto sin respaldo. En Costa
 	// Rica un gasto sin comprobante no lo acepta Hacienda.
 	ErrSinComprobanteNoDeducible = errors.New("cxp: sin comprobante el gasto no puede ser deducible")
+	// ErrMismoTitularYSuplente indica que se puso a la misma persona como titular y suplente. Un
+	// suplente de sí mismo no cubre nada: el olvido ocurre justamente cuando esa persona no está.
+	ErrMismoTitularYSuplente = errors.New("cxp: el titular y el suplente no pueden ser la misma persona")
 	// ErrRespaldoSinArchivo indica que se declaró un respaldo documental sin adjuntarlo.
 	ErrRespaldoSinArchivo = errors.New("cxp: si hay contrato, acta o correo, el archivo va adjunto")
 )
@@ -140,6 +143,12 @@ type Responsabilidad struct {
 	MotivoEstado string `json:"motivo_estado,omitempty"`
 	Notas        string `json:"notas,omitempty"`
 
+	// ConvencionDiaHabil dice qué hacer cuando el vencimiento cae sábado, domingo o feriado:
+	// NINGUNA, ANTERIOR o SIGUIENTE. Va por acuerdo y no por sistema porque no hay una sola
+	// respuesta correcta: la CCSS se adelanta porque el plazo legal no se corre, un alquiler se
+	// puede pagar el lunes. Lo declarado antes de la migración 0143 quedó en NINGUNA.
+	ConvencionDiaHabil string `json:"convencion_dia_habil"`
+
 	TitularID      string `json:"titular_id,omitempty"`
 	TitularNombre  string `json:"titular_nombre,omitempty"`
 	SuplenteID     string `json:"suplente_id,omitempty"`
@@ -156,26 +165,54 @@ type PeriodoResponsabilidad struct {
 	Contraparte       string `json:"contraparte"`
 	Periodo           string `json:"periodo"`
 	VenceEn           string `json:"vence_en"`
-	MontoEsperado     string `json:"monto_esperado"`
-	Moneda            string `json:"moneda"`
-	MontoTipo         string `json:"monto_tipo"`
-	Estado            string `json:"estado"`
-	CumplidaCon       string `json:"cumplida_con,omitempty"`
-	DocumentoID       string `json:"documento_id,omitempty"`
-	MovimientoID      string `json:"movimiento_id,omitempty"`
-	AcuseArchivo      string `json:"acuse_archivo,omitempty"`
-	Motivo            string `json:"motivo,omitempty"`
-	RespaldoTipo      string `json:"respaldo_tipo,omitempty"`
-	Deducible         bool   `json:"deducible"`
-	TitularNombre     string `json:"titular_nombre,omitempty"`
-	SuplenteNombre    string `json:"suplente_nombre,omitempty"`
-	CerradoPorNombre  string `json:"cerrado_por_nombre,omitempty"`
-	CerradoEn         string `json:"cerrado_en,omitempty"`
+	// VenceNominal es el día tal como se declaró, antes de correrlo al día hábil. Viaja al lado
+	// de VenceEn para que la pantalla pueda explicar una fecha que no es la que alguien escribió;
+	// cuando no hubo corrimiento, las dos son iguales.
+	VenceNominal     string `json:"vence_nominal"`
+	MontoEsperado    string `json:"monto_esperado"`
+	Moneda           string `json:"moneda"`
+	MontoTipo        string `json:"monto_tipo"`
+	Estado           string `json:"estado"`
+	CumplidaCon      string `json:"cumplida_con,omitempty"`
+	DocumentoID      string `json:"documento_id,omitempty"`
+	MovimientoID     string `json:"movimiento_id,omitempty"`
+	AcuseArchivo     string `json:"acuse_archivo,omitempty"`
+	Motivo           string `json:"motivo,omitempty"`
+	RespaldoTipo     string `json:"respaldo_tipo,omitempty"`
+	Deducible        bool   `json:"deducible"`
+	TitularNombre    string `json:"titular_nombre,omitempty"`
+	SuplenteNombre   string `json:"suplente_nombre,omitempty"`
+	CerradoPorNombre string `json:"cerrado_por_nombre,omitempty"`
+	CerradoEn        string `json:"cerrado_en,omitempty"`
 	// Semaforo se calcula al leer; nunca se guarda.
 	Semaforo string `json:"semaforo"`
+	// VecesReabierto dice cuántas veces este mes se cerró y se volvió a abrir. Es lo que hace que
+	// la fila se vea DISTINTA de una que nunca se cerró: sin esto, un mes con un ida y vuelta
+	// encima es indistinguible de uno intacto, y la corrección queda invisible.
+	VecesReabierto int `json:"veces_reabierto"`
 	// DiasDeAtraso es positivo cuando ya venció. Se manda calculado para que la pantalla no tenga
 	// que hacer aritmética de fechas en el navegador, donde la zona horaria la puede correr un día.
 	DiasDeAtraso int `json:"dias_de_atraso"`
+}
+
+// Acciones que deja escritas la bitácora de un período (migración 0142).
+const (
+	BitCumplida  = "CUMPLIDA"
+	BitNoAplica  = "NO_APLICA"
+	BitReabierta = "REABIERTA"
+)
+
+// LineaDeBitacora es una vez que el mes cambió de manos. No se pisa ni se borra: corregir un
+// cierre agrega una línea, no altera la anterior.
+type LineaDeBitacora struct {
+	ID            string `json:"id"`
+	Accion        string `json:"accion"`
+	CumplidaCon   string `json:"cumplida_con,omitempty"`
+	Motivo        string `json:"motivo,omitempty"`
+	UsuarioNombre string `json:"usuario_nombre,omitempty"`
+	// Cuándo, con hora: dos reaperturas del mismo día se distinguen por la hora o no se
+	// distinguen.
+	Cuando string `json:"cuando"`
 }
 
 // FechaDeVencimiento resuelve en qué día cae un período.

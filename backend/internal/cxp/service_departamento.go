@@ -36,6 +36,15 @@ func (s *Service) DesactivarDepartamento(ctx context.Context, empresaID, id, usu
 	return nil
 }
 
+// ReactivarDepartamento vuelve a ofrecer uno que se había dado de baja.
+func (s *Service) ReactivarDepartamento(ctx context.Context, empresaID, id, usuarioID string) error {
+	if err := s.repo.ReactivarDepartamento(ctx, empresaID, id); err != nil {
+		return err
+	}
+	s.auditar(ctx, empresaID, id, "REACTIVAR_DEPARTAMENTO", usuarioID)
+	return nil
+}
+
 // EnsureDepartamentos siembra el set base de departamentos por empresa (idempotente).
 func (s *Service) EnsureDepartamentos(ctx context.Context) error {
 	return s.repo.EnsureDepartamentos(ctx)

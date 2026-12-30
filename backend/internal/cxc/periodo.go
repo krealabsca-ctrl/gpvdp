@@ -157,9 +157,23 @@ func quincenasDelMes(mes time.Time, dia int, cuota decimal.Decimal, plazo int) [
 		v1 = conDiaValido(mes, 15).AddDate(0, 0, plazo)
 		v2 = finDelMes(mes).AddDate(0, 0, plazo)
 	}
+	// LA CUOTA DEL ARCHIVO ES MENSUAL, aunque el cobro sea quincenal. «Son dos cobros al mes,
+	// pero la cuota viene mensual, esa es la diferencia» (Jefatura de Cobros, 22-dic-2026).
+	//
+	// Antes se cobraba la cuota ENTERA en cada quincena y la deuda de estos contratos salía al
+	// doble. Medido contra el saldo que trae el sistema de origen: la razón era exactamente 2,00
+	// en los quincenales y 1,00 en los mensuales. CO15319 mostraba 44 cuotas de ₡20.000 =
+	// ₡880.000 donde el origen decía ₡430.000; partida en dos, la diferencia se cae a ₡10.000,
+	// que es una quincena de desfase.
+	//
+	// La segunda lleva EL RESTO, no otra división: con una cuota impar, redondear las dos
+	// mitades por separado perdería o inventaría un céntimo cada mes, y a 24 cargos por año eso
+	// es una cuota que no cuadra con nada. Así las dos quincenas suman siempre el mes exacto.
+	primera := cuota.Div(decimal.NewFromInt(2)).Round(2)
+	segunda := cuota.Sub(primera)
 	return []CargoPlan{
-		{Periodo: p + "-" + SufijoPrimeraQuincena, VenceEn: fecha(v1), Monto: cuota},
-		{Periodo: p + "-" + SufijoSegundaQuincena, VenceEn: fecha(v2), Monto: cuota},
+		{Periodo: p + "-" + SufijoPrimeraQuincena, VenceEn: fecha(v1), Monto: primera},
+		{Periodo: p + "-" + SufijoSegundaQuincena, VenceEn: fecha(v2), Monto: segunda},
 	}
 }
 
